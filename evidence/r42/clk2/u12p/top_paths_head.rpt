@@ -1,0 +1,80 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2023 Advanced Micro Devices, Inc. All Rights Reserved.
+--------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2023.2 (lin64) Build 4029153 Fri Oct 13 20:13:54 MDT 2023
+| Date              : Sun Nov 29 02:35:02 2026
+| Host              : ee4e138 running 64-bit Ubuntu 24.04.5 LTS
+| Command           : report_timing -max_paths 500 -nworst 1 -unique_pins -file /home/vivado/r42_union_out/tscr_u12p_p56/top_paths_routed.rpt
+| Design            : tnca_tile
+| Device            : xcu280-fsvh2892
+| Speed File        : -2L  PRODUCTION 1.30 05-01-2022
+| Design State      : Physopt postRoute
+| Temperature Grade : E
+--------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (VIOLATED) :        -1.455ns  (required time - arrival time)
+  Source:                 g_home_pipe.u_home_pipe/wbq_addr_reg[0][13]/C
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@2.800ns period=5.600ns})
+  Destination:            mem_req_addr[16]
+                            (output port clocked by clk  {rise@0.000ns fall@2.800ns period=5.600ns})
+  Path Group:             clk
+  Path Type:              Max at Slow Process Corner
+  Requirement:            5.600ns  (clk rise@5.600ns - clk rise@0.000ns)
+  Data Path Delay:        4.490ns  (logic 1.260ns (28.063%)  route 3.230ns (71.937%))
+  Logic Levels:           17  (CARRY8=2 LUT2=1 LUT5=1 LUT6=10 MUXF7=2 MUXF8=1)
+  Output Delay:           2.500ns
+  Clock Path Skew:        -0.030ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.000ns = ( 5.600 - 5.600 ) 
+    Source Clock Delay      (SCD):    0.030ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk rise edge)        0.000     0.000 r                       
+                                                      0.000     0.000 r                       clk (IN)
+                         net (fo=104916, unset)       0.030     0.030                         g_home_pipe.u_home_pipe/clk
+    SLICE_X156Y16        FDRE                                         r  tile_pb              g_home_pipe.u_home_pipe/wbq_addr_reg[0][13]/C
+  -------------------------------------------------------------------    ----------------------------------------
+    SLICE_X156Y16        FDRE (Prop_EFF2_SLICEM_C_Q)
+                                                      0.079     0.109 r  tile_pb              g_home_pipe.u_home_pipe/wbq_addr_reg[0][13]/Q
+                         net (fo=65, routed)          0.720     0.829                         g_home_pipe.u_home_pipe/wbq_addr_reg_n_0_[0][13]
+    SLICE_X163Y32        LUT6 (Prop_C6LUT_SLICEL_I5_O)
+                                                      0.146     0.975 r  tile_pb              g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_1292/O
+                         net (fo=1, routed)           0.010     0.985                         g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_1292_n_0
+    SLICE_X163Y32        CARRY8 (Prop_CARRY8_SLICEL_S[2]_CO[7])
+                                                      0.155     1.140 r  tile_pb              g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_480/CO[7]
+                         net (fo=1, routed)           0.026     1.166                         g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_480_n_0
+    SLICE_X163Y33        CARRY8 (Prop_CARRY8_SLICEL_CI_CO[1])
+                                                      0.042     1.208 r  tile_pb              g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_174/CO[1]
+                         net (fo=1, routed)           0.290     1.498                         g_home_pipe.u_home_pipe/rd_blocked_by_wb1241_out
+    SLICE_X162Y29        LUT5 (Prop_F6LUT_SLICEM_I2_O)
+                                                      0.098     1.596 r  tile_pb              g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_67/O
+                         net (fo=1, routed)           0.040     1.636                         g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_67_n_0
+    SLICE_X162Y29        LUT6 (Prop_G6LUT_SLICEM_I2_O)
+                                                      0.037     1.673 f  tile_pb              g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_19/O
+                         net (fo=3, routed)           0.299     1.972                         g_home_pipe.u_home_pipe/mem_req_valid_INST_0_i_19_n_0
+    SLICE_X161Y23        LUT2 (Prop_F6LUT_SLICEM_I1_O)
+                                                      0.037     2.009 r  tile_pb              g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_123/O
+                         net (fo=1, routed)           0.405     2.414                         g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_123_n_0
+    SLICE_X164Y26        LUT6 (Prop_F6LUT_SLICEM_I1_O)
+                                                      0.098     2.512 r  tile_pb              g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_75/O
+                         net (fo=1, routed)           0.156     2.668                         g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_75_n_0
+    SLICE_X164Y30        LUT6 (Prop_H6LUT_SLICEM_I3_O)
+                                                      0.039     2.707 r  tile_pb              g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_37/O
+                         net (fo=1, routed)           0.091     2.798                         g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_37_n_0
+    SLICE_X163Y31        LUT6 (Prop_C6LUT_SLICEL_I3_O)
+                                                      0.035     2.833 f  tile_pb              g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_19/O
+                         net (fo=1, routed)           0.092     2.925                         g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_19_n_0
+    SLICE_X163Y33        LUT6 (Prop_C6LUT_SLICEL_I3_O)
+                                                      0.035     2.960 f  tile_pb              g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_9/O
+                         net (fo=1, routed)           0.091     3.051                         g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_9_n_0
+    SLICE_X163Y35        LUT6 (Prop_C6LUT_SLICEL_I3_O)
+                                                      0.035     3.086 f  tile_pb              g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_2/O
+                         net (fo=5, routed)           0.200     3.286                         g_home_pipe.u_home_pipe/mem_req_tag[0]_INST_0_i_2_n_0
+    SLICE_X163Y41        LUT6 (Prop_D6LUT_SLICEL_I1_O)

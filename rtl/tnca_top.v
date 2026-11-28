@@ -432,6 +432,14 @@ module tnca_top #(
      always @(posedge clk)begin tmu_q<=rst_n;end
      assign rst_tmu_n=tmu_q;
     end else begin:g_rst_loc0 assign rst_tmu_n=rst_n; end endgenerate
+    // R42 clk2 (CLKFIX2 bit 13, tnca_tmu RDY_LATE): the slices see the TMU's write ready through one register per slice (on the TMU's reset copy), so the
+    // home pipe's stall logic starts from a register. The TMU ignores a slice's valid in the cycle after its ready.
+    wire [N-1:0] tm_wr_raw;
+    generate if(CLKFIX2[13])begin:g_wr_late
+     (* dont_touch="true" *) reg [N-1:0] wr_q;
+     always @(posedge clk)begin if(!rst_tmu_n)wr_q<={N{1'b0}}; else wr_q<=tm_wr_raw;end
+     assign tm_wr=wr_q;
+    end else begin:g_wr_direct assign tm_wr=tm_wr_raw; end endgenerate
     generate if(DCO_LOCAL_REPLICAS)begin:g_local_tmu
     tnca_replicated_tmu #(
         .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]), .RDY_LATE(CLKFIX2[13]),
@@ -440,7 +448,7 @@ module tnca_top #(
         .ID_W(DCO_ID_W)
     ) u_tmu (
         .clk(clk), .rst_n(rst_tmu_n),
-        .mw_valid(tm_wv), .mw_ready(tm_wr), .mw_off(tm_woff), .mw_data(tm_wdata),
+        .mw_valid(tm_wv), .mw_ready(tm_wr_raw), .mw_off(tm_woff), .mw_data(tm_wdata),
         .mw_src(tm_wsrc), .mr_off(tm_roff), .mr_data(tm_rdata),
         .tl_valid(tm_tv), .tl_ready(tm_tr), .tl_addr(tm_taddr), .tl_drop(tm_drop),
         .policy(d_policy), .b_bits(d_bbits), .d_lsb(d_lsb),
@@ -458,7 +466,7 @@ module tnca_top #(
         .ID_W(DCO_ID_W)
     ) u_tmu (
         .clk(clk), .rst_n(rst_tmu_n),
-        .mw_valid(tm_wv), .mw_ready(tm_wr), .mw_off(tm_woff), .mw_data(tm_wdata),
+        .mw_valid(tm_wv), .mw_ready(tm_wr_raw), .mw_off(tm_woff), .mw_data(tm_wdata),
         .mw_src(tm_wsrc), .mr_off(tm_roff), .mr_data(tm_rdata),
         .tl_valid(tm_tv), .tl_ready(tm_tr), .tl_addr(tm_taddr), .tl_drop(tm_drop),
         .policy(d_policy[0+:(8)]), .b_bits(d_bbits[0+:(4)]), .d_lsb(d_lsb[0+:(6)]),

@@ -1,7 +1,7 @@
 #!/bin/bash
 # gates_cand.sh UNION_TREE OUTDIR  (GB10, one process at a time, nice 19) -- the candidate gates of R42-union:
 #   1. default-off identity of the union head (CLKFIX 0, CLKFIX2 0) against the base logs (core-run2, core-r42), every program PASS, cycles identical;
-#   2. all-bits runs, FMA_IMPL 465: cand_Z (CLKFIX 16383, CLKFIX2 8135) and cand_A (16383, 7423) on core-run2 and core-r42, every program PASS;
+#   2. all-bits runs, FMA_IMPL 465: cand_Z (CLKFIX 524287 = R42-clk bits 0-18, CLKFIX2 16327 = 8135 + bit 13) and cand_A (524287, 15615) on core-run2 and core-r42, every program PASS;
 #   3. cycles of 2. against the FMA_IMPL 465 control of the same tree at CLKFIX/CLKFIX2 0 (core-run2 only).
 U=$1; OUT=$2; mkdir -p $OUT
 source ~/tc_env/env.sh
@@ -16,10 +16,10 @@ run c465 core-run2 R41_RUN2_FMA_IMPL=465
 # bit 12 with the lane shift behind the stage (v2) must give the cycles of the first version (gB12/m4096.log)
 run b12 core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX2=4096
 cmp $HOME/r42/clk2_out/gB12/m4096.log $OUT/core-run2_b12.log --identical > $OUT/identity_b12_v1_v2.txt 2>&1; echo "identity exit=$?" >> $OUT/identity_b12_v1_v2.txt
-run candZ core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=8135
+run candZ core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=524287 R42_CLKFIX2=16327
 cmp $OUT/core-run2_c465.log $OUT/core-run2_candZ.log > $OUT/cmp_core-run2_candZ.txt 2>&1
-run candA core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=7423
+run candA core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=524287 R42_CLKFIX2=15615
 cmp $OUT/core-run2_c465.log $OUT/core-run2_candA.log > $OUT/cmp_core-run2_candA.txt 2>&1
-run candZ core-r42 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=8135
-run candA core-r42 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=7423
+run candZ core-r42 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=524287 R42_CLKFIX2=16327
+run candA core-r42 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=524287 R42_CLKFIX2=15615
 echo CAND_GATES_DONE >> $OUT/done.txt

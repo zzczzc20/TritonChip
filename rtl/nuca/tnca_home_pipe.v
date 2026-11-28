@@ -175,6 +175,7 @@ module tnca_home_pipe #(
     localparam CF_ARB     = (CLKFIX >> 5) & 1;  // R42 clk bit 5
     localparam CF_AMOP    = (CLKFIX >> 9) & 1;  // R42 clk bit 9
     localparam CF_BYP     = (CLKFIX >> 10) & 1; // R42 clk bit 10
+    localparam CF_OH      = (CLKFIX >> 17) & 1; // R42 clk bit 17: the tag read set comes from the arbiter's one-hot choice (no encoded index, no priority chain), cycle-exact
 
     integer i, j, k;
 
@@ -392,7 +393,22 @@ module tnca_home_pipe #(
     wire take = sel_valid && !pipe_stall && !maint_hold;
     // RQ_BYPASS: the request offered this cycle into an empty buffer (nothing live, busy or blocked: rq_v == 0), when S1 would take it next cycle anyway
     wire byp  = (CF_BYP != 0) && req_valid && req_ready && (rq_v == {RQ_N{1'b0}}) && !pipe_stall && !maint_hold;
-    wire [SET_W-1:0] read_set = byp ? `HP_SET(req_addr) : `HP_SET(rq_addr[sel_idx]);
+    // ONEHOT_SEL (bit 17): the entry the arbiter picks is the eligible one with no older eligible entry (the age matrix is a total order over live entries, so exactly
+    // one); its set is an AND-OR over the entries, instead of the encoded index (a 16-deep priority chain of `sel_idx = i`) in front of the rq_addr mux and the tag
+    // RAM address (census with port delays: rq_v -> read_tag, 17 levels, -0.84 ns).
+    reg [SET_W-1:0] read_set_oh;
+    reg             oh_shadow;
+    integer         oi, oj;
+    always @(*) begin
+        read_set_oh = {SET_W{1'b0}};
+        for (oi = 0; oi < RQ_N; oi = oi + 1) begin
+            oh_shadow = 1'b0;
+            for (oj = 0; oj < RQ_N; oj = oj + 1)
+                if ((oj != oi) && elig[oj] && older[oj][oi]) oh_shadow = 1'b1;
+            if (elig[oi] && !oh_shadow) read_set_oh = read_set_oh | `HP_SET(rq_addr[oi]);
+        end
+    end
+    wire [SET_W-1:0] read_set = byp ? `HP_SET(req_addr) : (CF_OH ? read_set_oh : `HP_SET(rq_addr[sel_idx]));
     genvar gw;
     generate for (gw = 0; gw < WAYS; gw = gw + 1) begin : g_tag
         (* ram_style = "distributed" *) reg [TAGB-1:0] bank [0:SETS-1];

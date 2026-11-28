@@ -3,7 +3,11 @@
 // until a reply returns; the producer owns credit allocation as before.
 `default_nettype none
 module tnca_word_line_adapter #(
-    parameter TAG_W=3
+    parameter TAG_W=3,
+    // R42 clk (CLKFIX[14]): 1 puts one register stage on the line-wide request (valid, address, byte enables, write data, store, atomic fields, tag, hint): the lane-mask
+    // expansion of the LSU's queue head (an OR over the 16 lanes) and this word shift ended at the tile boundary in one cycle (census, 2.5 ns port delay: u_lsu slow
+    // q_hhi/q_hlo -> l_in_flit, 7 levels, -1.07 ns). The stage takes a request whenever it is empty or its request is leaving (full rate); +1 cycle on every word-path request.
+    parameter MEM_OREG=0
 )(
     input wire clk,rst_n,
     input wire n_req_valid,
@@ -34,17 +38,48 @@ module tnca_word_line_adapter #(
     reg [2:0] word_offset[0:(1<<TAG_W)-1];
     reg [(1<<TAG_W)-1:0] active;
     wire take=n_req_valid && n_req_ready;
-    assign w_req_valid=n_req_valid;
-    assign n_req_ready=w_req_ready;
-    assign w_req_addr=n_req_addr;
-    assign w_req_be={56'd0,n_req_be}<<n_req_addr[5:0];
-    assign w_req_wdata={448'd0,n_req_wdata}<<(n_req_addr[5:0]*8);
-    assign w_req_we=n_req_we;
-    assign w_req_amo=n_req_amo;
-    assign w_req_tag=n_req_tag;
-    assign w_req_hint=n_req_hint;
-    assign w_req_aop=n_req_aop;
-    assign w_req_cmp=n_req_cmp;
+    wire [63:0]  s_be={56'd0,n_req_be}<<n_req_addr[5:0];
+    wire [511:0] s_wdata={448'd0,n_req_wdata}<<(n_req_addr[5:0]*8);
+    generate if (MEM_OREG != 0) begin : g_oreg
+        reg                   o_v, o_we, o_amo;
+        reg [63:0]            o_addr, o_be, o_cmp;
+        reg [511:0]           o_wdata;
+        reg [TAG_W-1:0]       o_tag;
+        reg [1:0]             o_hint;
+        reg [3:0]             o_aop;
+        wire o_take=!o_v || w_req_ready;
+        always @(posedge clk) begin
+            if(!rst_n) o_v<=1'b0;
+            else if(o_take) o_v<=n_req_valid;
+            if(o_take) begin
+                o_addr<=n_req_addr; o_be<=s_be; o_wdata<=s_wdata; o_we<=n_req_we; o_amo<=n_req_amo;
+                o_tag<=n_req_tag; o_hint<=n_req_hint; o_aop<=n_req_aop; o_cmp<=n_req_cmp;
+            end
+        end
+        assign n_req_ready=o_take;
+        assign w_req_valid=o_v;
+        assign w_req_addr=o_addr;
+        assign w_req_be=o_be;
+        assign w_req_wdata=o_wdata;
+        assign w_req_we=o_we;
+        assign w_req_amo=o_amo;
+        assign w_req_tag=o_tag;
+        assign w_req_hint=o_hint;
+        assign w_req_aop=o_aop;
+        assign w_req_cmp=o_cmp;
+    end else begin : g_direct
+        assign w_req_valid=n_req_valid;
+        assign n_req_ready=w_req_ready;
+        assign w_req_addr=n_req_addr;
+        assign w_req_be=s_be;
+        assign w_req_wdata=s_wdata;
+        assign w_req_we=n_req_we;
+        assign w_req_amo=n_req_amo;
+        assign w_req_tag=n_req_tag;
+        assign w_req_hint=n_req_hint;
+        assign w_req_aop=n_req_aop;
+        assign w_req_cmp=n_req_cmp;
+    end endgenerate
     assign n_rsp_valid=w_rsp_valid;
     assign n_rsp_tag=w_rsp_tag;
     assign n_rsp_rdata=w_rsp_rdata>>(word_offset[w_rsp_tag]*64);

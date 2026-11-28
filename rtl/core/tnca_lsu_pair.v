@@ -53,7 +53,12 @@ module tnca_lsu_pair #(
     // the port, tags and ordering are those of a pair whose second unit is
     // never idle-and-takeable.
     parameter UNITS     = 2,
-    parameter FREE_LOAD = 0           // R42 clk: tnca_lsu FREE_LOAD of each unit
+    parameter FREE_LOAD = 0,          // R42 clk: tnca_lsu FREE_LOAD of each unit
+    // R42 clk (CLKFIX[14]): 1 puts one register stage on the memory request port (valid, address, store, byte enables, write data, tag, hint, atomic fields):
+    // the units' byte-enable / write-data expansion (an OR over the 16 lanes behind the queue head) and the port mux ended at the tile boundary in one cycle
+    // (census, 2.5 ns port delay: u_lsu slow q_hhi/q_hlo -> l_in_flit, 7 levels, -1.07 ns). The stage takes a request whenever it is empty or its request is
+    // leaving (full rate); the unit sees "the port took it" when the stage did. +1 cycle on every word-path memory request, nothing else.
+    parameter MEM_OREG  = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -159,16 +164,49 @@ module tnca_lsu_pair #(
 
     // One unit issues at a time; the port is its.
     wire mu = u_mvalid[1];
-    assign mem_req_valid = |u_mvalid;
-    assign mem_req_addr  = u_addr[mu];
-    assign mem_req_we    = u_we[mu];
-    assign mem_req_be    = u_be[mu];
-    assign mem_req_wdata = u_wdata[mu];
-    assign mem_req_tag   = {mu, u_tag[mu]};
-    assign mem_req_hint  = u_hint[mu];
-    assign mem_req_amo   = u_amo[mu];
-    assign mem_req_aop   = u_aop[mu];
-    assign mem_req_cmp   = u_cmp[mu];
+    wire o_take;                       // the stage (MEM_OREG) or the port takes the issuing unit's request
+    generate if (MEM_OREG != 0) begin : g_oreg
+        reg                   o_v;
+        reg [63:0]            o_addr;
+        reg                   o_we, o_amo;
+        reg [MEM_BYTES-1:0]   o_be;
+        reg [MEM_DW-1:0]      o_wdata;
+        reg [BEAT_W-1:0]      o_tag;
+        reg [1:0]             o_hint;
+        reg [`TNCA_AOP_W-1:0] o_aop;
+        reg [63:0]            o_cmp;
+        assign o_take = !o_v || mem_req_ready;
+        always @(posedge clk) begin
+            if (!rst_n) o_v <= 1'b0;
+            else if (o_take) o_v <= |u_mvalid;
+            if (o_take) begin
+                o_addr <= u_addr[mu]; o_we <= u_we[mu]; o_be <= u_be[mu]; o_wdata <= u_wdata[mu];
+                o_tag <= {mu, u_tag[mu]}; o_hint <= u_hint[mu]; o_amo <= u_amo[mu]; o_aop <= u_aop[mu]; o_cmp <= u_cmp[mu];
+            end
+        end
+        assign mem_req_valid = o_v;
+        assign mem_req_addr  = o_addr;
+        assign mem_req_we    = o_we;
+        assign mem_req_be    = o_be;
+        assign mem_req_wdata = o_wdata;
+        assign mem_req_tag   = o_tag;
+        assign mem_req_hint  = o_hint;
+        assign mem_req_amo   = o_amo;
+        assign mem_req_aop   = o_aop;
+        assign mem_req_cmp   = o_cmp;
+    end else begin : g_direct
+        assign o_take = mem_req_ready;
+        assign mem_req_valid = |u_mvalid;
+        assign mem_req_addr  = u_addr[mu];
+        assign mem_req_we    = u_we[mu];
+        assign mem_req_be    = u_be[mu];
+        assign mem_req_wdata = u_wdata[mu];
+        assign mem_req_tag   = {mu, u_tag[mu]};
+        assign mem_req_hint  = u_hint[mu];
+        assign mem_req_amo   = u_amo[mu];
+        assign mem_req_aop   = u_aop[mu];
+        assign mem_req_cmp   = u_cmp[mu];
+    end endgenerate
 
     genvar g;
     generate
@@ -204,7 +242,7 @@ module tnca_lsu_pair #(
                 .cpl_vdata(u_cpl_vdata[g]), .cpl_lane_en(u_cpl_lane[g]),
                 .o_draining(u_drain[g]), .o_amo(u_atomic[g]),
                 .mem_req_valid(u_mvalid[g]),
-                .mem_req_ready(mem_req_ready && (mu == g)),
+                .mem_req_ready(o_take && (mu == g)),
                 .mem_req_addr(u_addr[g]), .mem_req_we(u_we[g]),
                 .mem_req_be(u_be[g]), .mem_req_wdata(u_wdata[g]),
                 .mem_req_tag(u_tag[g]), .mem_req_hint(u_hint[g]),

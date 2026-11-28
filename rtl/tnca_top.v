@@ -432,14 +432,10 @@ module tnca_top #(
      always @(posedge clk)begin tmu_q<=rst_n;end
      assign rst_tmu_n=tmu_q;
     end else begin:g_rst_loc0 assign rst_tmu_n=rst_n; end endgenerate
-    // R42 clk2 (CLKFIX2 bit 13, tnca_tmu RDY_LATE): the slices see the TMU's write ready through one register per slice (on the TMU's reset copy), so the
-    // home pipe's stall logic starts from a register. The TMU ignores a slice's valid in the cycle after its ready.
+    // R42 clk2 (CLKFIX2 bit 13, tnca_tmu RDY_LATE): the TMU ignores a slice's valid in the cycle after its ready; the register that delays the ready for the slice's
+    // stall logic is inside tnca_tile (tmu_wr_ready_l), so that logic starts from a flop in the tile.
     wire [N-1:0] tm_wr_raw;
-    generate if(CLKFIX2[13])begin:g_wr_late
-     (* dont_touch="true" *) reg [N-1:0] wr_q;
-     always @(posedge clk)begin if(!rst_tmu_n)wr_q<={N{1'b0}}; else wr_q<=tm_wr_raw;end
-     assign tm_wr=wr_q;
-    end else begin:g_wr_direct assign tm_wr=tm_wr_raw; end endgenerate
+    assign tm_wr = tm_wr_raw;
     generate if(DCO_LOCAL_REPLICAS)begin:g_local_tmu
     tnca_replicated_tmu #(
         .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]), .RDY_LATE(CLKFIX2[13]),

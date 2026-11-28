@@ -7,7 +7,7 @@ PY=$HOME/tc_env/torchenv/bin/python
 RTL=$R/rtl
 RTLY="-y $RTL/common -y $RTL/core -y $RTL/gen -y $RTL/nuca -y $RTL/noc -y $RTL/tile -y $RTL/fpga -y $RTL -I $RTL/noc"
 mkdir -p sim/build
-for m in 0 3072; do
+for m in ${DCO_MASKS:-0 3072}; do
   iverilog -g2005 -I $RTL/common $RTLY -P tb_tnca_top.SETS=8 -P tb_tnca_top.SET_W=3 -P tb_tnca_top.WAYS=4 -P tb_tnca_top.WAY_W=2 -P tb_tnca_top.DRAM_LINES=32768 \
      -P tb_tnca_top.DRAM_STALL=0 -P tb_tnca_top.DRAM_OOO=1 -P tb_tnca_top.DRAM_LAT=40 -P tb_tnca_top.DRAM_INTERVAL=8 \
      -P tb_tnca_top.CLKFIX2=$m -P tb_tnca_top.DCO_RW=1 -P tb_tnca_top.DCO_TLWP=2 -o sim/build/tb_top_dco_i8.vvp tb/top/tb_tnca_top.v $RTL/tnca_top.v tb/common/tnca_dram_model.v 2>&1 | grep -v warning | head -3

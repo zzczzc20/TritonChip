@@ -7,7 +7,7 @@ source ~/tc_env/env.sh >/dev/null 2>&1
 RTL=$R/rtl
 RTLY="-y $RTL/common -y $RTL/core -y $RTL/gen -y $RTL/nuca -y $RTL/noc -y $RTL/tile -y $RTL/fpga -y $RTL -I $RTL/noc"
 make BUILD=$O/b $O/b/t10_mesh.hex $O/b/t24_amo_mesh.hex >/dev/null 2>&1; ls $O/b/*.hex 2>/dev/null | head -3
-for m in 0 2048 1024 3072; do
+for m in ${TOP_MASKS:-0 2048 1024 3072}; do
   v=$O/top_m${m}.vvp
   iverilog -g2005 -I $RTL/common $RTLY -P tb_tnca_top.CLKFIX2=$m -P tb_tnca_top.DCO_RW=1 -P tb_tnca_top.DCO_TLWP=2 -o $v tb/top/tb_tnca_top.v $RTL/tnca_top.v tb/common/tnca_dram_model.v 2>&1 | grep -v warning | head -5
   for p in t10_mesh t24_amo_mesh; do

@@ -15,6 +15,27 @@ Candidate `cand_Z` = `CLKFIX` 16383 (R42-clk bits 0-13) + `CLKFIX2` 8135 (bits 0
 | zF100 | 2.019 | +2.63 % | bits 14, 15, 18 too, no credit |
 | central (one third of the credit) | 2.032 | +1.99 % | |
 
+RTL stand-in for comparison (three-core board-top RTL at the run-3 geometry, `tools/r42/clk/clk_mc.sh`, ArchBench tiny points, numerics pass in both arms; control = image `clk2_s3`, candidate = `clk2_cand_Z` with `CLKFIX` 16383 and `CLKFIX2` 8135, i.e. before R42-clk bits 14-18; device cycles per point):
+
+```
+point                                             mc3z_ctrl               mc3z_candZ            
+model.gpt2_block/tiny/fp16-d64-h4-b1-s16          pass 99697              pass 103150 (1.0346)  
+model.llama_decode/tiny/fp16-b1-p16               pass 169036             pass 189562 (1.1214)  
+op.add/tiny/fp32-n256                             pass 593                pass 596 (1.0051)     
+op.attention_decode/tiny/fp16-b1-h2-l16-d16       pass 6419               pass 6530 (1.0173)    
+op.bmm/tiny/fp16-b2-m16-k16-n16                   pass 1591               pass 1656 (1.0409)    
+op.gemv/tiny/fp16-k64-n64                         pass 4808               pass 5693 (1.1841)    
+op.layernorm/tiny/fp16-r4-d64                     pass 2298               pass 2306 (1.0035)    
+op.linear/tiny/fp16-m16-k64-n64                   pass 4451               pass 4654 (1.0456)    
+op.matmul/tiny/fp16-m16-k32-n16                   pass 1911               pass 1998 (1.0455)    
+op.rope/tiny/fp16-b1-h2-s16-d16                   pass 4219               pass 4427 (1.0493)    
+op.softmax/tiny/fp16-r4-c64                       pass 1807               pass 1886 (1.0437)    
+op.transpose/tiny/fp32-r32-c32                    pass 885                pass 893 (1.0090)     
+geomean cycles ratio mc3z_candZ / mc3z_ctrl over 12 points: 1.0489
+```
+
+The stand-in price (+4.9 % on the tiny points, led by the latency-bound ones: gemv +18 %, llama_decode +12 %) is about 2.5 times the TLM price of section 1, as for the S2 split alone in the R42-clk measurements: the tiny tier is the most latency-bound and the model is the one to use for the 145-point mean (the 145 points are mostly small to xl).
+
 ## 2. Net speed-up at the image periods
 
 Method. The clock gain comes from the R42-shrink clock curve, whose rows were run on all five sets of the bundle (2.032 / 2.448 / 2.863 at 100 / 125 / 150 MHz for the nine fixes at +1 cycle each, -1.9 %; divided by 0.981 it is the machine without any fix cycles, interpolated linearly in MHz). The price of the candidate is the ratio of two runs of the same method at the same clock (control cycles `ctl` against candidate `z`, 77 light points + inheritance, so the inheritance cancels): price(f) = S145(ctl, f) / S145(z, f) - 1, central = one third of the RQ_BYPASS credit. Net speed-up = clock-only S145 / (1 + price) / today - 1. (Measured candidate S145 at each clock, for reference, is in the last column: with light points only it overstates the clock gain by about 2 %, which is why it is not used directly.)

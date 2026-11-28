@@ -47,6 +47,16 @@ if 'zN100' in rows and 'zC100' in rows:
     cen = rows['zN100']['cor'] - (rows['zN100']['cor'] - rows['zC100']['cor']) / 3.0
     P('| central (one third of the credit) | %.3f | %+.2f %% | |' % (cen, 100 * (BASE / cen - 1)))
 P('')
+import os
+_sf = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), 'standin/mc3_candZ_vs_ctrl_tiny.txt')
+if os.path.exists(_sf):
+    P('RTL stand-in for comparison (three-core board-top RTL at the run-3 geometry, `tools/r42/clk/clk_mc.sh`, ArchBench tiny points, numerics pass in both arms; control = image `clk2_s3`, candidate = `clk2_cand_Z` with `CLKFIX` 16383 and `CLKFIX2` 8135, '
+      'i.e. before R42-clk bits 14-18; device cycles per point):\n')
+    P('```')
+    P(open(_sf).read().strip())
+    P('```')
+    P('\nThe stand-in price (+4.9 % on the tiny points, led by the latency-bound ones: gemv +18 %, llama_decode +12 %) is about 2.5 times the TLM price of section 1, as for the S2 split alone in the R42-clk measurements: '
+      'the tiny tier is the most latency-bound and the model is the one to use for the 145-point mean (the 145 points are mostly small to xl).\n')
 P('## 2. Net speed-up at the image periods\n')
 P('Method. The clock gain comes from the R42-shrink clock curve, whose rows were run on all five sets of the bundle (2.032 / 2.448 / 2.863 at 100 / 125 / 150 MHz for the nine fixes at +1 cycle each, -1.9 %; '
   'divided by 0.981 it is the machine without any fix cycles, interpolated linearly in MHz). The price of the candidate is the ratio of two runs of the same method at the same clock '

@@ -1,0 +1,14 @@
+point                                             mc3z_ctrl               mc3z_candZ            
+model.gpt2_block/tiny/fp16-d64-h4-b1-s16          pass 99697              pass 103150 (1.0346)  
+model.llama_decode/tiny/fp16-b1-p16               pass 169036             pass 189562 (1.1214)  
+op.add/tiny/fp32-n256                             pass 593                pass 596 (1.0051)     
+op.attention_decode/tiny/fp16-b1-h2-l16-d16       pass 6419               pass 6530 (1.0173)    
+op.bmm/tiny/fp16-b2-m16-k16-n16                   pass 1591               pass 1656 (1.0409)    
+op.gemv/tiny/fp16-k64-n64                         pass 4808               pass 5693 (1.1841)    
+op.layernorm/tiny/fp16-r4-d64                     pass 2298               pass 2306 (1.0035)    
+op.linear/tiny/fp16-m16-k64-n64                   pass 4451               pass 4654 (1.0456)    
+op.matmul/tiny/fp16-m16-k32-n16                   pass 1911               pass 1998 (1.0455)    
+op.rope/tiny/fp16-b1-h2-s16-d16                   pass 4219               pass 4427 (1.0493)    
+op.softmax/tiny/fp16-r4-c64                       pass 1807               pass 1886 (1.0437)    
+op.transpose/tiny/fp32-r32-c32                    pass 885                pass 893 (1.0090)     
+geomean cycles ratio mc3z_candZ / mc3z_ctrl over 12 points: 1.0489

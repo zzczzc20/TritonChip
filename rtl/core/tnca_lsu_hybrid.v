@@ -15,6 +15,7 @@ module tnca_lsu_hybrid #(
     parameter SLOW_UNITS = 2,         // R41 G4: units of the word (slow) path; the core passes LSU_INFLIGHT
     parameter PICK_REG = 0,           // R42 clk: registered completion pick in the line path (tnca_lsu_line PICK_REG; +1 cycle on a fast-path completion)
     parameter FREE_LOAD = 0,          // R42 clk: tnca_lsu FREE_LOAD of the word path's units (no cycle effect)
+    parameter SLOW_DIRECT = 0,        // R42 clk (CLKFIX[19]): the word path is admitted from its own readiness terms (cycle-exact, see slow_admit)
     parameter MEM_OREG = 0            // R42 clk (CLKFIX[14]): tnca_word_line_adapter MEM_OREG, a register stage on the word path's memory request after the word shift (+1 cycle per word request)
 ) (
     input  wire                     clk,
@@ -79,7 +80,11 @@ module tnca_lsu_hybrid #(
     assign req_ready_load=!atomic_pending && (fast_eligible ? (fast_mode && fast_ready) : (slow_mode && slow_ready));
     wire fast_present=req_valid && fast_eligible && fast_mode && !atomic_pending;
     wire fast_admit=fast_present && fast_ready;
-    wire slow_admit=req_valid && !fast_eligible && (req_amo ? req_ready : req_ready_load);
+    // SLOW_DIRECT (bit 19): for a request that is not fast-eligible, req_ready_load is !atomic_pending && slow_mode && slow_ready; written out, the admission no longer
+    // structurally depends on fast_ready, which is the line engine's request-register readiness and so a function of the port's ready (port-delay screen: l_in_ready ->
+    // host mux -> fast/mem_req_ready -> fast_ready -> req_ready_load -> slow admit -> the word unit's length/pending registers, 8 levels, 1,351 endpoints at -0.71 ns).
+    wire slow_ready_ld = !atomic_pending && slow_mode && slow_ready;
+    wire slow_admit=req_valid && !fast_eligible && (req_amo ? req_ready : (SLOW_DIRECT != 0 ? slow_ready_ld : req_ready_load));
     wire fv,sv,fwe,swe,samo,fmv,smv;
     wire [RCTX_W-1:0] fc,sc;
     wire [2:0] fd,sd;

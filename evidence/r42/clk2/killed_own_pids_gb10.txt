@@ -1,3 +1,4 @@
 GB10 2026-11-28T10:49:05 killed own pid 2330158 (miter 200k-cycle run, replaced by shorter run)
 GB10 2026-11-28T11:10:35 killed own pids 2356665 2356763 2356764 (gates_top full matrix, 32 runs at ~4 min, replaced by a lean set)
 GB10 2026-11-28T16:51:28 killed own process trees of clk2_m4096_tiny (root 2464739) and clk2_m7_tiny (root 2470911): superseded by the lead's plan (three-core Z+bits 10-12 table); slots needed for gates, TLM all113 and the stand-in
+GB10 2026-11-28T16:53:11 killed own process tree 2480875 (clk_mc.sh candZ, started in the same tree as the ctrl arm; restarted in its own tree copy)

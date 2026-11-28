@@ -503,7 +503,7 @@ module tnca_tile #(
     // (the incoming reset is the root in every module that makes copies). 0 cycles in operation; reset reaches these units one cycle later.
     wire rst_hp_n;
     if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
-     (* dont_touch="true" *) reg hp_q;
+     (* max_fanout = 1500 *) reg hp_q;   // the home pipe's whole control block is a synchronous reset (~10k endpoints): synthesis may replicate this copy (max_fanout), dont_touch could not
      always @(posedge clk)begin hp_q<=rst_n;end
      assign rst_hp_n=hp_q;
     end else begin:g_rst_loc0 assign rst_hp_n=rst_n; end

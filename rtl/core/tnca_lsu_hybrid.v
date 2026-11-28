@@ -14,7 +14,8 @@ module tnca_lsu_hybrid #(
     parameter REQ_REG   = 1,          // registered request boundary per unit
     parameter SLOW_UNITS = 2,         // R41 G4: units of the word (slow) path; the core passes LSU_INFLIGHT
     parameter PICK_REG = 0,           // R42 clk: registered completion pick in the line path (tnca_lsu_line PICK_REG; +1 cycle on a fast-path completion)
-    parameter FREE_LOAD = 0           // R42 clk: tnca_lsu FREE_LOAD of the word path's units (no cycle effect)
+    parameter FREE_LOAD = 0,          // R42 clk: tnca_lsu FREE_LOAD of the word path's units (no cycle effect)
+    parameter MEM_OREG = 0            // R42 clk (CLKFIX[14]): tnca_word_line_adapter MEM_OREG, a register stage on the word path's memory request after the word shift (+1 cycle per word request)
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -155,7 +156,7 @@ module tnca_lsu_hybrid #(
         .mem_req_valid(nv),.mem_req_ready(nready),.mem_req_addr(na),.mem_req_we(nwe),.mem_req_be(nb),.mem_req_wdata(nwd),
         .mem_req_tag(nt),.mem_req_hint(nh),.mem_req_amo(namo),.mem_req_aop(nop),.mem_req_cmp(ncmp),
         .mem_rsp_valid(nrv),.mem_rsp_tag(nrt),.mem_rsp_rdata(nrd));
-    tnca_word_line_adapter #(.TAG_W(NT)) adapter(
+    tnca_word_line_adapter #(.TAG_W(NT),.MEM_OREG(MEM_OREG)) adapter(
         .clk(clk),.rst_n(rst_n),.n_req_valid(nv),.n_req_ready(nready),.n_req_addr(na),.n_req_wdata(nwd),
         .n_req_we(nwe),.n_req_amo(namo),.n_req_be(nb),.n_req_tag(nt),.n_req_hint(nh),.n_req_aop(nop),.n_req_cmp(ncmp),
         .n_rsp_valid(nrv),.n_rsp_tag(nrt),.n_rsp_rdata(nrd),

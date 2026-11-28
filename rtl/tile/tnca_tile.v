@@ -231,6 +231,45 @@ module tnca_tile #(
     wire [LSU_TAG_W-1:0] c_rsp_tag;
     wire [CORE_DW-1:0] c_rsp_rdata;
 
+    // R42 clk (CLKFIX[11], RSTTREE): one registered copy of the reset for the whole core (`max_fanout` so it is replicated by ~800 endpoints). The units inside the core that
+    // have their own copies (LSU, matrix) now hang off this one, a register deeper than the home pipe's copy; the core's own registers and the transfer engine, which took the
+    // tile's root reset directly (port-delay screen: rst_n -> u_txf 217 and core own 201 endpoints at -0.55 / -0.46 ns), are one register deep.
+    wire rst_core_n;
+    generate if (((CLKFIX >> 11) & 1) != 0) begin : g_rst_core
+        (* max_fanout = 800 *) reg rc_q;
+        always @(posedge clk) rc_q <= rst_n;
+        assign rst_core_n = rc_q;
+    end else begin : g_rst_core0
+        assign rst_core_n = rst_n;
+    end endgenerate
+
+    // R42 clk (CLKFIX[15], LREG): the launch is registered inside the tile before it reaches the core. `launch_valid` was one shell flop fanning out into the enables
+    // and clears of the core, the matrix and the transfer engine (census with a 2.5 ns port delay: arrival 6.8 / 6.7 / 5.2 ns at 3,171 / 2,704 / 3,253 endpoints).
+    // The register is `max_fanout` so synthesis makes one copy per ~800 endpoints; the launch payload is registered with it (loaded every cycle). The core starts
+    // one cycle later, so `core_idle` stays low in that cycle (the shell reads started && tile_idle as completion). +1 cycle per launch.
+    localparam CF_LREG = (CLKFIX >> 15) & 1;
+    (* max_fanout = 800 *) reg launch_valid_r;
+    reg [63:0]              launch_pc_r, launch_arg_base_r;
+    reg [NUM_RCTX-1:0]      launch_role_mask_r;
+    reg [3:0]               launch_slice_r;
+    reg [31:0]              launch_pid_x_r, launch_pid_y_r, launch_pid_z_r, launch_npid_x_r, launch_npid_y_r, launch_npid_z_r;
+    reg [NUM_RCTX*PHYS_W-1:0] launch_vbase_r;
+    wire [3:0]  l_slice  = GLOBAL_GRID ? grid_slice : 4'd0;
+    wire [31:0] l_pid_x  = GLOBAL_GRID ? grid_pid_x : TILE_ID_32;
+    wire [31:0] l_pid_y  = GLOBAL_GRID ? grid_pid_y : 32'd0;
+    wire [31:0] l_pid_z  = GLOBAL_GRID ? grid_pid_z : 32'd0;
+    wire [31:0] l_npid_x = GLOBAL_GRID ? grid_npid_x : NUM_TILES_32;
+    wire [31:0] l_npid_y = GLOBAL_GRID ? grid_npid_y : 32'd1;
+    wire [31:0] l_npid_z = GLOBAL_GRID ? grid_npid_z : 32'd1;
+    always @(posedge clk) begin
+        launch_valid_r <= rst_n && launch_valid;
+        launch_pc_r <= launch_pc; launch_arg_base_r <= launch_arg_base; launch_role_mask_r <= launch_role_mask; launch_slice_r <= l_slice;
+        launch_pid_x_r <= l_pid_x; launch_pid_y_r <= l_pid_y; launch_pid_z_r <= l_pid_z;
+        launch_npid_x_r <= l_npid_x; launch_npid_y_r <= l_npid_y; launch_npid_z_r <= l_npid_z; launch_vbase_r <= launch_vbase;
+    end
+    wire core_idle_w;
+    assign core_idle = CF_LREG ? (core_idle_w && !launch_valid_r) : core_idle_w;
+
     tnca_core #(
         .HYBRID_LSU(HYBRID_LSU),.TENSOR_LINE(TENSOR_LINE),.TENSOR_LINE_HALF(TENSOR_LINE_HALF),.TENSOR_TAG_W(TENSOR_TAG_W),.SFU_LANES(SFU_LANES),
         .MEM_DW(CORE_DW),.MEM_BYTES(CORE_BYTES),.MEM_SHIFT(HYBRID_LSU ? 6 : 3),
@@ -259,15 +298,15 @@ module tnca_tile #(
         .LSU_BEATS(HYBRID_LSU && LSU_BEATS > (1 << (LSU_TAG_W-3)) ?
                    (1 << (LSU_TAG_W-3)) : LSU_BEATS), .LSU_TAG_W(LSU_TAG_W)
     ) u_core (
-        .clk(clk), .rst_n(rst_n),
-        .launch_valid(launch_valid), .launch_pc(launch_pc),
-        .launch_role_mask(launch_role_mask), .launch_slice(GLOBAL_GRID ? grid_slice : 4'd0),
-        .launch_pid_x(GLOBAL_GRID ? grid_pid_x : TILE_ID_32),
-        .launch_pid_y(GLOBAL_GRID ? grid_pid_y : 32'd0), .launch_pid_z(GLOBAL_GRID ? grid_pid_z : 32'd0),
-        .launch_npid_x(GLOBAL_GRID ? grid_npid_x : NUM_TILES_32),
-        .launch_npid_y(GLOBAL_GRID ? grid_npid_y : 32'd1), .launch_npid_z(GLOBAL_GRID ? grid_npid_z : 32'd1),
-        .launch_arg_base(launch_arg_base), .launch_vbase(launch_vbase),
-        .core_idle(core_idle),
+        .clk(clk), .rst_n(rst_core_n),
+        .launch_valid(CF_LREG ? launch_valid_r : launch_valid), .launch_pc(CF_LREG ? launch_pc_r : launch_pc),
+        .launch_role_mask(CF_LREG ? launch_role_mask_r : launch_role_mask), .launch_slice(CF_LREG ? launch_slice_r : l_slice),
+        .launch_pid_x(CF_LREG ? launch_pid_x_r : l_pid_x),
+        .launch_pid_y(CF_LREG ? launch_pid_y_r : l_pid_y), .launch_pid_z(CF_LREG ? launch_pid_z_r : l_pid_z),
+        .launch_npid_x(CF_LREG ? launch_npid_x_r : l_npid_x),
+        .launch_npid_y(CF_LREG ? launch_npid_y_r : l_npid_y), .launch_npid_z(CF_LREG ? launch_npid_z_r : l_npid_z),
+        .launch_arg_base(CF_LREG ? launch_arg_base_r : launch_arg_base), .launch_vbase(CF_LREG ? launch_vbase_r : launch_vbase),
+        .core_idle(core_idle_w),
         .fault_valid(fault_valid), .fault_code(fault_code),
         .fault_pc(fault_pc), .fault_rctx(), .fault_detail(fault_detail),
         .imem_addr(imem_addr), .imem_data(imem_data),
@@ -513,7 +552,7 @@ module tnca_tile #(
     // (the incoming reset is the root in every module that makes copies). 0 cycles in operation; reset reaches these units one cycle later.
     wire rst_hp_n;
     if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
-     (* dont_touch="true" *) reg hp_q;
+     (* max_fanout = 1500 *) reg hp_q;   // the home pipe's whole control block is a synchronous reset (~10k endpoints): synthesis may replicate this copy (max_fanout), dont_touch could not
      always @(posedge clk)begin hp_q<=rst_n;end
      assign rst_hp_n=hp_q;
     end else begin:g_rst_loc0 assign rst_hp_n=rst_n; end

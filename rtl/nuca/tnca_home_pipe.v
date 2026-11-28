@@ -175,6 +175,8 @@ module tnca_home_pipe #(
     localparam CF_ARB     = (CLKFIX >> 5) & 1;  // R42 clk bit 5
     localparam CF_AMOP    = (CLKFIX >> 9) & 1;  // R42 clk bit 9
     localparam CF_BYP     = (CLKFIX >> 10) & 1; // R42 clk bit 10
+    localparam CF_MEMREG  = (CLKFIX >> 18) & 1; // R42 clk bit 18: one register stage on the memory request (+1 cycle per memory request)
+    localparam CF_OH      = (CLKFIX >> 17) & 1; // R42 clk bit 17: the tag read set comes from the arbiter's one-hot choice (no encoded index, no priority chain), cycle-exact
 
     integer i, j, k;
 
@@ -392,7 +394,22 @@ module tnca_home_pipe #(
     wire take = sel_valid && !pipe_stall && !maint_hold;
     // RQ_BYPASS: the request offered this cycle into an empty buffer (nothing live, busy or blocked: rq_v == 0), when S1 would take it next cycle anyway
     wire byp  = (CF_BYP != 0) && req_valid && req_ready && (rq_v == {RQ_N{1'b0}}) && !pipe_stall && !maint_hold;
-    wire [SET_W-1:0] read_set = byp ? `HP_SET(req_addr) : `HP_SET(rq_addr[sel_idx]);
+    // ONEHOT_SEL (bit 17): the entry the arbiter picks is the eligible one with no older eligible entry (the age matrix is a total order over live entries, so exactly
+    // one); its set is an AND-OR over the entries, instead of the encoded index (a 16-deep priority chain of `sel_idx = i`) in front of the rq_addr mux and the tag
+    // RAM address (census with port delays: rq_v -> read_tag, 17 levels, -0.84 ns).
+    reg [SET_W-1:0] read_set_oh;
+    reg             oh_shadow;
+    integer         oi, oj;
+    always @(*) begin
+        read_set_oh = {SET_W{1'b0}};
+        for (oi = 0; oi < RQ_N; oi = oi + 1) begin
+            oh_shadow = 1'b0;
+            for (oj = 0; oj < RQ_N; oj = oj + 1)
+                if ((oj != oi) && elig[oj] && older[oj][oi]) oh_shadow = 1'b1;
+            if (elig[oi] && !oh_shadow) read_set_oh = read_set_oh | `HP_SET(rq_addr[oi]);
+        end
+    end
+    wire [SET_W-1:0] read_set = byp ? `HP_SET(req_addr) : (CF_OH ? read_set_oh : `HP_SET(rq_addr[sel_idx]));
     genvar gw;
     generate for (gw = 0; gw < WAYS; gw = gw + 1) begin : g_tag
         (* ram_style = "distributed" *) reg [TAGB-1:0] bank [0:SETS-1];
@@ -622,12 +639,45 @@ module tnca_home_pipe #(
     reg ml_v, ml_wb; reg [MSHR_W-1:0] ml_ms;
     wire wb_issue = ml_v ? ml_wb : (wbq_cnt != 0);
     wire [MSHR_W-1:0] rd_issue = ml_v ? ml_ms : rd_pick;
-    assign mem_req_valid = ml_v || wbq_cnt != 0 || rd_found;
-    assign mem_req_we    = wb_issue;
-    assign mem_req_addr  = wb_issue ? wbq_addr[wbq_rd] : ms_addr[rd_issue];
-    assign mem_req_wdata = wb_issue ? wbq_data[wbq_rd] : {LINE_BITS{1'b0}};
-    assign mem_req_tag   = wb_issue ? {MSHR_W{1'b0}} : rd_issue;
-    wire mem_req_fire = mem_req_valid && mem_req_ready;
+    wire                  mq_valid = ml_v || wbq_cnt != 0 || rd_found;
+    wire                  mq_we    = wb_issue;
+    wire [ADDR_W-1:0]     mq_addr  = wb_issue ? wbq_addr[wbq_rd] : ms_addr[rd_issue];
+    wire [LINE_BITS-1:0]  mq_wdata = wb_issue ? wbq_data[wbq_rd] : {LINE_BITS{1'b0}};
+    wire [MSHR_W-1:0]     mq_tag   = wb_issue ? {MSHR_W{1'b0}} : rd_issue;
+    wire                  mq_ready;
+    wire                  mem_pend;       // MEMREG: a request sits in the stage, not yet taken by the port
+    // MEMREG (bit 18): the choice of the request (the 64-entry read pick, the writeback queue read, the MSHR address mux) ends in a register instead of the port:
+    // it ran to the home link FIFO / tile port in 17 levels (run-3 census: wbq_addr -> request select -> link FIFO, 8.8-9.0 ns; port-delay screens: -> mem_req_addr
+    // -1.47 ns, -> mem_req_wdata -0.63 ns). The stage takes a request when it is empty or its request is leaving; the request counts as issued (MSHR to WAIT,
+    // writeback dequeued) when the stage takes it, a maintenance drain also waits for the stage to empty. +1 cycle on every memory request.
+    generate if (CF_MEMREG != 0) begin : g_mreg
+        reg                  o_v, o_we;
+        reg [ADDR_W-1:0]     o_addr;
+        reg [LINE_BITS-1:0]  o_wdata;
+        reg [MSHR_W-1:0]     o_tag;
+        wire o_take = !o_v || mem_req_ready;
+        always @(posedge clk) begin
+            if (!rst_n) o_v <= 1'b0;
+            else if (o_take) o_v <= mq_valid;
+            if (o_take) begin o_we <= mq_we; o_addr <= mq_addr; o_wdata <= mq_wdata; o_tag <= mq_tag; end
+        end
+        assign mq_ready      = o_take;
+        assign mem_pend      = o_v;
+        assign mem_req_valid = o_v;
+        assign mem_req_we    = o_we;
+        assign mem_req_addr  = o_addr;
+        assign mem_req_wdata = o_wdata;
+        assign mem_req_tag   = o_tag;
+    end else begin : g_mdirect
+        assign mq_ready      = mem_req_ready;
+        assign mem_pend      = 1'b0;
+        assign mem_req_valid = mq_valid;
+        assign mem_req_we    = mq_we;
+        assign mem_req_addr  = mq_addr;
+        assign mem_req_wdata = mq_wdata;
+        assign mem_req_tag   = mq_tag;
+    end endgenerate
+    wire mem_req_fire = mq_valid && mq_ready;
 
     //==========================================================================
     // TMU registers (a load reads, a store waits for the TMU to take it)
@@ -694,7 +744,7 @@ module tnca_home_pipe #(
     wire maint_requested = (MAINTENANCE != 0) && maint_valid;
     assign maint_hold = maint_requested || m_state != M_IDLE;
     wire idle = rq_v == 0 && !s1_v && !(CF_S2SPLIT && a_v) && !s3_v && rsq_cnt == 0 && tg_v == 0 && ms_all_free && !fu_v &&
-                wbq_cnt == 0 && !mem_rsp_valid;
+                wbq_cnt == 0 && !mem_rsp_valid && !mem_pend;
     assign maint_ready = (MAINTENANCE != 0) && rst_n && m_state == M_IDLE && idle;
     assign maint_busy  = (m_state != M_IDLE);
     assign req_ready   = rq_has_free && !maint_busy && !maint_requested;
@@ -766,7 +816,7 @@ module tnca_home_pipe #(
                     wbq_rd <= (wbq_rd == WBQ_N-1) ? 0 : wbq_rd + 1'b1;
                     perf_wb <= perf_wb + 1;
                 end else ms_state[rd_issue] <= MS_WAIT;
-            end else if (mem_req_valid) begin
+            end else if (mq_valid) begin
                 ml_v <= 1'b1; ml_wb <= wb_issue; ml_ms <= rd_issue;
             end
 
@@ -934,7 +984,7 @@ module tnca_home_pipe #(
                     else begin m_index <= m_index + 1'b1; m_state <= M_WAIT; end
                 end
             end
-            M_DRAIN: if (wbq_cnt == 0 && !(mem_req_fire && wb_issue)) begin
+            M_DRAIN: if (wbq_cnt == 0 && !(mem_req_fire && wb_issue) && !mem_pend) begin
                 // completion means every writeback was accepted
                 maint_done <= 1'b1; m_state <= M_IDLE;
             end

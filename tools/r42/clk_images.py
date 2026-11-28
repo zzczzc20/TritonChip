@@ -33,6 +33,14 @@ ARMS = {
     'r13': {'CLKFIX': 8192},
     'r1553': {'CLKFIX': 15889},
     'f14': {'CLKFIX': 16383},
+    # bits 14 (MEM_OREG) and 15 (LREG) alone and with everything
+    'b14': {'CLKFIX': 16384},
+    'b15': {'CLKFIX': 32768},
+    'f16': {'CLKFIX': 65535},
+    'b16': {'CLKFIX': 65536},
+    'f17': {'CLKFIX': 131071},
+    'b18': {'CLKFIX': 262144},
+    'f19': {'CLKFIX': 524287},
 }
 
 

@@ -823,6 +823,37 @@ module tnca_core #(
     assign sb_data = x_sb_fw ? w_sdata : x_sb_q;
     assign sc_data = x_sc_fw ? w_sdata : x_sc_q;
 
+    // R42 clk (CLKFIX[16], SREP): the scalar operand forward network (w_sdata -> x_sa/sb/sc_fw mux) is copied for three consumer groups, each with private
+    // `dont_touch` copies of w_sdata, the operand registers and the forward selects, loaded exactly like the originals: C = barrier / control (token validity
+    // -> x_bar_illegal -> the enables of the barrier, matrix and transfer engines, the barrier epoch write, the branch compare and target -> pc), M = the
+    // matrix scale operands, V = the scalar operand of the vector ALU. The shared w_sdata_reg fanned out to all of them over 5 ns of net (census with a 2.5 ns
+    // port delay: w_sdata -> done_epoch 579 endpoints -0.93 ns, pc 226 -0.47, w_vdata 176 -0.89, matrix o_c/o_a 303 -0.7). The original copy keeps the ALU,
+    // the address generators and the rest. 0 cycles.
+    localparam CF_SREP = (CLKFIX >> 16) & 1;
+    (* dont_touch = "true" *) reg [63:0] w_sdata_c, x_sa_q_c, x_sc_q_c;
+    (* dont_touch = "true" *) reg        x_sa_fw_c, x_sc_fw_c;
+    (* dont_touch = "true" *) reg [31:0] w_sdata_m, x_sb_q_m, x_sc_q_m;
+    (* dont_touch = "true" *) reg        x_sb_fw_m, x_sc_fw_m;
+    (* dont_touch = "true" *) reg [63:0] w_sdata_v, x_sa_q_v, x_sb_q_v;
+    (* dont_touch = "true" *) reg        x_sa_fw_v, x_sb_fw_v;
+    wire [63:0] sa_ctl = CF_SREP ? (x_sa_fw_c ? w_sdata_c : x_sa_q_c) : sa_data;
+    wire [63:0] sc_ctl = CF_SREP ? (x_sc_fw_c ? w_sdata_c : x_sc_q_c) : sc_data;
+    wire [31:0] sb_m   = CF_SREP ? (x_sb_fw_m ? w_sdata_m : x_sb_q_m) : sb_data[31:0];
+    wire [31:0] sc_m   = CF_SREP ? (x_sc_fw_m ? w_sdata_m : x_sc_q_m) : sc_data[31:0];
+    wire [63:0] sa_vop = CF_SREP ? (x_sa_fw_v ? w_sdata_v : x_sa_q_v) : sa_data;
+    wire [63:0] sb_vop = CF_SREP ? (x_sb_fw_v ? w_sdata_v : x_sb_q_v) : sb_data;
+    always @(posedge clk) begin
+        x_sa_q_c <= r_sa_rd; x_sc_q_c <= r_sc_rd;
+        x_sb_q_m <= r_sb_rd[31:0]; x_sc_q_m <= r_sc_rd[31:0];
+        x_sa_q_v <= r_sa_rd; x_sb_q_v <= r_sb_rd;
+        x_sa_fw_c <= nw_s_hit && (nw_idx[5:0] == r_sa_idx) && (r_sa_idx != 6'd0);
+        x_sc_fw_c <= nw_s_hit && (nw_idx[5:0] == r_sc_idx) && (r_sc_idx != 6'd0);
+        x_sb_fw_m <= nw_s_hit && (nw_idx[5:0] == r_sb_idx) && (r_sb_idx != 6'd0);
+        x_sc_fw_m <= nw_s_hit && (nw_idx[5:0] == r_sc_idx) && (r_sc_idx != 6'd0);
+        x_sa_fw_v <= nw_s_hit && (nw_idx[5:0] == r_sa_idx) && (r_sa_idx != 6'd0);
+        x_sb_fw_v <= nw_s_hit && (nw_idx[5:0] == r_sb_idx) && (r_sb_idx != 6'd0);
+    end
+
     // R42 clk (CLKFIX[8]): the second scalar token of m.mma (Sc+1) and the first transfer coordinate (Sb+1) are read in R (port H of the file) and
     // travel into X in a register with the one write that can still land on them forwarded, exactly like the A-C operands above (R41 F02), instead of
     // being read from the file's RAM in X (x_sd_q): that read (1.8 ns) sat in front of the barrier-token validity compare, x_bar_illegal and the enables of
@@ -835,7 +866,7 @@ module tnca_core #(
         x_sd_data_q <= r_sd_rd;
         x_sd_fw     <= nw_s_hit && (nw_idx[5:0] == r_sd_idx) && (r_sd_idx != 6'd0);
     end
-    assign sb2_raw = CF_TOKR ? (x_sd_fw ? w_sdata : x_sd_data_q) : sb2_rf;
+    assign sb2_raw = CF_TOKR ? (x_sd_fw ? (CF_SREP ? w_sdata_c : w_sdata) : x_sd_data_q) : sb2_rf;
 
     tnca_scalar_rf #(.NUM_RCTX(NUM_RCTX), .RCTX_W(RCTX_W)) u_srf (
         .clk(clk), .rst_n(rst_n),
@@ -1569,7 +1600,7 @@ module tnca_core #(
 
     // Vector units take at most one scalar operand; which field it lives in is
     // opcode-determined and the two are never both used.
-    wire [63:0] v_sop = x_sb_en ? sb_data : sa_data;
+    wire [63:0] v_sop = x_sb_en ? sb_vop : sa_vop;
 
     // A transfer's coordinates come from CONSECUTIVE scalar registers starting
     // at Sb (ISA sec 9E), so the second one needs its own read. Reusing port C
@@ -1702,27 +1733,27 @@ module tnca_core #(
     wire x_bar_token_bad =
         ((x_major == `TNCA_MAJ_MBAR) &&
          ((x_func == `TNCA_MB_TEST) || (x_func == `TNCA_MB_WAIT)) &&
-         !token_bar_valid(sa_data[15:0], x_bar_sl, x_sl, slice_k)) ||
+         !token_bar_valid(sa_ctl[15:0], x_bar_sl, x_sl, slice_k)) ||
         ((x_major == `TNCA_MAJ_MATRIX) &&
          ((x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) ||
           (MAC_F32 != 0 && x_func == `TNCA_M_MMAF32)) &&
-         (!token_bar_valid(sc_data[15:0], x_bar_sl, x_sl, slice_k) ||
+         (!token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k) ||
           (x_mod[4] && !token_bar_valid(sb2_raw[15:0], x_bar_sl, x_sl, slice_k)))) ||
         ((x_major == `TNCA_MAJ_TXFER) &&
          ((x_func == `TNCA_T_LD) || (x_func == `TNCA_T_ST)) &&
-         !token_bar_valid(sc_data[15:0], x_bar_sl, x_sl, slice_k));
+         !token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k));
     wire x_bar_illegal = x_illegal || x_bar_token_bad;
     wire x_is_bar = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_BAR);
     wire x_is_mtx = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_MATRIX);
     wire x_is_avread = x_is_mtx && (x_major == `TNCA_MAJ_ACC)
                                 && (x_func == `TNCA_A_VREAD);
-    wire [BAR_W-1:0] tok_bar = sa_data[BAR_W-1:0] | x_bar_sl;
+    wire [BAR_W-1:0] tok_bar = sa_ctl[BAR_W-1:0] | x_bar_sl;
     // The token mb.wait and mb.test hand the barrier file, in the slice. A
     // token mb.arm returned is sliced already (ORing is idempotent); one the
     // program built from an epoch it counted itself -- each role of a ring
     // does (R39-12) -- names the barrier as the program does, and without
     // this a context in slice 1 waited on slice 0's barrier.
-    wire [63:0]      tok_sl  = {sa_data[63:BAR_W], tok_bar};
+    wire [63:0]      tok_sl  = {sa_ctl[63:BAR_W], tok_bar};
 
     wire        bar_arm_token_v;
     wire [63:0] bar_arm_token;
@@ -1759,13 +1790,13 @@ module tnca_core #(
         (x_func == `TNCA_A_VWRITE) ? 2'd0 :
         (x_func == `TNCA_A_MULROW) ? 2'd1 : 2'd2;
 
-    wire [31:0] mtx_scale = (x_func == `TNCA_A_MULROW) ? sb_data[31:0]
-                                                       : sc_data[31:0];
+    wire [31:0] mtx_scale = (x_func == `TNCA_A_MULROW) ? sb_m
+                                                       : sc_m;
 
     // An m.mma signals one operation completion against the barrier named by
     // its token (ISA sec 9C).
     wire mtx_bar_en = (x_major == `TNCA_MAJ_MATRIX) && x_is_mma_any;
-    wire [BAR_W-1:0] mtx_bar = sc_data[BAR_W-1:0] | x_bar_sl;
+    wire [BAR_W-1:0] mtx_bar = sc_ctl[BAR_W-1:0] | x_bar_sl;
 
     // R42 clk (CLKFIX[11] RSTTREE): a registered, dont_touch copy of the reset for the units below. The run-3 image drove 21k reset-started endpoints from one
     // synchroniser flop (8.4-9.2 ns of net); every copy hangs off the incoming reset one register deep, so all copies assert and release in the same cycle
@@ -1955,7 +1986,7 @@ module tnca_core #(
         // R41 G4: LSU_INFLIGHT 1 builds one word-path unit (every hybrid
         // build so far uses 2, the multicore default)
         .SLOW_UNITS(LSU_INFLIGHT >= 2 ? 2 : 1),
-        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1)
+        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1)
     ) u_lsu (
         .req_ready_load(hybrid_ready_load),
         .clk(clk), .rst_n(rst_lsu_n),
@@ -2301,7 +2332,7 @@ module tnca_core #(
         .cmd_sb(x_sb_idx),
         .cmd_esz(x_mod[2:0]),
         .cmd_xpose(x_mod[5]), .cmd_layout(x_mod[4:3]),
-        .cmd_bar_en(1'b1), .cmd_bar(sc_data[BAR_W-1:0] | x_bar_sl),
+        .cmd_bar_en(1'b1), .cmd_bar(sc_ctl[BAR_W-1:0] | x_bar_sl),
         .cmd_rctx(x_rctx), .cmd_pc(x_pc), .cmd_active(|lane_mask),
         .busy(txf_busy),
         .done(txf_done), .done_bar_en(txf_done_bar_en), .done_bar(txf_done_bar),
@@ -2396,10 +2427,10 @@ module tnca_core #(
     // Branch resolution
     //==========================================================================
     wire br_taken = x_br_ind ? 1'b1
-                  : x_br_cond ? (x_br_on_zero ? (sa_data == 64'd0) : (sa_data != 64'd0))
+                  : x_br_cond ? (x_br_on_zero ? (sa_ctl == 64'd0) : (sa_ctl != 64'd0))
                   : 1'b1;
 
-    wire [63:0] br_target = x_br_ind ? (sa_data & ~64'd7) : (x_pc + x_br_off);
+    wire [63:0] br_target = x_br_ind ? (sa_ctl & ~64'd7) : (x_pc + x_br_off);
 
     wire x_redirect = x_valid && !x_kill &&
                       ((x_is_branch && br_taken) || x_is_exit || x_is_trap ||
@@ -3113,6 +3144,7 @@ module tnca_core #(
             w_class   <= nw_class;
             w_idx     <= nw_idx;
             w_sdata   <= nw_sdata;
+            w_sdata_c <= nw_sdata; w_sdata_m <= nw_sdata[31:0]; w_sdata_v <= nw_sdata;
             w_vdata   <= nw_vdata;
             w_pdata   <= nw_pdata;
             w_lane_en <= nw_lane_en;

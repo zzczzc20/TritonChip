@@ -82,7 +82,7 @@ sim, single-core RTL profile, 27 tiny ArchBench points, geomean ratio of device 
 | 967 = arm Z | 0, 1, 2, 6, 7, 8, 9 | 1.011 (1.016) | 4 / 27 | |
 | 4096 | 12 | pending | | `t4` (transfer setup +2): +0.15 % (+0.26 %) |
 | 7 | 0, 1, 2 | pending (stand-in arm running) | | |
-| `NOC_LINK_STAGES` 3 (fallback, not used) | | not run on RTL | | `n4` (mesh hop +1): **+3.6 % (+4.3 %)**; `n2` (-1): pending |
+| `NOC_LINK_STAGES` 3 (fallback, not used) | | not run on RTL | | `n4` (mesh hop +1): **+3.6 % (+4.3 %)**; `n2` (-1): -3.6 % geomean (-4.2 % sum): one link stage less is worth more than any bit here in the model, but halves the elastic buffering and the SLR-crossing slack |
 
 (ratios in the first three data rows are 1/ (control / candidate) of `r42_cmp.py` S_geo 0.9337, 0.9316, 0.9290, 0.9894 and sum-ratio 0.9529, 0.9482, 0.9466, 0.9846; per-point lists in `evidence/r42/clk2/standin/`.) The softmax, mlp, argmax, layernorm and silu points are the slow ones in arm A (+16-29 %, SFU passes behind FP latency 5); in arm Z the largest are mlp +8.5 %, silu +4.3 %, gpt2_block +4.0 %. Control = the same RTL at `CLKFIX2` 0; the TLM key of the lead ("+1 cycle for each of the nine families = -1.9 %") describes zero-latency-like cuts, not FP latency 5.
 

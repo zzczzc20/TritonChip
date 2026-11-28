@@ -1,0 +1,22 @@
+#!/bin/bash
+# gates_cand.sh UNION_TREE OUTDIR  (GB10, one process at a time, nice 19) -- the candidate gates of R42-union:
+#   1. default-off identity of the union head (CLKFIX 0, CLKFIX2 0) against the base logs (core-run2, core-r42), every program PASS, cycles identical;
+#   2. all-bits runs, FMA_IMPL 465: cand_Z (CLKFIX 16383, CLKFIX2 8135) and cand_A (16383, 7423) on core-run2 and core-r42, every program PASS;
+#   3. cycles of 2. against the FMA_IMPL 465 control of the same tree at CLKFIX/CLKFIX2 0 (core-run2 only).
+U=$1; OUT=$2; mkdir -p $OUT
+source ~/tc_env/env.sh
+BASELOGS=$HOME/r42/clk2_out/gU
+run() { tag=$1; tgt=$2; shift 2; ( cd $U && nice -n 19 make BUILD=sim/build_cand_$tag $tgt "$@" > $OUT/${tgt}_$tag.log 2>&1; echo "EXIT=$?" >> $OUT/${tgt}_$tag.log ); }
+cmp() { python3 $U/tools/r42/clk2/gate_cmp.py "$@"; }
+for tgt in core-run2 core-r42; do
+  run def $tgt
+  cmp $BASELOGS/${tgt}_base.log $OUT/${tgt}_def.log --identical > $OUT/identity_${tgt}.txt 2>&1; echo "identity exit=$?" >> $OUT/identity_${tgt}.txt
+done
+run c465 core-run2 R41_RUN2_FMA_IMPL=465
+run candZ core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=8135
+cmp $OUT/core-run2_c465.log $OUT/core-run2_candZ.log > $OUT/cmp_core-run2_candZ.txt 2>&1
+run candA core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=7423
+cmp $OUT/core-run2_c465.log $OUT/core-run2_candA.log > $OUT/cmp_core-run2_candA.txt 2>&1
+run candZ core-r42 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=8135
+run candA core-r42 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=7423
+echo CAND_GATES_DONE >> $OUT/done.txt

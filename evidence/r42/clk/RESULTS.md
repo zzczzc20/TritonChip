@@ -146,7 +146,7 @@ Port-delay view (clk2's tile screen of the union tile with 2.5 ns on every tile 
 
 ## 8. Open items
 
-- `tmu_wr_ready` -> home pipe stall/enable fan-out (767 endpoints, -0.78 ns with 2.5 ns port delay): register the TMU write-ready stage in front of the home pipe's stall (a cycle on TMU writes only).
+- `tmu_wr_ready` -> home pipe stall/enable fan-out (767 endpoints, -0.78 ns with 2.5 ns port delay): owned by clk2 (CLKFIX2 bit 13: `tnca_tmu` RDY_LATE plus a registered `tm_wr_ready` per slice in `tnca_top`, +1 cycle per TMU register write); clk2's bit 10 (TMU IN_REG) does not register the ready. Not covered by bits 0-13 here.
 - Home-pipe reset copy: done as `max_fanout` (T4: class above +1.5 ns); splitting the home pipe's reset block would remove it completely.
 - Adapter admission cone (8 levels, 5.4 ns): registered hazard/legal compare, +1 cycle per request.
 - The next census needs a link and is not started (no link in this task).

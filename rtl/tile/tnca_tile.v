@@ -231,6 +231,18 @@ module tnca_tile #(
     wire [LSU_TAG_W-1:0] c_rsp_tag;
     wire [CORE_DW-1:0] c_rsp_rdata;
 
+    // R42 clk (CLKFIX[11], RSTTREE): one registered copy of the reset for the whole core (`max_fanout` so it is replicated by ~800 endpoints). The units inside the core that
+    // have their own copies (LSU, matrix) now hang off this one, a register deeper than the home pipe's copy; the core's own registers and the transfer engine, which took the
+    // tile's root reset directly (port-delay screen: rst_n -> u_txf 217 and core own 201 endpoints at -0.55 / -0.46 ns), are one register deep.
+    wire rst_core_n;
+    generate if (((CLKFIX >> 11) & 1) != 0) begin : g_rst_core
+        (* max_fanout = 800 *) reg rc_q;
+        always @(posedge clk) rc_q <= rst_n;
+        assign rst_core_n = rc_q;
+    end else begin : g_rst_core0
+        assign rst_core_n = rst_n;
+    end endgenerate
+
     // R42 clk (CLKFIX[15], LREG): the launch is registered inside the tile before it reaches the core. `launch_valid` was one shell flop fanning out into the enables
     // and clears of the core, the matrix and the transfer engine (census with a 2.5 ns port delay: arrival 6.8 / 6.7 / 5.2 ns at 3,171 / 2,704 / 3,253 endpoints).
     // The register is `max_fanout` so synthesis makes one copy per ~800 endpoints; the launch payload is registered with it (loaded every cycle). The core starts
@@ -286,7 +298,7 @@ module tnca_tile #(
         .LSU_BEATS(HYBRID_LSU && LSU_BEATS > (1 << (LSU_TAG_W-3)) ?
                    (1 << (LSU_TAG_W-3)) : LSU_BEATS), .LSU_TAG_W(LSU_TAG_W)
     ) u_core (
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_core_n),
         .launch_valid(CF_LREG ? launch_valid_r : launch_valid), .launch_pc(CF_LREG ? launch_pc_r : launch_pc),
         .launch_role_mask(CF_LREG ? launch_role_mask_r : launch_role_mask), .launch_slice(CF_LREG ? launch_slice_r : l_slice),
         .launch_pid_x(CF_LREG ? launch_pid_x_r : l_pid_x),

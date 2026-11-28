@@ -38,25 +38,46 @@ module tnca_word_line_adapter #(
     reg [2:0] word_offset[0:(1<<TAG_W)-1];
     reg [(1<<TAG_W)-1:0] active;
     wire take=n_req_valid && n_req_ready;
-    wire [63:0]  s_be={56'd0,n_req_be}<<n_req_addr[5:0];
-    wire [511:0] s_wdata={448'd0,n_req_wdata}<<(n_req_addr[5:0]*8);
+    wire [63:0]  s_be_in={56'd0,n_req_be}<<n_req_addr[5:0];
+    wire [511:0] s_wdata_in={448'd0,n_req_wdata}<<(n_req_addr[5:0]*8);
     generate if (MEM_OREG != 0) begin : g_oreg
+        // a two-entry stage (main + skid): the producer's ready is a register (`!s_v`), so the port's ready no longer reaches the LSU's queue pop, state and
+        // length registers (first version with one entry and ready = !o_v || w_req_ready: u_lsu <- l_in_ready 1,300 endpoints at -0.76 ns in the port-delay screen)
         reg                   o_v, o_we, o_amo;
         reg [63:0]            o_addr, o_be, o_cmp;
         reg [511:0]           o_wdata;
         reg [TAG_W-1:0]       o_tag;
         reg [1:0]             o_hint;
         reg [3:0]             o_aop;
-        wire o_take=!o_v || w_req_ready;
+        reg                   s_v, s_we, s_amo;
+        reg [63:0]            s_addr, s_be, s_cmp;
+        reg [511:0]           s_wdata;
+        reg [TAG_W-1:0]       s_tag;
+        reg [1:0]             s_hint;
+        reg [3:0]             s_aop;
+        wire in_fire=n_req_valid && !s_v;
         always @(posedge clk) begin
-            if(!rst_n) o_v<=1'b0;
-            else if(o_take) o_v<=n_req_valid;
-            if(o_take) begin
-                o_addr<=n_req_addr; o_be<=s_be; o_wdata<=s_wdata; o_we<=n_req_we; o_amo<=n_req_amo;
-                o_tag<=n_req_tag; o_hint<=n_req_hint; o_aop<=n_req_aop; o_cmp<=n_req_cmp;
+            if(!rst_n) begin o_v<=1'b0; s_v<=1'b0; end
+            else if(o_v && !w_req_ready) begin
+                // the main entry waits: a new request goes behind it
+                if(in_fire) s_v<=1'b1;
+            end else begin
+                // the main entry is empty or leaves now
+                if(s_v) begin o_v<=1'b1; s_v<=1'b0; end
+                else o_v<=in_fire;
+            end
+            if(!(o_v && !w_req_ready)) begin
+                if(s_v) begin
+                    o_addr<=s_addr; o_be<=s_be; o_wdata<=s_wdata; o_we<=s_we; o_amo<=s_amo; o_tag<=s_tag; o_hint<=s_hint; o_aop<=s_aop; o_cmp<=s_cmp;
+                end else begin
+                    o_addr<=n_req_addr; o_be<=s_be_in; o_wdata<=s_wdata_in; o_we<=n_req_we; o_amo<=n_req_amo; o_tag<=n_req_tag; o_hint<=n_req_hint; o_aop<=n_req_aop; o_cmp<=n_req_cmp;
+                end
+            end
+            if(in_fire && o_v && !w_req_ready) begin
+                s_addr<=n_req_addr; s_be<=s_be_in; s_wdata<=s_wdata_in; s_we<=n_req_we; s_amo<=n_req_amo; s_tag<=n_req_tag; s_hint<=n_req_hint; s_aop<=n_req_aop; s_cmp<=n_req_cmp;
             end
         end
-        assign n_req_ready=o_take;
+        assign n_req_ready=!s_v;
         assign w_req_valid=o_v;
         assign w_req_addr=o_addr;
         assign w_req_be=o_be;
@@ -71,8 +92,8 @@ module tnca_word_line_adapter #(
         assign w_req_valid=n_req_valid;
         assign n_req_ready=w_req_ready;
         assign w_req_addr=n_req_addr;
-        assign w_req_be=s_be;
-        assign w_req_wdata=s_wdata;
+        assign w_req_be=s_be_in;
+        assign w_req_wdata=s_wdata_in;
         assign w_req_we=n_req_we;
         assign w_req_amo=n_req_amo;
         assign w_req_tag=n_req_tag;

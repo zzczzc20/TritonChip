@@ -1,0 +1,107 @@
+gU/core-run2_def.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gU/core-r42_def.log: 136 PASS, 0 FAIL/ERROR, EXIT=0
+gU/core-g2c4_def.log: 86 PASS, 0 FAIL/ERROR, EXIT=0
+gU/core-mmadp_def.log: 5 PASS, 0 FAIL/ERROR, EXIT=0
+gU/unit_def.log: 11 PASS, 0 FAIL/ERROR, EXIT=0
+gU/matrix-ovl_def.log: 12 PASS, 0 FAIL/ERROR, EXIT=0
+gU/core-run2_c511.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gU/core-run2_c511x127.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gU/core-r42_c511x127.log: 136 PASS, 0 FAIL/ERROR, EXIT=0
+gF/f465_m0.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gF/f465_m127.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gF/f465_m56.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gF/f465_m7.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gUA/ua_A.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gUA/ua_Z.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gB12/m0.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+gB12/m4096.log: 88 PASS, 0 FAIL/ERROR, EXIT=0
+== identity: gB12/m0 (this tree, CLKFIX2=0) against the base FMA_IMPL 465 log gF/f465_m0
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+== bit 12 (CLKFIX2 4096) against gB12/m0
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+  t12_tensor                  run2                  1717    1786  1.040
+  t12_tensor                  run2, ooo mem         2952    3046  1.032
+  t14_caps_dp                 run2                  1086    1119  1.030
+  t14_caps_dp                 run2, ooo mem         1553    1597  1.028
+  t17_descfault               run2                   115     147  1.278
+  t17_descfault               run2, ooo mem          423     446  1.054
+  t30_xpose                   run2                  3754    3859  1.028
+  t30_xpose                   run2, ooo mem         4849    4932  1.017
+  t32_xpose_badsize           run2                   115     147  1.278
+  t32_xpose_badsize           run2, ooo mem          423     446  1.054
+  t33_tdesc_load              run2                 12052   12574  1.043
+  t33_tdesc_load              run2, ooo mem        17166   17666  1.029
+  t34_tdesc_store             run2                  8034    8328  1.037
+  t34_tdesc_store             run2, ooo mem        14627   14868  1.016
+  t35_tdesc_fblock            run2                   131     163  1.244
+  t35_tdesc_fblock            run2, ooo mem          440     463  1.052
+  t35_tdesc_fclamp            run2                   131     163  1.244
+  t35_tdesc_fclamp            run2, ooo mem          440     463  1.052
+  t35_tdesc_fnanint           run2                   131     163  1.244
+  t35_tdesc_fnanint           run2, ooo mem          440     463  1.052
+  t35_tdesc_fpad2             run2                   131     163  1.244
+  t35_tdesc_fpad2             run2, ooo mem          440     463  1.052
+  t35_tdesc_frank             run2                   159     191  1.201
+  t35_tdesc_frank             run2, ooo mem          468     491  1.049
+  t35_tdesc_fsb               run2                   138     170  1.232
+  t35_tdesc_fsb               run2, ooo mem          447     470  1.051
+  t38_wbfreeze                run2                  4412    4444  1.007
+  t38_wbfreeze                run2, ooo mem         4768    4845  1.016
+  t39_freeze_drop             run2                  3634    3666  1.009
+  t39_freeze_drop             run2, ooo mem         4269    4304  1.008
+  t39_pair                    run2                  1991    2057  1.033
+  t39_pair                    run2, ooo mem         2783    2869  1.031
+  t39_slice                   run2                  2620    2750  1.050
+  t39_slice                   run2, ooo mem         4261    4362  1.024
+differing programs 34; geomean cand/ref cycles 1.0304
+== union A (CLKFIX 383 CLKFIX2 255) against gF/f465_m0
+  t41_mmadp                   run2                 12437   12505  1.005
+  t41_mmadp                   run2, ooo mem        14378   14414  1.003
+differing programs 33; geomean cand/ref cycles 1.0073
+== union Z (967)
+  t41_mmadp                   run2                 12437   12505  1.005
+  t41_mmadp                   run2, ooo mem        14378   14414  1.003
+differing programs 23; geomean cand/ref cycles 1.0019
+== NoC / TMU / top benches (tools/r42/clk2/gates_noc.sh, gates_top.sh)
+== router miter
+PASS tb_router_miter cycles=30000 transfers=1072760
+== tmu inreg
+rw=0: 300 writes per slice acknowledged by cycle 1331 (IN_REG=0) and 1485 (IN_REG=1)
+   final state: policy 46 b_bits 3 gear c19e/cf14/9366 tensors_valid 00000111 stat_reg 75
+rw=1: 300 writes per slice acknowledged by cycle 1885 (IN_REG=0) and 1983 (IN_REG=1)
+   final state: policy 46 b_bits 3 gear c19e/cf14/9366 tensors_valid 00000111 stat_reg 75
+PASS tb_tmu_inreg
+== tb_mesh LINK_STAGES=0 ROUTER_FAST=0
+PASS
+PASS
+PASS
+== tb_mesh LINK_STAGES=0 ROUTER_FAST=1
+PASS
+PASS
+PASS
+== tb_mesh LINK_STAGES=1 ROUTER_FAST=0
+PASS
+PASS
+PASS
+== tb_mesh LINK_STAGES=1 ROUTER_FAST=1
+PASS
+PASS
+PASS
+== tb_mesh LINK_STAGES=2 ROUTER_FAST=0
+PASS
+PASS
+PASS
+== tb_mesh LINK_STAGES=2 ROUTER_FAST=1
+PASS
+PASS
+PASS
+CLKFIX2=0 t10_mesh: cycles=18591 PASS 
+CLKFIX2=0 t24_amo_mesh: cycles=1488 PASS 
+CLKFIX2=2048 t10_mesh: cycles=18591 PASS 
+CLKFIX2=2048 t24_amo_mesh: cycles=1488 PASS 
+CLKFIX2=1024 t10_mesh: cycles=18591 PASS 
+CLKFIX2=1024 t24_amo_mesh: cycles=1488 PASS 
+CLKFIX2=3072 t10_mesh: cycles=18591 PASS 
+CLKFIX2=3072 t24_amo_mesh: cycles=1488 PASS 
+TOP_GATES_DONE

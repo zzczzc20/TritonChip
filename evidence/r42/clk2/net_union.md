@@ -2,7 +2,7 @@
 
 Domain: SystemC/TLM model (77 light points run, 68 inherit the family ratio, corrected by the base run's inheritance: `tools/r42/clk2/shr_eval.py`, the R42-shrink evaluation), tile periods from routed OOC screens of the union head. Nothing here is a board number. S145 = speed-up of the 145-point wall-time geometric mean against the R41 three-core run-3 image (`today` = 2.072 at 100 MHz, head software); net speed-up = S145(candidate at the image clock) / 2.072 - 1.
 
-**Summary.** The whole candidate (all bits of both workers, cand_Z) costs +2.0 % cycles on the 145 points (TLM; +2.4 % with no RQ_BYPASS credit, +1.1 % with full credit; the three-bit sets of section 4 show where it comes from). Net speed-up over today's hardware at the image period: see the table of section 2 (central +18 % at 8.0 ns, +12 % at 8.5 ns, +7 % at 9.0 ns) **provided the image closes the period the tile screen supports** (section 3: 7.05 ns with the lead's rule, 9.6-10.3 ns if the 1.4-1.5 derate still applies to the register-to-register path, in which case the net speed-up is +1 % / -4 % and the clock is not worth the bits). The net at 8.5 ns is above +10 %, so no bit has to be dropped for the 10 % line under the lead's rule; section 4 lists the cost per bit anyway.
+**Summary.** The whole candidate (all bits of both workers, cand_Z) costs +2.0 % cycles on the 145 points (TLM; +2.4 % with no RQ_BYPASS credit, +1.1 % with full credit; the single-bit prices of section 4 show where it comes from). Net speed-up over today's hardware at the image period: see the table of section 2 (central +18 % at 8.0 ns, +12 % at 8.5 ns, +7 % at 9.0 ns) **provided the image closes the period the tile screen supports** (section 3: 7.05 ns with the lead's rule, 9.6-10.3 ns if the 1.4-1.5 derate still applies to the register-to-register path, in which case the net speed-up is +1 % / -4 % and the clock is not worth the bits). The net at 8.5 ns is above +10 %, so no bit has to be dropped for the 10 % line under the lead's rule; section 4 lists the cost per bit anyway.
 
 ## 1. Cycle price of the whole candidate (TLM, 100 MHz)
 
@@ -35,6 +35,18 @@ geomean cycles ratio mc3z_candZ / mc3z_ctrl over 12 points: 1.0489
 ```
 
 The stand-in price (+4.9 % on the tiny points, led by the latency-bound ones: gemv +18 %, llama_decode +12 %) is about 2.5 times the TLM price of section 1, as for the S2 split alone in the R42-clk measurements: the tiny tier is the most latency-bound and the model is the one to use for the 145-point mean (the 145 points are mostly small to xl).
+
+Raw cycle price on the 77 light points by tier (geometric mean of candidate / control cycles, before the inheritance of the other 68 points; the large points were not run):
+
+| configuration | all 77 | tiny (27) | small (25) | medium (25) |
+|---|--:|--:|--:|--:|
+| cand_Z, no RQ_BYPASS credit (zN100) | +2.86 % | +3.08 % | +2.74 % | +2.75 % |
+| cand_Z, full credit (zC100) | +1.34 % | +1.56 % | +1.14 % | +1.31 % |
+| CLKFIX2 bit 12 alone (transfer request, `dma_setup_cycles` +2) | +0.16 % | +0.15 % | +0.17 % | +0.18 % |
+| CLKFIX 4 S2 split alone | +1.55 % | +1.98 % | +1.24 % | +1.40 % |
+| CLKFIX2 3-5 FP latency +3 alone (arm A only) | +2.03 % | +2.84 % | +1.55 % | +1.63 % |
+
+The price of bit 12 is flat across the tiers (+0.15 to +0.18 %), as expected for a fixed +2 cycles per transfer setup; the price of the whole candidate is highest on the tiny tier (+3.1 %) and about the same on small and medium.
 
 ## 2. Net speed-up at the image periods
 
@@ -71,6 +83,10 @@ TLM single-key-group runs at 100 MHz (same method as section 1; the RQ_BYPASS cr
 | CLKFIX 0 PICK_REG | `lsu_complete_cycles` +1, `load_latency` +1 | 2.063 | +0.44 % | LSU line completion: 7.0 -> 6.19 ns (c383) |
 | CLKFIX2 0-2 matrix | `mtx_complete_cycles` +4 | 2.068 | +0.19 % | matrix 6.97 -> 5.90 ns (Z) |
 | CLKFIX 12 AXI_REQREG (same key as 18 MEMREG) | `tl_slice_to_outlet_cycles` +1 | 2.068 | +0.19 % | not a tile path: the HBM outlet adapter (image census, 5,748 endpoints) |
+| CLKFIX2 12 transfer request | `dma_setup_cycles` +2 | 2.069 | +0.14 % | transfer request cone to the mesh port: 10.2 ns at the port -> none failing (A12 port screen) |
+| CLKFIX 14 MEM_OREG (upper bound) | `lsu_setup_cycles` +1 | 2.069 | +0.14 % | word-path LSU request (clk's screen) |
+| CLKFIX 7 + 13 + 15 (launch +1 +2 +1) | `launch_cycles` +4 | 2.070 | +0.10 % | not a tile screen path: launch/done control (image census 1,470 + 1,284 endpoints), `launch_valid` fan-out 6.8 ns at the port |
+| CLKFIX2 7 SFU | `sfu_latency` +1 | 2.070 | +0.10 % | SFU select cone (inside the vFPU 6.99 -> 6.0 ns with bits 8, 9) |
 
-Reading (derived from the tables above): per ns of path removed in the plain screens, the matrix bits are the cheapest (about 0.2 % cycles for 1.06 ns), then PICK_REG (0.44 % for 0.8 ns), the transfer request register (0.15 % in the tiny TLM, 3 ns at the port), the S2 split (1.3 % for at most 0.5 ns on the home pipe unit), and the FP-latency bits last: 1.6 % in the TLM and 7.1 % in the RTL stand-in for the 0.4 ns that separate arm Z (6.0 ns) from arm A (5.6 ns), i.e. 4 % per ns in the model and 18 % per ns in the RTL. The FP-latency bits are already out of cand_Z. If more has to go, the S2 split is next (it is also the bit whose RQ_BYPASS credit is uncertain: 1.3 % without it, about 0.9 % with a third of it); the others cost 0.2-0.4 % each. The launch, AXI_REQREG, MEMREG and IDLE bits are not tile-screen items but the HBM-outlet and device-control classes of the image census, which an 8.0-9.0 ns image needs whatever their price.
+Reading (derived from the tables above): per ns of path removed in the plain screens, the matrix bits are the cheapest (about 0.2 % cycles for 1.06 ns), then PICK_REG (0.44 % for 0.8 ns), the transfer request register (0.14 % over the 77 light points: tiny +0.15, small +0.17, medium +0.18; 3 ns at the port), the S2 split (1.3 % for at most 0.5 ns on the home pipe unit), and the FP-latency bits last: 1.6 % in the TLM and 7.1 % in the RTL stand-in for the 0.4 ns that separate arm Z (6.0 ns) from arm A (5.6 ns), i.e. 4 % per ns in the model and 18 % per ns in the RTL. The FP-latency bits are already out of cand_Z. If more has to go, the S2 split is next (it is also the bit whose RQ_BYPASS credit is uncertain: 1.3 % without it, about 0.9 % with a third of it); the others cost 0.2-0.4 % each. The launch, AXI_REQREG, MEMREG and IDLE bits are not tile-screen items but the HBM-outlet and device-control classes of the image census, which an 8.0-9.0 ns image needs whatever their price.
 

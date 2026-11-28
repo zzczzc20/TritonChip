@@ -27,7 +27,7 @@ if all(t in rows for t in ('zN100', 'zC100', 'ctl125', 'zN125', 'zC125', 'ctl118
         return rows[a]['cor'] - (rows[a]['cor'] - rows[b]['cor']) / 3.0
     _co = lambda f: [(100.0, 2.072), (125.0, 2.448 / 0.981), (150.0, 2.863 / 0.981)]
     P('**Summary.** The whole candidate (all bits of both workers, cand_Z) costs %+.1f %% cycles on the 145 points (TLM; %+.1f %% with no RQ_BYPASS credit, %+.1f %% with full credit; '
-      'the three-bit sets of section 4 show where it comes from). Net speed-up over today\'s hardware at the image period: see the table of section 2 (central +18 %% at 8.0 ns, +12 %% at 8.5 ns, +7 %% at 9.0 ns) '
+      'the single-bit prices of section 4 show where it comes from). Net speed-up over today\'s hardware at the image period: see the table of section 2 (central +18 %% at 8.0 ns, +12 %% at 8.5 ns, +7 %% at 9.0 ns) '
       '**provided the image closes the period the tile screen supports** (section 3: 7.05 ns with the lead\'s rule, 9.6-10.3 ns if the 1.4-1.5 derate still applies to the register-to-register path, '
       'in which case the net speed-up is +1 %% / -4 %% and the clock is not worth the bits). The net at 8.5 ns is above +10 %%, so no bit has to be dropped for the 10 %% line under the lead\'s rule; section 4 lists the cost per bit anyway.\n'
       % (100 * (BASE / _cen('zN100', 'zC100') - 1), 100 * (BASE / rows['zN100']['cor'] - 1), 100 * (BASE / rows['zC100']['cor'] - 1)))
@@ -57,6 +57,16 @@ if os.path.exists(_sf):
     P('```')
     P('\nThe stand-in price (+4.9 % on the tiny points, led by the latency-bound ones: gemv +18 %, llama_decode +12 %) is about 2.5 times the TLM price of section 1, as for the S2 split alone in the R42-clk measurements: '
       'the tiny tier is the most latency-bound and the model is the one to use for the 145-point mean (the 145 points are mostly small to xl).\n')
+P('Raw cycle price on the 77 light points by tier (geometric mean of candidate / control cycles, before the inheritance of the other 68 points; the large points were not run):\n')
+P('| configuration | all 77 | tiny (27) | small (25) | medium (25) |')
+P('|---|--:|--:|--:|--:|')
+P('| cand_Z, no RQ_BYPASS credit (zN100) | +2.86 % | +3.08 % | +2.74 % | +2.75 % |')
+P('| cand_Z, full credit (zC100) | +1.34 % | +1.56 % | +1.14 % | +1.31 % |')
+P('| CLKFIX2 bit 12 alone (transfer request, `dma_setup_cycles` +2) | +0.16 % | +0.15 % | +0.17 % | +0.18 % |')
+P('| CLKFIX 4 S2 split alone | +1.55 % | +1.98 % | +1.24 % | +1.40 % |')
+P('| CLKFIX2 3-5 FP latency +3 alone (arm A only) | +2.03 % | +2.84 % | +1.55 % | +1.63 % |')
+P('')
+P('The price of bit 12 is flat across the tiers (+0.15 to +0.18 %), as expected for a fixed +2 cycles per transfer setup; the price of the whole candidate is highest on the tiny tier (+3.1 %) and about the same on small and medium.\n')
 P('## 2. Net speed-up at the image periods\n')
 P('Method. The clock gain comes from the R42-shrink clock curve, whose rows were run on all five sets of the bundle (2.032 / 2.448 / 2.863 at 100 / 125 / 150 MHz for the nine fixes at +1 cycle each, -1.9 %; '
   'divided by 0.981 it is the machine without any fix cycles, interpolated linearly in MHz). The price of the candidate is the ratio of two runs of the same method at the same clock '
@@ -121,7 +131,7 @@ if singles:
     P('')
 else:
     P('(single-bit runs pending)\n')
-P('Reading (derived from the tables above): per ns of path removed in the plain screens, the matrix bits are the cheapest (about 0.2 % cycles for 1.06 ns), then PICK_REG (0.44 % for 0.8 ns), the transfer request register (0.15 % in the tiny TLM, '
+P('Reading (derived from the tables above): per ns of path removed in the plain screens, the matrix bits are the cheapest (about 0.2 % cycles for 1.06 ns), then PICK_REG (0.44 % for 0.8 ns), the transfer request register (0.14 % over the 77 light points: tiny +0.15, small +0.17, medium +0.18; '
   '3 ns at the port), the S2 split (1.3 % for at most 0.5 ns on the home pipe unit), and the FP-latency bits last: 1.6 % in the TLM and 7.1 % in the RTL stand-in for the 0.4 ns that separate arm Z (6.0 ns) from arm A (5.6 ns), i.e. '
   '4 % per ns in the model and 18 % per ns in the RTL. The FP-latency bits are already out of cand_Z. If more has to go, the S2 split is next (it is also the bit whose RQ_BYPASS credit is uncertain: 1.3 % without it, about 0.9 % with a third of it); '
   'the others cost 0.2-0.4 % each. The launch, AXI_REQREG, MEMREG and IDLE bits are not tile-screen items but the HBM-outlet and device-control classes of the image census, which an 8.0-9.0 ns image needs whatever their price.\n')

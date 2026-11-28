@@ -862,6 +862,11 @@ module tnca_tensor #(
     wire [63:0]              rq_addr_i;
     wire [PORT_BYTES-1:0]    rq_be_i;
     wire [PORT_DW-1:0]       rq_wdata_i;
+    // The same byte enables / data before the word's lane shift, and whether a lane shift (by the request address' bits [5:3]) applies: with
+    // TREQ_REG the stage holds these and the shift sits behind it, so the stage's inputs do not wait for the shifter (t_unit -> address[5:3] -> 512 lanes).
+    wire [PORT_BYTES-1:0]    rq_be_pre;
+    wire [PORT_DW-1:0]       rq_wd_pre;
+    wire                     rq_sh_i;
     wire [PTAG_W-1:0]        rq_tag_i;
     wire l_req = LE && ((st == S_LRUN) || (st == S_LSRUN)) && lfree_have;
     // A TensorMap at a line-aligned address is read as four line requests,
@@ -953,12 +958,15 @@ module tnca_tensor #(
         // the line, from the register's half it sits in (written to both halves of the data).
         wire [PORT_BYTES-1:0] hl_be   = ({PORT_BYTES{1'b1}} >> (PORT_BYTES/2)) << (t_ps[5] ? PORT_BYTES/2 : 0);
         wire [VLEN*ELEN/2-1:0] hl_half = t_flat[5] ? sr_data[VLEN*ELEN-1 -: VLEN*ELEN/2] : sr_data[VLEN*ELEN/2-1:0];
-        assign rq_be_i    = (l_req && hm && (st == S_LSRUN)) ? hl_be
+        assign rq_sh_i    = !(l_req || d_req);
+        assign rq_be_pre  = (l_req && hm && (st == S_LSRUN)) ? hl_be
                              : (l_req || d_req) ? {PORT_BYTES{1'b1}}
-                             : ({{(PORT_BYTES-MEM_BYTES){1'b0}}, lg_req_be} << {lg_req_addr[5:3], 3'b000});
-        assign rq_wdata_i = (l_req && hm) ? {2{hl_half}}
+                             : {{(PORT_BYTES-MEM_BYTES){1'b0}}, lg_req_be};
+        assign rq_wd_pre  = (l_req && hm) ? {2{hl_half}}
                              : l_req ? sr_data
-                             : ({{(PORT_DW-MEM_DW){1'b0}}, lg_req_wdata} << {lg_req_addr[5:3], 6'b000000});
+                             : {{(PORT_DW-MEM_DW){1'b0}}, lg_req_wdata};
+        assign rq_be_i    = rq_sh_i ? (rq_be_pre << {lg_req_addr[5:3], 3'b000}) : rq_be_pre;
+        assign rq_wdata_i = rq_sh_i ? (rq_wd_pre << {lg_req_addr[5:3], 6'b000000}) : rq_wd_pre;
         assign rq_tag_i   = l_req ? {1'b1, {(PTAG_W-1-LSLOT_W){1'b0}}, lfree}
                              : d_req ? {2'b01, {(PTAG_W-4){1'b0}}, dlq[1:0]}
                              : {1'b0, {(PTAG_W-1-TAG_W){1'b0}}, lg_req_tag};
@@ -972,6 +980,9 @@ module tnca_tensor #(
         assign rq_we_i    = lg_req_we;
         assign rq_be_i    = lg_req_be;
         assign rq_wdata_i = lg_req_wdata;
+        assign rq_be_pre  = rq_be_i;
+        assign rq_wd_pre  = rq_wdata_i;
+        assign rq_sh_i    = 1'b0;
         assign rq_tag_i   = lg_req_tag;
         assign lg_rsp_valid  = mem_rsp_valid;
         assign lg_rsp_tag    = mem_rsp_tag;
@@ -984,20 +995,21 @@ module tnca_tensor #(
         reg                  rq_w;
         reg  [PORT_BYTES-1:0] rq_b;
         reg  [PORT_DW-1:0]   rq_d;
+        reg                  rq_s;
         reg  [PTAG_W-1:0]    rq_t;
         assign rq_ready = !rq_v || mem_req_ready;
         always @(posedge clk) begin
             if (!rst_n) rq_v <= 1'b0;
             else if (rq_ready) rq_v <= rq_valid_i;
             if (rq_ready) begin
-                rq_a <= rq_addr_i; rq_w <= rq_we_i; rq_b <= rq_be_i; rq_d <= rq_wdata_i; rq_t <= rq_tag_i;
+                rq_a <= rq_addr_i; rq_w <= rq_we_i; rq_b <= rq_be_pre; rq_d <= rq_wd_pre; rq_s <= rq_sh_i; rq_t <= rq_tag_i;
             end
         end
         assign mem_req_valid = rq_v;
         assign mem_req_addr  = rq_a;
         assign mem_req_we    = rq_w;
-        assign mem_req_be    = rq_b;
-        assign mem_req_wdata = rq_d;
+        assign mem_req_be    = rq_s ? (rq_b << {rq_a[5:3], 3'b000}) : rq_b;
+        assign mem_req_wdata = rq_s ? (rq_d << {rq_a[5:3], 6'b000000}) : rq_d;
         assign mem_req_tag   = rq_t;
     end else begin : g_norq
         assign rq_ready      = mem_req_ready;

@@ -1,4 +1,4 @@
-# R42 clk: path-family clock fixes (CLKFIX bits 0-13), results of the clock-path pipeline work
+# R42 clk: path-family clock fixes (CLKFIX bits 0-18), results of the clock-path pipeline work
 
 Status: all of this is simulation, OOC or model; nothing here is a board number. Domains: sim = RTL simulation (iverilog, GB10), OOC = out-of-context Vivado on the x86 host, routed = after route_design, TLM = SystemC model, derived = arithmetic on recorded numbers.
 
@@ -151,3 +151,38 @@ Port-delay view (clk2's tile screen of the union tile with 2.5 ns on every tile 
 - Adapter admission cone (8 levels, 5.4 ns): registered hazard/legal compare, +1 cycle per request.
 - The next census needs a link and is not started (no link in this task).
 - `tnca_mesh.v`: take clk2's version (R42-clk2 362f163e, same `RST_LOC` interface); RST_LOC=1 is covered only by the stand-in arm r11 (CLKFIX 2048) here.
+
+
+## 9. Round 2: the port-delay boundary families of the union tile (bits 14-18)
+
+Reference screens (clk2, same script `tools/r42/clk2/tile_screen_ports.tcl`: 2.5 ns input delay on every tile input, 2.5 ns output delay on every tile output, 5.6 ns, routed, default flow, tile in SLR0, no shell): A12p = CLKFIX 383 + CLKFIX2 4351: WNS -1.455, 9,048 failing of 86,236 listed; cand_Z = CLKFIX 16383 + CLKFIX2 8135: WNS -1.469, 17,359 failing. Method here: the R42-union head merged into this worktree branch locally (clk2 owns the union branch), new bits 14 and up, default-off, tile synthesised at 10 ns, screened with that script; unit/slice wrappers for the iteration loop.
+
+| bit | module | change | cycles | gates |
+|---|---|---|---|---|
+| 14 | `tnca_word_line_adapter` (via `tnca_lsu_hybrid`, `tnca_core`) | `MEM_OREG`: a two-entry register stage (main + skid, the producer's ready is a register) on the line-wide word-path request, after the word shift: the lane-mask expansion of the LSU queue head (an OR over 16 lanes, 5 levels), the word shift (2) and the fast/slow select ended at the tile port in one cycle (`u_lsu` slow `q_hhi`/`q_hlo` -> `l_in_flit`, 7 levels, 4.1 ns; -1.07 ns in A12p, -1.13 in cand_Z) | +1 per word-path request (scalar, byte, indexed, atomic accesses); line-eligible accesses +0 | `lsu_hybrid_tests.py` at MEM_OREG 1; hybrid core bench 19 programs pass, cycles +0..+583 (atomics +4.4 %, stores +1.9 %, straddle +1.8 %); `core-run2` at CLKFIX 16384 all PASS [skid version: see below] |
+| 15 | `tnca_tile` | `LREG`: the launch (valid and payload: pc, role mask, slice, pid/npid, argument base, vbase) is registered in the tile before the core; `launch_valid_r` is `max_fanout 800` so synthesis makes one copy per ~800 endpoints; `core_idle` stays low in the cycle the core has not started yet (the shell reads `started && tile_idle` as completion). Family: `launch_valid` -> core / matrix / transfer engine enables (arrival 6.8 / 6.7 / 5.2 ns with input delay 0; 3,171 + 2,704 + 3,253 endpoints; 608 + 31 failing in cand_Z at -0.66) | +1 per launch | stand-in numerics pass (3 points); a tile-level change, not seen by the core benches |
+| 16 | `tnca_core` | `SREP`: private `dont_touch` copies of the scalar operand forward network (w_sdata, x_s*_q, x_s*_fw) for three consumer groups: C = barrier / control (token validity -> `x_bar_illegal`, `tok_sl`/barrier epoch, branch compare and target, the matrix row and accumulator-read address), M = the matrix scale, V = the vector ALU's scalar operand; the original copy keeps the ALU, the address generators and the rest | 0 | hybrid core bench 19 programs identical cycles; `core-run2` at CLKFIX 65536 all PASS, cycles identical |
+| 17 | `tnca_home_pipe` | `ONEHOT_SEL`: the set the tag RAM is read at comes from the arbiter's one-hot choice (eligible with no older eligible entry) as an AND-OR, instead of the encoded index (a 16-deep priority chain of `sel_idx = i`) in front of the `rq_addr` mux; `rq_v` -> `read_tag`, 17 levels, -0.84 ns in A12p | 0 (cycle-exact) | home-pipe miter against origin/R42's module at CLKFIX 131072 and 131106, 56 of 56 MITER PASS; `g4_home_pipe_tests.py` 81 of 81 |
+| 18 | `tnca_home_pipe` | `MEMREG`: one register stage on the memory request (valid, store, address, write data, tag); the request counts as issued (MSHR to WAIT, writeback dequeued) when the stage takes it, `idle` and the maintenance drain wait for the stage to empty. The read pick over 64 MSHRs, the writeback queue read and the MSHR address mux ran to the home link / tile port in 17 levels (run-3 census class "home links": 8.8-9.0 ns; port-delay screens: `mem_req_addr` -1.47 ns, `mem_req_wdata` -0.63 ns) | +1 per memory request (read miss, writeback) | `g4_home_pipe_tests.py` 81 of 81 at CLKFIX 262144 and 263730 (with bits 1, 4, 5, 9, 10) |
+
+Stand-in price (3-core RTL, run-3 geometry, geomean cycles against base, numerics pass in every arm): bit 14 alone 1.0069 (3 points; the first stage position in the pair 1.0064), bit 15 0.9998, bit 16 0.9985, bit 18 1.0013; all bits 0-13 1.0438 (7 points), all bits 0-16 1.0543: bits 14-16 add +1.0 % (per point +0.4 to +1.6 %).
+
+**Family 1, unit screen** (`ooc_lsu_hybrid_po`: the hybrid LSU with the request outputs unregistered and `set_output_delay` 3.5 ns, 5.6 ns, routed): unmodified, the worst paths to the request port are the family itself (`q_hhi`/`q_hlo` -> `mem_req_wdata`, 5 levels, 2.01 ns, +0.027 at 3.5 ns; at the tile's calibrated delay of 4.6 ns, which reproduces the tile's 4.10 ns path, that is -1.07 ns = A12p's -1.066); with the stage every path to the port is one level (the fast/slow select), 520 endpoints at 5 levels -> 716 at 1 level. The wrapper's slack stays about +0.05 either way because the wrapper's ports sit at an arbitrary distance (a 2.0 ns net floor), so the number is read from the tile screen.
+
+**Tile screen U19** (CLKFIX 508287 = 383 + bits 14-18, CLKFIX2 4351, same script): WNS -1.178 ns, 11,244 failing of 80,338 listed (A12p -1.455 / 9,048; cand_Z -1.469 / 17,359).
+
+| failing group | A12p | U19 |
+|---|--:|--:|
+| reg -> port | 649 | 31 |
+| `u_lsu` -> `l_in_flit` | 510 (-1.07) | 2 (-0.22, the fast/slow select) |
+| `g_home_pipe` -> `mem_req_*` | 29 + 6 + 5 + 1 (-1.46) | 0 |
+| `launch_valid` -> matrix / transfer engine / core | 128 + 96 + 8 (-0.54) | 0 (`launch_valid_r`: +1.1 ns) |
+| `x_sb_q` / `w_sdata` -> matrix `o_a`/`o_c` | 169 + 134 (-0.72) | 415 + 403 (-0.85/-0.95): the accumulator read address (`ard_row`, `cmd_row`) was still on the original copy; moved to the copies (bit 16 v2, see U19B) |
+| `l_in_ready` -> `u_lsu` | 14 (-0.39) | **1,300 (-0.76)**: with one entry the port ready reached the LSU queue pop through `o_take`; fixed by the skid stage (bit 14 v2) |
+| `slice_k` -> `done_epoch` | 535 in cand_Z (-0.84) | 0 |
+
+Port-delay artifacts that do not exist in the image: `host_*` -> `l_in_flit` (port to port, 524 endpoints, -0.54: the tile's idle host bypass, 5 ns budget) and `imem_data`; the tool's effort moves between groups, so the failing count of a single screen is not a measure of the groups.
+
+[U19B RESULT AND LATER STAND-IN RESULTS PENDING]
+
+Remaining families of cand_Z in these units, with the cone and the proposed cut (not built): home pipe `ms_state` -> `ms_state`/`d_bits`/`v_bits`/`ms_tail` (2,169 endpoints at -1.25 ns in cand_Z, 18-20 levels: the 64-entry first-free pick (`ms_free_idx`/`ms_has_free`) and the fill pick (`fill_pick`, `fill_next_pick`) feeding the S2 action stage's enables; cut: a free-MSHR counter instead of the 64-way OR, one-hot writes at allocation, a registered fill pick = +1 cycle per fill start); home pipe `fu_t` -> `dbyp_line` / URAM write data (426-559, -0.93: target merge into the line); `x_rctx` -> `pc_reg` / `f_pc` / barrier epoch CE (415, -0.72: redirect and context decode, 12-15 levels); `u_cni` `rsp_tag` -> LSU `lane_rdata` (265-376, -0.8..-1.19: the response tag decoded at the network interface fans out to 16 lanes x 32 bits over a 6 ns net).

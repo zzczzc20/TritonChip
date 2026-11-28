@@ -1,0 +1,1 @@
+u_mesh_rf2_p56|PERIOD=5.6 FLATTEN=none|ooc_tnca_mesh|tools/r42/clk2/ooc/ooc_tnca_mesh.v,rtl/noc/*.v,rtl/common/*.v|NX=3 NY=1 XW=2 YW=2 PAYLOAD_W=720 NV=2 DEPTH=4 AW=2 LINK_STAGES=2 ROUTER_FAST=1

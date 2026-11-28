@@ -51,6 +51,16 @@ proc reports {tag out} {
 reports synth $out
 write_checkpoint -force [file join $out synth.dcp]
 if {[info exists ::env(SYNTH_ONLY)] && $::env(SYNTH_ONLY)} { puts "DONE (synth only)"; exit 0 }
+# env OOC_PBLOCKS="cell:slr,cell:slr": each named top-level cell (FLATTEN=none) is confined to an SLR, to model neighbours that sit across an SLR crossing in the image
+if {[info exists ::env(OOC_PBLOCKS)] && $::env(OOC_PBLOCKS) ne ""} {
+    set pbi 0
+    foreach spec [split $::env(OOC_PBLOCKS) ","] {
+        lassign [split $spec ":"] pbcell pbslr
+        set pbo [create_pblock pb_slr_$pbi]; incr pbi
+        resize_pblock $pbo -add SLR$pbslr
+        add_cells_to_pblock $pbo [get_cells $pbcell]
+    }
+}
 proc ts_env {n d} { if {[info exists ::env($n)] && $::env($n) ne ""} {return $::env($n)} else {return $d} }
 set ts_opt   [ts_env TS_OPT ""]
 set ts_place [ts_env TS_PLACE ""]

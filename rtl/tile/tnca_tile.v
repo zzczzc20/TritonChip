@@ -502,11 +502,11 @@ module tnca_tile #(
     // synchroniser flop (8.4-9.2 ns of net); every copy hangs off the incoming reset one register deep, so all copies assert and release in the same cycle
     // (the incoming reset is the root in every module that makes copies). 0 cycles in operation; reset reaches these units one cycle later.
     wire rst_hp_n;
-    generate if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
+    if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
      (* dont_touch="true" *) reg hp_q;
      always @(posedge clk)begin hp_q<=rst_n;end
      assign rst_hp_n=hp_q;
-    end else begin:g_rst_loc0 assign rst_hp_n=rst_n; end endgenerate
+    end else begin:g_rst_loc0 assign rst_hp_n=rst_n; end
     (* KEEP_HIERARCHY = "yes" *) tnca_home_pipe #(
         .MAINTENANCE(CACHE_MAINTENANCE), .FULL_LINE_TAG(!(NX==2 && NY==2)),
         .ADDR_W(SA_W), .LINE_BYTES(LINE_BYTES), .LINE_BITS(LINE_BITS),

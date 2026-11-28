@@ -226,11 +226,11 @@ module tnca_top #(
         end else begin:g_pipeline
             // R42 clk (CLKFIX[11] RSTTREE): registered, dont_touch copies of the reset (one register deep, like every other copy; see tnca_core).
             wire rst_lk_n;
-            generate if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
+            if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
              (* dont_touch="true" *) reg lk_q;
              always @(posedge clk)begin lk_q<=rst_n;end
              assign rst_lk_n=lk_q;
-            end else begin:g_rst_loc0 assign rst_lk_n=rst_n; end endgenerate
+            end else begin:g_rst_loc0 assign rst_lk_n=rst_n; end
             tnca_line_link #(.SRC_W(MEM_SRC_W),.TAG_W(MSHR_W),.STAGES(MEM_HOME_STAGES)) link(
                 .clk(clk),.rst_n(rst_lk_n),.idle(home_link_idle[h]),
                 .s_req_valid(m_req_valid[h]),.s_req_ready(m_req_ready[h]),.s_req_addr(m_req_addr[h*64+:64]),

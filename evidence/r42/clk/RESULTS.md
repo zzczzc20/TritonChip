@@ -1,4 +1,4 @@
-# R42 clk: path-family clock fixes (CLKFIX bits 0-7), draft in progress
+# R42 clk: path-family clock fixes (CLKFIX bits 0-13), results of the clock-path pipeline work
 
 Status line (updated as results arrive): see the "Results so far" section; nothing here is a board number. Domains: sim = RTL simulation (iverilog, GB10), OOC = out-of-context Vivado on the x86 host, routed = after route_design, TLM = SystemC model, derived = arithmetic on recorded numbers.
 
@@ -14,10 +14,12 @@ Status line (updated as results arrive): see the "Results so far" section; nothi
 | 5 | `tnca_home_pipe` | `ARB_SAME`: the arbiter's pairwise same-line compare is a registered matrix written at request acceptance | 0 (cycle-exact, miter) |
 | 6 | `tnca_lsu` (word path) | `FREE_LOAD`: lane address/write-data/read-data arrays load in every idle cycle (enable = state only) | 0 |
 | 7 | `tnca_multicore_mmio` (image control path only; not in the tile screens) | `IDLE_REG`: `all_idle` (every core quiescent, ANDed across the SLRs) is registered before it gates the doorbell and the command completion | +1 on admit/complete |
-
 | 8 | `tnca_core` + `tnca_scalar_rf` | `TOKR`: the second m.mma token (Sc+1) / first transfer coordinate (Sb+1) is read in R (new read port H) and registered like operands A-C, instead of an asynchronous RAM read in X in front of the barrier-token validity compare -> `x_bar_illegal` -> enables of the barrier, matrix and transfer engines | 0 (core-run2 identical) |
 | 9 | `tnca_home_pipe` | `AMO_PIPE`: an atomic that writes (hit atomic in S3, atomic target of the fill unit) computes its result into a register in one cycle and merges it the next; the 64-bit atomic ALU is out of the merge and the URAM write path | +1 on an atomic access only |
 | 10 | `tnca_home_pipe` | `RQ_BYPASS`: a request accepted into an empty request buffer starts its tag read in the accept cycle (S1 takes it directly), as the arbiter would have chosen it alone one cycle later: -1 cycle on an uncontended request, paying back the S2 split's +1 for latency-bound code | -1 on an uncontended request |
+| 11 | `tnca_tile` (home pipe), `tnca_core` (LSU, matrix), `tnca_top` (TMU, each home link), `tnca_mesh` (`RST_LOC`, each router), `tnca_multicore_axi` (each HBM adapter) | `RSTTREE`: a registered `dont_touch` copy of the reset for each unit; every copy is exactly one register behind the root, because the root is passed down unchanged and each unit registers it (copies are never chained), so all copies assert and release in the same cycle | 0 in operation (the units see reset one cycle later than the modules left on the root) |
+| 12 | `tnca_line_axi` (HBM outlet adapter, `REQ_REG`) | one-entry request register between the outlet link and the admission logic (address legality, free-slot search, hazard compare, enables of `address`/`bus_address`/`tag`/`source`): the link's read pointer no longer feeds that cone; a faulted adapter refuses new requests, `idle` ignores a request parked behind a fault | +1 per memory request |
+| 13 | `tnca_multicore_axi` (`IDLE_SRC`) | registered `memory_drained` (md_q) and registered (all-idle AND drained) (idle_q) for `cmd_ready`, the launch gating, `done_valid`/`done_ready`, `all_idle`, `busy`; the dispatch counters' enables no longer start at the adapters' `active` registers. Done is only given on idle_q: when everything was empty in the cycle before, nothing can have been pushed toward memory in between, so the one-cycle-old value never reports done with a request in flight. Cache-maintenance completion keeps the unregistered drained | +1 per launch and per done |
 
 Parameter threading: `CLKFIX` through `tnca_multicore_hbm_xo`, `tnca_multicore_axi`, `tnca_multicore_fpga`, `tnca_multicore_shell`, `tnca_top`, `tnca_tile`, `tnca_core` (and `tnca_home_pipe`, `tnca_lsu_hybrid/pair/lsu/line`, `tnca_vrf_banked`, `tnca_scalar_rf`, `tnca_multicore_mmio` below it); benches `tb_tnca_core`, `tb_core_hybrid`, `tb_lsu_line`, `tb_lsu_hybrid`, `tb_home_pipe(_special)`, `tb_home_pipe_miter`, board-regs bench; `R42_CLKFIX` Make variable; `tools/r42/clk_images.py` writes the image parameter files of the arms (`tools/r42/clk/images/`); `tools/r40/image_geometry_tests.py` and `tools/r41/link_budget_rtl.py` know `CLKFIX`.
 
@@ -33,6 +35,13 @@ Parameter threading: `CLKFIX` through `tnca_multicore_hbm_xo`, `tnca_multicore_a
 | hybrid LSU line engine at PICK_REG 1 | `PICK_REG=1 python3 tools/r41/lsu_line_tests.py` | 48 of 48 configurations |
 | hybrid core bench (`tb_core_hybrid`, line-wide port, memory latency 6 with random stalls and reordering), 19 programs | `tools/r42/clk/core_hybrid_clk.py` | CLKFIX 2, 3, 6, 7: cycle-identical to CLKFIX 0 on every program; CLKFIX 1 (PICK_REG): all programs pass, cycles differ by -6..+297 (the random stalls move with every latency change) |
 
+| bits 12, 11, 13 (R42-clk 03985485): `tools/r40/line_axi_tests.py` (REQ_REG plumbed into `tb_line_axi` and the stream bench; the illegal-address check waits two cycles at REQ_REG 1) | `REQ_REG=0|1 python3 tools/r40/line_axi_tests.py` | LINE AXI MATRIX PASS at REQ_REG 0 and at 1 (all configurations plus the stream cases) |
+| head with bits 11-13 at CLKFIX 0: `make core-run2`, `core-g2c4`, `core-mmadp`, `unit` | `make ...` | 88, 86, 5, 11 PASS; core-run2 and core-g2c4 rows identical to origin/R42 (`sim/bits11_13_gates.tgz`) |
+| `make core-run2 R42_CLKFIX=2048` (bit 11 on) | | 88 PASS, rows identical to CLKFIX 0 |
+| hybrid core bench at CLKFIX 2048 | `core_hybrid_clk.py --fixes 0,2048` | 19 programs pass, cycles identical |
+| `tnca_multicore_fpga` elaboration at CLKFIX 16383 (all bits), iverilog | | clean (the first version nested `generate` regions in `tnca_top`/`tnca_tile`; the stand-in found it, fixed in 03985485) |
+| bits 9/10 gates on the stable commit 8466ce13: home-pipe miter vs origin/R42 at CLKFIX 0 and 34 (all shapes, d/a 0:0 and 2:2, 100k cycles), `g4_home_pipe_tests.py --quick` at CLKFIX 0 | `run_home_miter_clk.sh`, `g4_home_pipe_tests.py` | every miter run MITER PASS (0 mismatches); g4 81 of 81 |
+
 Home-slice service throughput (`tb_home_pipe` SERVICE modes, 2048 requests): CLKFIX 0 and 2 identical; CLKFIX 16/50 add +0 to +2 cycles except mode 2 with 8 MSHRs (12,068 -> 12,279, +1.7 %): the S2 split adds latency, not a throughput limit.
 
 ## 3. Cycle cost (RTL stand-in and model)
@@ -46,6 +55,14 @@ Three-core board-top RTL stand-in at the run-3 image geometry (`tools/r42/clk_mc
 | c23 (0,1,2,4) | 1.0557 | 1.0186, 1.1753, 1.0417, 1.0534, 1.0650, 1.0249, 1.0192 |
 | all (0-8) | 1.0553 | (as c23 within 0.1 %) |
 | idle (128, 3 points) | 1.0001 | 0.9998, 0.9996, 1.0010 |
+| c529 (0,4,9; 10 points) | 1.0481 | see `sim/mc_bits11_13.tgz` for the point list |
+| c1553 (0,4,9,10; 10 points) | 1.0331 | add 1.0068, gemv 1.1672, linear 1.0262, matmul 1.0288, rope 1.0473, softmax 1.0160, transpose 1.0102 (7 common points) |
+| r11 (11, 3 points) | 0.9998 | gemv 1.0004, linear 1.0007, matmul 0.9984 |
+| r12 (12, 3 points) | 1.0006 | gemv 1.0017, linear 0.9984, matmul 1.0016 |
+| r13 (13, 3 points) | 1.0000 | gemv 0.9998, linear 0.9987, matmul 1.0016 |
+| f14 (all bits 0-13, 7 points) | 1.0438 | add 1.0085, gemv 1.1695, linear 1.0292, matmul 1.0340, rope 1.0499, softmax 1.0166, transpose 1.0079 |
+
+Bits 11-13 together add +0.2 % on average over the bit 0/4/9/10 arm (per point -0.2 to +0.5 %, inside the +-3 cycle start-up noise of the stand-in); the price of the set is the S2 split (bit 4) and PICK_REG (bit 0), as before.
 
 The TLM (SystemC model, 77 tiny/small/medium points, slice hit latency +1 and slice-to-outlet +1): geomean +1.55 % cycles (tiny +1.98, small +1.24, medium +1.40; gemv +3.6, bmm +4.8). On the tiny stand-in points the RTL cost of the S2 split is 3 to 4 times the model's; the tiny tier is the most latency-bound.
 
@@ -62,6 +79,8 @@ Tile at 5.6 ns (routed). Endpoints = within 1.5 ns of closing; "longer than X" =
 | baseline s3 (`tscr_s3_p56`) | 0 | -1.392 | -16,091 | 31,203 | 17,304 / 11,733 / 7,430 / 2,558 | 230,979 / 69,348 |
 | T1 (`tscr_s3_c23_p56`) | 0,1,2,4 = 23 | -1.411 | -9,509 | 20,030 | 10,767 / 7,046 / 3,583 / 1,039 | 226,270 / 69,690 |
 | T2 (`tscr_s3_c383_p56`) | 0-6,8 = 383 | -0.894 | -3,752 | 10,970 | 4,228 / 1,756 / 211 / 0 | 227,005 / 70,074 |
+| T2, flow directives x2 (`tscr_s3_c383_p56_x2`: opt Explore, place ExtraTimingOpt, phys_opt AggressiveExplore, route AggressiveExplore, post-route AggressiveFanoutOpt; same RTL) | 383 | -0.481 | -1,118 | 5,906 | 126 / 0 / 0 / 0 | (as T2) |
+| T3 (`tscr_s3_c4095_p56`; bits 0-11, bit 7 included but not visible in a tile; `rst_n` with a 3.5 ns input delay) | 4095 | -0.681 | -2,047 | 6,719 | 2,401 / 240 / 0 / 0 | 226,324 / 71,049 |
 
 T2's longest routed path is 6.49 ns: the tile alone closes at about 6.5 ns with the default flow. Per unit (failing at 5.6 / longer than 6.2) base -> T1 -> T2: home slice 7,190/3,715 -> 3,009/852 -> 1,291/282; VRF 4,060/1,105 -> 662/273 -> 330/84; core own 4,311/1,279 -> 2,514/953 -> 1,313/75; LSU 3,305/843 -> 2,828/1,128 -> 137/0; barrier 1,469/688 -> 1,524/623 -> 193/0; valu 573/307 -> 246/0 -> 110/0; matrix 4,342/1,476 -> 4,971/1,443 -> 2,586/599; vFPU 1,976/1,505 -> 2,460/1,478 -> 1,671/606; txf 3,318/731 -> 1,812/296 -> 3,335/107 (`evidence/r42/clk/baseline/tile_cmp_base_t1_t2.md`, endpoint lists `endpoints_*.csv.gz`). Matrix, vFPU, txf, barrier are clk2's units.
 
@@ -81,3 +100,50 @@ Unit screens at 5.6 ns (isolated, routed):
 | home slice | 50, flow directives (opt Explore, place ExtraTimingOpt, phys_opt AggressiveExplore, route AggressiveExplore, post-route AggressiveFanoutOpt) | -0.054 | 10 | 29,258 / 9,695 |
 
 Without the S2 split the slice does not close at 5.6 ns even in isolation (worst: S1 address -> S3 payload enables, d/v/cl bits, MSHR state, tag-bank write enables, 12-15 levels); with it, the remaining paths are the fill-merge / atomic ALU into the URAM write (AMO_PIPE, bit 9).
+
+
+T3 (CLKFIX 4095, default flow) against T2 (383), failing at 5.6 ns per unit: matrix 2,586 -> 2,114, vFPU 1,671 -> 1,579, core own 1,313 -> 1,052, VRF 330 -> 626, home slice 1,291 -> 594, transfer engine 3,335 -> 453, barrier 193 -> 133, LSU 137 -> 104, valu 110 -> 62. The longest routed path is 6.28 ns (T2: 6.49 ns, T2 with flow directives x2: 6.08 ns). What is left at the top is arithmetic (matrix MAC array, vFPU, core-own datapath), not control: the control families of this worker are below 6.2 ns except the reset copy of the home pipe (section 5).
+
+## 5. Reset tree, outlet adapter, dispatch counters: unit and slice screens (no tile screen times them)
+
+Why a wrapper: none of the three is inside a tile OOC screen (the reset port is a port, the adapter and the dispatch counters are in the shell), so each has its own screen with the neighbour modelled. Wrappers are in `tools/r42/clk/ooc/`; runs are on the x86 host, one unit job at a time, routed, no board number.
+
+**Outlet-control slice** (`ooc_outlet_ctl`): one HBM outlet as `tnca_multicore_axi` builds it (home link, `tnca_line_axi` with 32 slots / 512-bit / LUTRAM lines / striped HBM / dynamic limit as the run-3 image), the `memory_drained` / launch / done handshake written exactly as in `tnca_multicore_axi` (bit 13 selects the registered form, bit 12 is the adapter's REQ_REG), and the three-core `tnca_grid_dispatch` with its counters (`done_cycles`, `active_cycles`, `issued`, `completed`); the other two outlets and the shell's all-idle enter as one registered input each. 5.6 ns, routed, 29.5k-30.7k timing endpoints.
+
+| screen | placement | WNS | worst path class | endpoints within 1.0 ns |
+|---|---|--:|---|--:|
+| unmodified (CLKFIX 1553) | compact | +0.547 | link `rptr_reg` -> adapter `issue_slot`/`source`/`tag`/`address` CE, 12 levels, 4.95 ns | 3,144 |
+| bits 12+13 (13841) | compact | +0.097 | adapter-internal: `q_addr` -> admission cone -> `source` CE, 8 levels, 5.40 ns; link -> adapter now +2.02 (1 level) | 3,731 |
+| unmodified | link SLR1, adapter SLR0, dispatch SLR1 (SLR crossing as in the image) | +0.141 | link `rptr_reg` -> adapter `address` CE, 14 levels, 5.35 ns; adapter `active` -> dispatch `completed` R: +1.157 (7 levels, 4.32 ns) | 4,228 |
+| bits 12+13 | same | +0.578 | adapter `q_addr` -> link `rptr`/`cnt` (the ready path back into the link), 14 levels, 5.00 ns; adapter-internal +0.785 (142 endpoints); dispatch class above +2.2 | 147 |
+
+What the census reproduces: the wrapper contains the census class (same start register `rptr_reg`, same end registers `address`/`tag`/`source`/`bus_address` CE, the dispatch class `active_reg` -> counters) but not its length: the image path is 9.52 ns (net 8.5 ns), the wrapper's 4.95-5.35 ns. So the wrapper passes at 5.6 ns unmodified as well, and a pass at 5.6 ns here is a statement about the cone, not about the image. What it shows: with the SLR crossing modelled, bits 12+13 remove the link-to-adapter cone (worst +0.141 -> +0.578; endpoints within 1.0 ns 4,228 -> 147) and lift the dispatch-counter class from +1.157 to above +2.2; the compact variant is 0.45 ns worse for the fixed version because the admission cone (hazard compare over 32 slots, free-slot search, the 99-bit x 32 enables) is then the longest path, at 8 levels; the two placements disagree by +-0.45 ns, which is the run-to-run noise of such a small design. At the 1.5 derate the fixed adapter is 7.5-8.1 ns in the image; the admission cone is its next limit (registering `legal_address` and the hazard compare against a registered copy of the active addresses is the next step, +1 more cycle per request, not built).
+
+**Reset** (`ooc_home_pipe_rst`, home slice at CLKFIX 1586, the largest reset consumer; `rst_n` is a port with `set_input_delay`):
+
+| screen | constraint | reset-started endpoints | worst slack |
+|---|---|--:|---|
+| unmodified (RSTREG 0), root delay 6.8 ns | 8.0 ns | 10,717 (8,950 within 1.0 ns) | +0.011: root port -> `ms_addr` CE, 2 levels, in-unit part 1.11 ns |
+| one registered `dont_touch` copy (RSTREG 1), root delay 3.5 ns to the copy | 8.0 ns | root port -> copy D: 1 endpoint, +4.449; copy -> endpoints 1,567 listed | +3.238 (copy -> `ms_addr` CE, 3 levels, 4.66 ns); none within 2.0 ns |
+
+Calibration against the census: the census's worst reset path into the tile boundary is 9.46-9.83 ns (net 9.24 ns, 13,929 endpoints below 2.0 ns slack over three tiles, +0.168 at 10 ns). The wrapper's in-unit part is 1.11 ns, so the census root delay corresponds to about 8.7 ns, not the 6.8 ns used: at that delay the unmodified home slice reads -1.8 ns at 8.0 ns and -1.3 ns at 8.5 ns, i.e. the wrapper reproduces the census failure (10.7k endpoints, all starting at the root), and the copy removes the class: the root net now ends at one register (+4.4 ns slack at 3.5 ns of net) and the copy's own distribution has 3.2 ns of slack at 8.0 ns. In the tile screen T3 (same copy, `rst_n` input delay 3.5 ns, 5.6 ns): the copy `hp_q` -> home pipe endpoints worst +0.154 (5.33 ns, 0 logic levels: the net alone, 540 endpoints below 2.0 ns), the matrix copy +0.237; no reset path fails. The copy of the home pipe is the one at the limit: one register drives all 10k reset/enable endpoints of the home slice because its whole control `always` block is a synchronous reset (the reset is the enable of every register assigned in its else branch). 5.33 ns x 1.4-1.5 = 7.5-8.0 ns in the image: it meets 8.5 ns, it is the edge at 8.0 ns. Splitting that copy needs the home pipe's reset block split (not built). A cheap alternative is screened: RSTREG 2 replaces `dont_touch` by `max_fanout 1500` so the tool may replicate it [RESULT PENDING: hp_rst2_p56].
+
+Reset-release sequencing: the copies are all one register behind the root, so every copy asserts and releases in the same cycle; modules left on the root (core-own logic, tile network interfaces, mesh links, device control, dispatch, shell) see the reset change one cycle before the copies, in both directions. Nothing self-starts after reset (all work is command driven; the dispatch has a four-cycle admission pipeline before its first command, and a host command needs AXI-lite cycles), so a copy is released at least three cycles before any command can reach its unit; on assertion a unit on the root is cleared one cycle before a copy, which only affects traffic that is being discarded. Stand-in (3 points, bit 11 alone): geomean 0.9998, numerics pass.
+
+## 6. Does a 3-tile kernel-level routed OOC fit this x86 host? (31.8 GB, shared, 16 cores)
+
+Recorded numbers on this host: routed tile screen (231k LUT, 71k FF) peak 9.6 GB (`report_*` lines of the x2 run), tile synthesis about 12 GB with its helper processes (three `task_worker`/`parallel_synth_helper` processes of 3.0-3.4 GB each plus the main process 4.4 GB), kernel-level synthesis 6.5 GB (9.2 GB at the checkpoint, plus helpers). During this work MemAvailable fell to 0.5-2 GB three times with one tile job of mine, one tile job and one unit job of clk2.
+- 3 tiles + mesh + three outlet adapters + device control (about 750k LUT, 57 % of the device) with the reset port timed and no shell: place and route needs about 3 GB for the device database plus about 6.6 GB per 231k LUT of the tile screen = 24 GB, 27-28 GB with the checkpoint writes; with the 20 GB the other workers' jobs normally hold, it does not fit, and alone it leaves under 4 GB of margin and blocks every other job for hours. Verdict: it does not fit as a pre-link gate on this host.
+- Best slice that does: one tile + one outlet link and adapter + the mmio / dispatch / device control (about 280-300k LUT; 10-11 GB routed, 12 GB for its synthesis) with `rst_n` timed by `set_input_delay` and the neighbouring tiles and the other outlets as registers with source delays (pblocks across SLR as in the pb screens above). Two tiles (about 520k LUT, 17-18 GB) fit only when the host is otherwise idle.
+- What the slice cannot see: the mesh and cross-tile SLR traffic (clk2's mesh screens cover the routers), and the shell. It does time the reset copies, the adapter and the launch/done handshake together with a real tile, which is what the pre-link gate needs.
+
+## 7. What this means for the link clock
+
+Tile at 5.6 ns OOC: default flow T3 6.28 ns (4095), flow directives x2 on T2 6.08 ns (the same flow on T3: [RESULT PENDING: tscr_s3_c4095_p56_x2]); image estimate at derate 1.4-1.5: 8.8-9.4 ns default flow, 8.5-9.1 ns with the flow directives (`net_benefit.md`, 6.28 ns rows: +3 to +9 % over today's 100 MHz after the cycle price). The non-tile classes of the run-3 census after these fixes: reset copies 7.5-8.0 ns (home pipe, the edge), outlet adapter 7.5-8.1 ns, dispatch counters below 6 ns, home links (bit 9 closes `wbq_addr` in the unit screen), device control (bit 7); mesh and TMU are clk2's (4)-(5). So the arithmetic pipelines of the tile (matrix MAC array, vFPU), not these control classes, set the image period: 8.5 ns (118 MHz) is the target the control classes support with margin 0.4-1.0 ns; 8.0 ns (125 MHz) needs both the flow directives and the union arm that shortens the MAC array, and the home-pipe reset copy split. Decision rule for the first image: link at 8.5 ns; read the new census before moving to 8.0.
+
+## 8. Open items
+
+- Home-pipe reset copy split (fanout 10k, 5.33 ns net at 5.6 ns screens) or the `max_fanout` variant (screen pending).
+- Adapter admission cone (8 levels, 5.4 ns): registered hazard/legal compare, +1 cycle per request.
+- T3 with the flow directives (running); the next census needs a link and is not started (no link in this task).
+- `tnca_mesh.v`: take clk2's version (R42-clk2 362f163e, same `RST_LOC` interface); RST_LOC=1 is covered only by the stand-in arm r11 (CLKFIX 2048) here.

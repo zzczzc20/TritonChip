@@ -103,7 +103,10 @@ module ooc_home_pipe_rst #(
     // R42 clk reset screen: i_rst_n is the root reset port (constrained with a set_input_delay, see tools/r42/clk/queue_rst*.txt). RSTREG 0 = the unit takes it directly
     // (what the run-3 image did), 1 = one registered dont_touch copy, as tnca_tile makes for the home pipe with CLKFIX[11].
     wire r_rst_n;
-    generate if (RSTREG != 0) begin : g_rr
+    generate if (RSTREG == 2) begin : g_rr
+        // physical replication allowed: max_fanout instead of dont_touch (screen of an alternative attribute for the large home-pipe copy)
+        (* max_fanout = 1500 *) reg q; always @(posedge clk) q <= i_rst_n; assign r_rst_n = q;
+    end else if (RSTREG != 0) begin : g_rr
         (* dont_touch = "true" *) reg q; always @(posedge clk) q <= i_rst_n; assign r_rst_n = q;
     end else begin : g_r0
         assign r_rst_n = i_rst_n;

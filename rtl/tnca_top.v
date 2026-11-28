@@ -434,7 +434,7 @@ module tnca_top #(
     end else begin:g_rst_loc0 assign rst_tmu_n=rst_n; end endgenerate
     generate if(DCO_LOCAL_REPLICAS)begin:g_local_tmu
     tnca_replicated_tmu #(
-        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]),
+        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]), .RDY_LATE(CLKFIX2[13]),
         .N_SLICE(N), .SRC_W(SRC_W), .N_SRC(N), .REGISTERED_RANGES(DCO_REGISTERED_RANGES),
         .TENSORS(DCO_T), .T_W(DCO_T_W), .DEAD(DCO_DEAD), .DEAD_W(4),
         .ID_W(DCO_ID_W)
@@ -452,7 +452,7 @@ module tnca_top #(
 
     end else begin:g_shared_tmu
     tnca_tmu #(
-        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]),
+        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]), .RDY_LATE(CLKFIX2[13]),
         .N_SLICE(N), .SRC_W(SRC_W), .N_SRC(N), .REGISTERED_RANGES(DCO_REGISTERED_RANGES),
         .TENSORS(DCO_T), .T_W(DCO_T_W), .DEAD(DCO_DEAD), .DEAD_W(4),
         .ID_W(DCO_ID_W)

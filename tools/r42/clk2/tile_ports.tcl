@@ -13,7 +13,7 @@ file mkdir $out
 set_param general.maxThreads $thr
 open_checkpoint $dcp
 set outs [all_outputs]
-set ins  [remove_from_collection [all_inputs] [get_ports clk]]
+set ins  [get_ports -filter {DIRECTION == IN && NAME != clk}]
 set_output_delay -clock clk 0 $outs
 set_input_delay  -clock clk 0 $ins
 proc dump {file paths} {

@@ -1,1 +1,1 @@
-tscr_cz_p56|PERIOD=5.6|cz_syn/synth.dcp|0|
+tscr_cz2_p56|PERIOD=5.6|cz2_syn/synth.dcp|0|

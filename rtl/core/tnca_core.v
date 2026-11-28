@@ -124,6 +124,7 @@ module tnca_core #(
     //     bit 7  vector FPU: SFU operand select registered (tnca_sfu XREG; +1 cycle per SFU pass)
     //     bit 8  vector FPU: the multiplier takes the operand registers as they are, vf.add/sub/reduction products from tnca_fmax_unitp (UNITP; 0 cycles; area FMA stages)
     //     bit 9  vector FPU: the converters in two stages from the instruction's own operands (CVT2; 0 cycles; FP latency 2 only)
+    //     bit 12 transfer engine: register stage at the memory request port (tnca_tensor TREQ_REG; +1 cycle of request latency, no throughput loss)
     //     bit 10 (tnca_top, no effect inside the core) TMU: per-slice input registers in front of the write arbiter (+1 cycle per MMIO register write)
     //     bit 11 (tnca_top, no effect inside the core) mesh: tnca_router_fast, stored one-hot route, one-hot arbiter (same cycles; tb_router_miter)
     parameter CLKFIX2        = 0,
@@ -2277,7 +2278,7 @@ module tnca_core #(
         .TAG_W(TXT_W), .NTAG(1 << TXT_W), .HAS_XPOSE(HAS_TENSOR_XPOSE),
         .MUL_PIPE(TENSOR_MUL_PIPE),
         .LINE_ENGINE(TXF_LINE ? 1 : 0), .LINE_HALF(TENSOR_LINE_HALF), .LSLOT_N(1 << (MTAG_W - 1)), .LSLOT_W(MTAG_W - 1),
-        .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY), .TCHK_REG(CLKFIX2[6])
+        .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY), .TCHK_REG(CLKFIX2[6]), .TREQ_REG(CLKFIX2[12])
     ) u_txf (
         .clk(clk), .rst_n(rst_n), .flush(launch_valid),
         .cfg_valid(txf_is_cfg), .cfg_op(txf_cfg_op),

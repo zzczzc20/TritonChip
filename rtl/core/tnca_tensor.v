@@ -120,7 +120,12 @@ module tnca_tensor #(
     // used it in S_TCHK is raised from S_TMUL's last cycle instead (one cycle later, before the walk has touched memory);
     // the line-engine eligibility (le_elig, le_half) reads the register. S_TMUL always runs a cycle after S_TCHK, and the
     // coordinates do not change between S_TSETUP and the walk, so the register is current when it is read.
-    parameter TCHK_REG  = 0
+    parameter TCHK_REG  = 0,
+    // R42 clk2 (CLKFIX2 bit 12): a register stage at the memory request port. Without it the request is a combinational
+    // function of t_unit / t_ps (address adders, in-bounds compares, byte-lane shifts) and the tile's network interface continues the
+    // same path into the mesh's input FIFO (run-3 image: 1,648 endpoints, 14-19 levels, worst slack +0.71 ns at 10 ns). One cycle of
+    // request latency, no loss of throughput (the stage accepts when empty or when its content leaves).
+    parameter TREQ_REG  = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -852,13 +857,19 @@ module tnca_tensor #(
     // response word is taken back out of the line. Only the walk issues, one
     // request in one state at a time, so the two never compete.
     //==========================================================================
+    // The request as the walk produces it (rq_*_i) and the port ready it sees (rq_ready): the port's own, or with TREQ_REG the stage's.
+    wire                     rq_valid_i, rq_we_i, rq_ready;
+    wire [63:0]              rq_addr_i;
+    wire [PORT_BYTES-1:0]    rq_be_i;
+    wire [PORT_DW-1:0]       rq_wdata_i;
+    wire [PTAG_W-1:0]        rq_tag_i;
     wire l_req = LE && ((st == S_LRUN) || (st == S_LSRUN)) && lfree_have;
     // A TensorMap at a line-aligned address is read as four line requests,
     // tagged {0, 1, line}; any other address takes the word sequence.
     wire d_req = LE && (st == S_LDLOAD) && (dlq < 3'd4);
-    wire d_fire = d_req && mem_req_ready;
+    wire d_fire = d_req && rq_ready;
     wire d_rsp = LE && mem_rsp_valid && !mem_rsp_tag[PTAG_W-1] && mem_rsp_tag[PTAG_W-2];
-    wire l_fire = l_req && mem_req_ready;
+    wire l_fire = l_req && rq_ready;
     wire l_rsp  = LE && mem_rsp_valid && mem_rsp_tag[PTAG_W-1];
     // (zero-extended: without the line engine PTAG_W may be narrower than LSLOT_W)
     wire [PTAG_W+LSLOT_W-1:0] l_rsp_tag_z = {{LSLOT_W{1'b0}}, mem_rsp_tag};
@@ -902,7 +913,7 @@ module tnca_tensor #(
         reg  [TAG_W-1:0]   lr_tag;
         reg  [MEM_DW-1:0]  lr_data;
         wire lr_free = !lr_v || !mem_lg;           // the local answer leaves this cycle
-        wire port_ok = mem_req_ready && !l_req && !d_req;
+        wire port_ok = rq_ready && !l_req && !d_req;
         assign lg_req_ready  = lr_free && (x_hit || port_ok);
         wire lg_mem = lg_req_valid && !x_hit && lr_free;
         wire x_alloc = x_req && !x_hit && lr_free && port_ok;
@@ -935,36 +946,67 @@ module tnca_tensor #(
                 lr_data <= xb_d[xh_e] >> {lg_req_addr[5:3], 6'b000000};
             end else if (lr_v && !mem_lg) lr_v <= 1'b0;
         end
-        assign mem_req_valid = l_req || d_req || lg_mem;
-        assign mem_req_addr  = l_req ? l_addr : d_req ? (dl_addr + {58'd0, dlq[1:0], 6'd0}) : lg_req_addr;
-        assign mem_req_we    = l_req ? (st == S_LSRUN) : d_req ? 1'b0 : lg_req_we;
+        assign rq_valid_i = l_req || d_req || lg_mem;
+        assign rq_addr_i  = l_req ? l_addr : d_req ? (dl_addr + {58'd0, dlq[1:0], 6'd0}) : lg_req_addr;
+        assign rq_we_i    = l_req ? (st == S_LSRUN) : d_req ? 1'b0 : lg_req_we;
         // R42 half-line rows: a store's piece is written through the byte enables of its half of
         // the line, from the register's half it sits in (written to both halves of the data).
         wire [PORT_BYTES-1:0] hl_be   = ({PORT_BYTES{1'b1}} >> (PORT_BYTES/2)) << (t_ps[5] ? PORT_BYTES/2 : 0);
         wire [VLEN*ELEN/2-1:0] hl_half = t_flat[5] ? sr_data[VLEN*ELEN-1 -: VLEN*ELEN/2] : sr_data[VLEN*ELEN/2-1:0];
-        assign mem_req_be    = (l_req && hm && (st == S_LSRUN)) ? hl_be
+        assign rq_be_i    = (l_req && hm && (st == S_LSRUN)) ? hl_be
                              : (l_req || d_req) ? {PORT_BYTES{1'b1}}
                              : ({{(PORT_BYTES-MEM_BYTES){1'b0}}, lg_req_be} << {lg_req_addr[5:3], 3'b000});
-        assign mem_req_wdata = (l_req && hm) ? {2{hl_half}}
+        assign rq_wdata_i = (l_req && hm) ? {2{hl_half}}
                              : l_req ? sr_data
                              : ({{(PORT_DW-MEM_DW){1'b0}}, lg_req_wdata} << {lg_req_addr[5:3], 6'b000000});
-        assign mem_req_tag   = l_req ? {1'b1, {(PTAG_W-1-LSLOT_W){1'b0}}, lfree}
+        assign rq_tag_i   = l_req ? {1'b1, {(PTAG_W-1-LSLOT_W){1'b0}}, lfree}
                              : d_req ? {2'b01, {(PTAG_W-4){1'b0}}, dlq[1:0]}
                              : {1'b0, {(PTAG_W-1-TAG_W){1'b0}}, lg_req_tag};
         assign lg_rsp_valid  = mem_lg || lr_v;
         assign lg_rsp_tag    = mem_lg ? mem_rsp_tag[TAG_W-1:0] : lr_tag;
         assign lg_rsp_rdata  = mem_lg ? (mem_rsp_rdata >> {lo_off[mem_rsp_tag[TAG_W-1:0]], 6'b000000}) : lr_data;
     end else begin : g_word_port
-        assign mem_req_valid = lg_req_valid;
-        assign lg_req_ready  = mem_req_ready;
-        assign mem_req_addr  = lg_req_addr;
-        assign mem_req_we    = lg_req_we;
-        assign mem_req_be    = lg_req_be;
-        assign mem_req_wdata = lg_req_wdata;
-        assign mem_req_tag   = lg_req_tag;
+        assign rq_valid_i = lg_req_valid;
+        assign lg_req_ready  = rq_ready;
+        assign rq_addr_i  = lg_req_addr;
+        assign rq_we_i    = lg_req_we;
+        assign rq_be_i    = lg_req_be;
+        assign rq_wdata_i = lg_req_wdata;
+        assign rq_tag_i   = lg_req_tag;
         assign lg_rsp_valid  = mem_rsp_valid;
         assign lg_rsp_tag    = mem_rsp_tag;
         assign lg_rsp_rdata  = mem_rsp_rdata;
+    end endgenerate
+
+    generate if (TREQ_REG != 0) begin : g_rqreg
+        reg                  rq_v;
+        reg  [63:0]          rq_a;
+        reg                  rq_w;
+        reg  [PORT_BYTES-1:0] rq_b;
+        reg  [PORT_DW-1:0]   rq_d;
+        reg  [PTAG_W-1:0]    rq_t;
+        assign rq_ready = !rq_v || mem_req_ready;
+        always @(posedge clk) begin
+            if (!rst_n) rq_v <= 1'b0;
+            else if (rq_ready) rq_v <= rq_valid_i;
+            if (rq_ready) begin
+                rq_a <= rq_addr_i; rq_w <= rq_we_i; rq_b <= rq_be_i; rq_d <= rq_wdata_i; rq_t <= rq_tag_i;
+            end
+        end
+        assign mem_req_valid = rq_v;
+        assign mem_req_addr  = rq_a;
+        assign mem_req_we    = rq_w;
+        assign mem_req_be    = rq_b;
+        assign mem_req_wdata = rq_d;
+        assign mem_req_tag   = rq_t;
+    end else begin : g_norq
+        assign rq_ready      = mem_req_ready;
+        assign mem_req_valid = rq_valid_i;
+        assign mem_req_addr  = rq_addr_i;
+        assign mem_req_we    = rq_we_i;
+        assign mem_req_be    = rq_be_i;
+        assign mem_req_wdata = rq_wdata_i;
+        assign mem_req_tag   = rq_tag_i;
     end endgenerate
 
     // Line slot counts per command: +1 per line issued, -1 per line done (a

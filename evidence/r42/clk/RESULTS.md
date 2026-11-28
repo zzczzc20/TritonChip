@@ -55,7 +55,7 @@ Three-core board-top RTL stand-in at the run-3 image geometry (`tools/r42/clk_mc
 | c23 (0,1,2,4) | 1.0557 | 1.0186, 1.1753, 1.0417, 1.0534, 1.0650, 1.0249, 1.0192 |
 | all (0-8) | 1.0553 | (as c23 within 0.1 %) |
 | idle (128, 3 points) | 1.0001 | 0.9998, 0.9996, 1.0010 |
-| c529 (0,4,9; 10 points) | 1.0481 | see `sim/mc_bits11_13.tgz` for the point list |
+| c529 (0,4,9; 10 points) | 1.0481 | (10 points of `points_mc10.txt`) |
 | c1553 (0,4,9,10; 10 points) | 1.0331 | add 1.0068, gemv 1.1672, linear 1.0262, matmul 1.0288, rope 1.0473, softmax 1.0160, transpose 1.0102 (7 common points) |
 | r11 (11, 3 points) | 0.9998 | gemv 1.0004, linear 1.0007, matmul 0.9984 |
 | r12 (12, 3 points) | 1.0006 | gemv 1.0017, linear 0.9984, matmul 1.0016 |
@@ -132,8 +132,8 @@ Reset-release sequencing: the copies are all one register behind the root, so ev
 
 ## 6. Does a 3-tile kernel-level routed OOC fit this x86 host? (31.8 GB, shared, 16 cores)
 
-Recorded numbers on this host: routed tile screen (231k LUT, 71k FF) peak 9.6 GB (`report_*` lines of the x2 run), tile synthesis about 12 GB with its helper processes (three `task_worker`/`parallel_synth_helper` processes of 3.0-3.4 GB each plus the main process 4.4 GB), kernel-level synthesis 6.5 GB (9.2 GB at the checkpoint, plus helpers). During this work MemAvailable fell to 0.5-2 GB three times with one tile job of mine, one tile job and one unit job of clk2.
-- 3 tiles + mesh + three outlet adapters + device control (about 750k LUT, 57 % of the device) with the reset port timed and no shell: place and route needs about 3 GB for the device database plus about 6.6 GB per 231k LUT of the tile screen = 24 GB, 27-28 GB with the checkpoint writes; with the 20 GB the other workers' jobs normally hold, it does not fit, and alone it leaves under 4 GB of margin and blocks every other job for hours. Verdict: it does not fit as a pre-link gate on this host.
+Recorded numbers on this host: routed tile screen (231k LUT, 71k FF) peak 9.6 GB (`report_*` lines of the x2 run), tile synthesis about 12 GB with its helper processes (three `task_worker`/`parallel_synth_helper` processes of 3.0-3.4 GB each plus the main process 4.4 GB), kernel-level synthesis 6.5 GB (9.2 GB at the checkpoint, plus helpers). During this work MemAvailable fell to about 2 GB (0.5 GB free) while one tile synthesis of mine, one tile screen and one unit job of clk2 ran together; the unit queue is now limited to one job and the tile queue to one.
+- 3 tiles + mesh + three outlet adapters + device control (about 750k LUT, 57 % of the device) with the reset port timed and no shell: place and route needs (assuming 3 GB for the device database, which leaves 6.6 GB per 231k LUT of the 9.6 GB tile screen) about 24 GB, 27-28 GB with the checkpoint writes; with the 20 GB the other workers' jobs normally hold, it does not fit, and alone it leaves under 4 GB of margin and blocks every other job for hours. Verdict: it does not fit as a pre-link gate on this host.
 - Best slice that does: one tile + one outlet link and adapter + the mmio / dispatch / device control (about 280-300k LUT; 10-11 GB routed, 12 GB for its synthesis) with `rst_n` timed by `set_input_delay` and the neighbouring tiles and the other outlets as registers with source delays (pblocks across SLR as in the pb screens above). Two tiles (about 520k LUT, 17-18 GB) fit only when the host is otherwise idle.
 - What the slice cannot see: the mesh and cross-tile SLR traffic (clk2's mesh screens cover the routers), and the shell. It does time the reset copies, the adapter and the launch/done handshake together with a real tile, which is what the pre-link gate needs.
 

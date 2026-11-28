@@ -25,7 +25,7 @@ def s145(mhz, pts):
 price = {'tlm': 0.0195, 'standin': 0.0032 + 0.054}
 print('| OOC tile period | derate | image period | MHz | S145 clock only | S145 minus cycle price (TLM %.2f %%) | (stand-in tiny price %.1f %%) | gain over 2.072 (TLM price) |' % (100 * price['tlm'], 100 * price['standin']))
 print('|---|--:|--:|--:|--:|--:|--:|--:|')
-for per in (6.67, 6.49, 6.2, 5.6):
+for per in (6.67, 6.49, 6.28, 6.2, 5.6):
     for d in (1.3, 1.4, 1.48, 1.5):
         img = per * d
         mhz = 1000.0 / img

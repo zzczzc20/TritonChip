@@ -13,6 +13,9 @@ for tgt in core-run2 core-r42; do
   cmp $BASELOGS/${tgt}_base.log $OUT/${tgt}_def.log --identical > $OUT/identity_${tgt}.txt 2>&1; echo "identity exit=$?" >> $OUT/identity_${tgt}.txt
 done
 run c465 core-run2 R41_RUN2_FMA_IMPL=465
+# bit 12 with the lane shift behind the stage (v2) must give the cycles of the first version (gB12/m4096.log)
+run b12 core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX2=4096
+cmp $HOME/r42/clk2_out/gB12/m4096.log $OUT/core-run2_b12.log --identical > $OUT/identity_b12_v1_v2.txt 2>&1; echo "identity exit=$?" >> $OUT/identity_b12_v1_v2.txt
 run candZ core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=8135
 cmp $OUT/core-run2_c465.log $OUT/core-run2_candZ.log > $OUT/cmp_core-run2_candZ.txt 2>&1
 run candA core-run2 R41_RUN2_FMA_IMPL=465 R42_CLKFIX=16383 R42_CLKFIX2=7423

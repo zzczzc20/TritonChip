@@ -58,6 +58,7 @@ module tnca_top #(
     parameter RCTX_SWITCH = 0,
     parameter MTX_ABUF = 0,
     parameter MTX_PIPE = 0,
+    parameter CLKFIX2 = 0,   // R42 clk2: bit field of timing-pipelining options (tnca_core CLKFIX2); 0 = the shipped RTL, cycle for cycle
     parameter VRF_FWD = 0,   // R42 issue: writeback-to-R operand forwarding (tnca_core VRF_FWD)
     parameter MTX_VRF_REG = 0,
     parameter SHRINK = 0,      // R42 shrink: bit field of area options (see tnca_tile.v); 0 = the shipped RTL
@@ -433,7 +434,7 @@ module tnca_top #(
     end else begin:g_rst_loc0 assign rst_tmu_n=rst_n; end endgenerate
     generate if(DCO_LOCAL_REPLICAS)begin:g_local_tmu
     tnca_replicated_tmu #(
-        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES),
+        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]),
         .N_SLICE(N), .SRC_W(SRC_W), .N_SRC(N), .REGISTERED_RANGES(DCO_REGISTERED_RANGES),
         .TENSORS(DCO_T), .T_W(DCO_T_W), .DEAD(DCO_DEAD), .DEAD_W(4),
         .ID_W(DCO_ID_W)
@@ -451,7 +452,7 @@ module tnca_top #(
 
     end else begin:g_shared_tmu
     tnca_tmu #(
-        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES),
+        .TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .REGISTER_WRITES(DCO_REGISTER_WRITES), .IN_REG(CLKFIX2[10]),
         .N_SLICE(N), .SRC_W(SRC_W), .N_SRC(N), .REGISTERED_RANGES(DCO_REGISTERED_RANGES),
         .TENSORS(DCO_T), .T_W(DCO_T_W), .DEAD(DCO_DEAD), .DEAD_W(4),
         .ID_W(DCO_ID_W)
@@ -513,6 +514,7 @@ module tnca_top #(
                 .FE_NOBUBBLE(FE_NOBUBBLE),
                 .VRF_PREFETCH(VRF_PREFETCH),
                 .RCTX_SWITCH(RCTX_SWITCH),
+                .CLKFIX2(CLKFIX2),
                 .MTX_ABUF(MTX_ABUF), .MTX_PIPE(MTX_PIPE), .VRF_FWD(VRF_FWD),
                 .MTX_VRF_REG(MTX_VRF_REG),
                 .SHRINK(SHRINK),
@@ -596,7 +598,7 @@ module tnca_top #(
     tnca_mesh #(
         .NX(NX), .NY(NY), .XW(XW), .YW(YW),
         .PAYLOAD_W(NOC_PAYLOAD_W), .NV(NV),
-        .DEPTH(NOC_DEPTH), .AW(NOC_AW),.LINK_STAGES(NOC_LINK_STAGES),.RST_LOC((CLKFIX>>11)&1)
+        .DEPTH(NOC_DEPTH), .AW(NOC_AW),.LINK_STAGES(NOC_LINK_STAGES),.RST_LOC((CLKFIX>>11)&1),.ROUTER_FAST(CLKFIX2[11])
     ) u_mesh (
         .clk(clk), .rst_n(rst_n),
         .l_in_valid(li_valid), .l_in_ready(li_ready), .l_in_flit(li_flit),

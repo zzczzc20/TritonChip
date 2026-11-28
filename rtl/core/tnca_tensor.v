@@ -114,7 +114,18 @@ module tnca_tensor #(
     parameter CMD_W     = 3,
     parameter PTAG_W    = TAG_W,
     parameter PORT_DW   = MEM_DW,
-    parameter PORT_BYTES= MEM_BYTES
+    parameter PORT_BYTES= MEM_BYTES,
+    // R42 clk2 (tnca_core CLKFIX2 bit 6; 0 = the engine as it was, cycle for cycle): the whole-box-inside-the-tensor test
+    // (g_inside: five 64-bit adds and compares of the normalised coordinates) is registered, and the padding-mode-2 fault that
+    // used it in S_TCHK is raised from S_TMUL's last cycle instead (one cycle later, before the walk has touched memory);
+    // the line-engine eligibility (le_elig, le_half) reads the register. S_TMUL always runs a cycle after S_TCHK, and the
+    // coordinates do not change between S_TSETUP and the walk, so the register is current when it is read.
+    parameter TCHK_REG  = 0,
+    // R42 clk2 (CLKFIX2 bit 12): a register stage at the memory request port. Without it the request is a combinational
+    // function of t_unit / t_ps (address adders, in-bounds compares, byte-lane shifts) and the tile's network interface continues the
+    // same path into the mesh's input FIFO (run-3 image: 1,648 endpoints, 14-19 levels, worst slack +0.71 ns at 10 ns). One cycle of
+    // request latency, no loss of throughput (the stage accepts when empty or when its content leaves).
+    parameter TREQ_REG  = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -381,6 +392,11 @@ module tnca_tensor #(
     wire                 l_more = hm ? !(last_row && ({24'd0, t_pn} + 32'd1 == t_row_pcs))
                                      : !(last_row && (t_line + 32'd1 == t_row_lines));   // a line after this one
     wire                 pf_req = (st == S_LSRUN) && !pf_v && l_more && (!hm || t_flat[5]);
+    // R42 clk2 TCHK_REG: the vector-file request of the store's register prefetch no longer waits for l_more (the odometer's
+    // last-row compares and the line count: a 16-20 level cone into the vector file's bank arbitration). On the last line of
+    // the last row the request is one read of a register nobody uses; its answer is not taken (every user of pf_req below
+    // still has l_more in it), and pf_v, set only by a taken answer or cleared by S_LSREAD, is not touched by it.
+    wire                 pf_req_vr = (TCHK_REG != 0) ? ((st == S_LSRUN) && !pf_v && (!hm || t_flat[5])) : pf_req;
     wire [63:0]          l_addr = t_ps + {26'd0, t_line, 6'd0};
 
     reg [LSLOT_W-1:0] lfree, lrdy_slot;
@@ -569,6 +585,13 @@ module tnca_tensor #(
     // Word k is memory bytes [t_CBa + 8k, +8). Its bytes are written when
     // they are both inside the tensor and inside the box row.
     wire [31:0] st_nwords = t_row_units + ((r_m != 3'd0) ? 32'd1 : 32'd0);
+    // R42 clk2 TCHK_REG: "this is the row's last unit" (t_unit + 1 == t_row_units for the load walk, == st_nwords for the store walk) is a
+    // flag, not a 32-bit add and compare in front of the odometer's 64-bit enables. t_unit is 0 at a row's start, where the test is a compare of
+    // registers with the constant 1; a step to t_unit + 1 registers the test for the next unit, from t_unit + 2 (row_units and r_m do not change
+    // inside a row). tu0_q says t_unit is 0.
+    reg  tu0_q, lastp_ld_q, lastp_st_q;
+    wire last_ld = (TCHK_REG != 0) ? (tu0_q ? (t_row_units == 32'd1) : lastp_ld_q) : (t_unit + 32'd1 == t_row_units);
+    wire last_st = (TCHK_REG != 0) ? (tu0_q ? (st_nwords == 32'd1)   : lastp_st_q) : (t_unit + 32'd1 == st_nwords);
     reg  [7:0]  st_be;
     integer bk;
     always @(*)
@@ -645,7 +668,7 @@ module tnca_tensor #(
             if (!tg_v[i]) begin free_tag = i[TAG_W-1:0]; have_tag = 1'b1; end
     end
 
-    assign vr_req  = (st == S_SREAD) || (LE && ((st == S_LSREAD) || pf_req));
+    assign vr_req  = (st == S_SREAD) || (LE && ((st == S_LSREAD) || pf_req_vr));
     assign vr_rctx = t_rctx;
     assign vr_idx  = (LE && (st == S_LSREAD)) ? l_vreg : (LE && (st == S_LSRUN)) ? l_vreg + 8'd1 : st_vreg;
 
@@ -834,13 +857,19 @@ module tnca_tensor #(
     // response word is taken back out of the line. Only the walk issues, one
     // request in one state at a time, so the two never compete.
     //==========================================================================
+    // The request as the walk produces it (rq_*_i) and the port ready it sees (rq_ready): the port's own, or with TREQ_REG the stage's.
+    wire                     rq_valid_i, rq_we_i, rq_ready;
+    wire [63:0]              rq_addr_i;
+    wire [PORT_BYTES-1:0]    rq_be_i;
+    wire [PORT_DW-1:0]       rq_wdata_i;
+    wire [PTAG_W-1:0]        rq_tag_i;
     wire l_req = LE && ((st == S_LRUN) || (st == S_LSRUN)) && lfree_have;
     // A TensorMap at a line-aligned address is read as four line requests,
     // tagged {0, 1, line}; any other address takes the word sequence.
     wire d_req = LE && (st == S_LDLOAD) && (dlq < 3'd4);
-    wire d_fire = d_req && mem_req_ready;
+    wire d_fire = d_req && rq_ready;
     wire d_rsp = LE && mem_rsp_valid && !mem_rsp_tag[PTAG_W-1] && mem_rsp_tag[PTAG_W-2];
-    wire l_fire = l_req && mem_req_ready;
+    wire l_fire = l_req && rq_ready;
     wire l_rsp  = LE && mem_rsp_valid && mem_rsp_tag[PTAG_W-1];
     // (zero-extended: without the line engine PTAG_W may be narrower than LSLOT_W)
     wire [PTAG_W+LSLOT_W-1:0] l_rsp_tag_z = {{LSLOT_W{1'b0}}, mem_rsp_tag};
@@ -884,7 +913,7 @@ module tnca_tensor #(
         reg  [TAG_W-1:0]   lr_tag;
         reg  [MEM_DW-1:0]  lr_data;
         wire lr_free = !lr_v || !mem_lg;           // the local answer leaves this cycle
-        wire port_ok = mem_req_ready && !l_req && !d_req;
+        wire port_ok = rq_ready && !l_req && !d_req;
         assign lg_req_ready  = lr_free && (x_hit || port_ok);
         wire lg_mem = lg_req_valid && !x_hit && lr_free;
         wire x_alloc = x_req && !x_hit && lr_free && port_ok;
@@ -917,36 +946,67 @@ module tnca_tensor #(
                 lr_data <= xb_d[xh_e] >> {lg_req_addr[5:3], 6'b000000};
             end else if (lr_v && !mem_lg) lr_v <= 1'b0;
         end
-        assign mem_req_valid = l_req || d_req || lg_mem;
-        assign mem_req_addr  = l_req ? l_addr : d_req ? (dl_addr + {58'd0, dlq[1:0], 6'd0}) : lg_req_addr;
-        assign mem_req_we    = l_req ? (st == S_LSRUN) : d_req ? 1'b0 : lg_req_we;
+        assign rq_valid_i = l_req || d_req || lg_mem;
+        assign rq_addr_i  = l_req ? l_addr : d_req ? (dl_addr + {58'd0, dlq[1:0], 6'd0}) : lg_req_addr;
+        assign rq_we_i    = l_req ? (st == S_LSRUN) : d_req ? 1'b0 : lg_req_we;
         // R42 half-line rows: a store's piece is written through the byte enables of its half of
         // the line, from the register's half it sits in (written to both halves of the data).
         wire [PORT_BYTES-1:0] hl_be   = ({PORT_BYTES{1'b1}} >> (PORT_BYTES/2)) << (t_ps[5] ? PORT_BYTES/2 : 0);
         wire [VLEN*ELEN/2-1:0] hl_half = t_flat[5] ? sr_data[VLEN*ELEN-1 -: VLEN*ELEN/2] : sr_data[VLEN*ELEN/2-1:0];
-        assign mem_req_be    = (l_req && hm && (st == S_LSRUN)) ? hl_be
+        assign rq_be_i    = (l_req && hm && (st == S_LSRUN)) ? hl_be
                              : (l_req || d_req) ? {PORT_BYTES{1'b1}}
                              : ({{(PORT_BYTES-MEM_BYTES){1'b0}}, lg_req_be} << {lg_req_addr[5:3], 3'b000});
-        assign mem_req_wdata = (l_req && hm) ? {2{hl_half}}
+        assign rq_wdata_i = (l_req && hm) ? {2{hl_half}}
                              : l_req ? sr_data
                              : ({{(PORT_DW-MEM_DW){1'b0}}, lg_req_wdata} << {lg_req_addr[5:3], 6'b000000});
-        assign mem_req_tag   = l_req ? {1'b1, {(PTAG_W-1-LSLOT_W){1'b0}}, lfree}
+        assign rq_tag_i   = l_req ? {1'b1, {(PTAG_W-1-LSLOT_W){1'b0}}, lfree}
                              : d_req ? {2'b01, {(PTAG_W-4){1'b0}}, dlq[1:0]}
                              : {1'b0, {(PTAG_W-1-TAG_W){1'b0}}, lg_req_tag};
         assign lg_rsp_valid  = mem_lg || lr_v;
         assign lg_rsp_tag    = mem_lg ? mem_rsp_tag[TAG_W-1:0] : lr_tag;
         assign lg_rsp_rdata  = mem_lg ? (mem_rsp_rdata >> {lo_off[mem_rsp_tag[TAG_W-1:0]], 6'b000000}) : lr_data;
     end else begin : g_word_port
-        assign mem_req_valid = lg_req_valid;
-        assign lg_req_ready  = mem_req_ready;
-        assign mem_req_addr  = lg_req_addr;
-        assign mem_req_we    = lg_req_we;
-        assign mem_req_be    = lg_req_be;
-        assign mem_req_wdata = lg_req_wdata;
-        assign mem_req_tag   = lg_req_tag;
+        assign rq_valid_i = lg_req_valid;
+        assign lg_req_ready  = rq_ready;
+        assign rq_addr_i  = lg_req_addr;
+        assign rq_we_i    = lg_req_we;
+        assign rq_be_i    = lg_req_be;
+        assign rq_wdata_i = lg_req_wdata;
+        assign rq_tag_i   = lg_req_tag;
         assign lg_rsp_valid  = mem_rsp_valid;
         assign lg_rsp_tag    = mem_rsp_tag;
         assign lg_rsp_rdata  = mem_rsp_rdata;
+    end endgenerate
+
+    generate if (TREQ_REG != 0) begin : g_rqreg
+        reg                  rq_v;
+        reg  [63:0]          rq_a;
+        reg                  rq_w;
+        reg  [PORT_BYTES-1:0] rq_b;
+        reg  [PORT_DW-1:0]   rq_d;
+        reg  [PTAG_W-1:0]    rq_t;
+        assign rq_ready = !rq_v || mem_req_ready;
+        always @(posedge clk) begin
+            if (!rst_n) rq_v <= 1'b0;
+            else if (rq_ready) rq_v <= rq_valid_i;
+            if (rq_ready) begin
+                rq_a <= rq_addr_i; rq_w <= rq_we_i; rq_b <= rq_be_i; rq_d <= rq_wdata_i; rq_t <= rq_tag_i;
+            end
+        end
+        assign mem_req_valid = rq_v;
+        assign mem_req_addr  = rq_a;
+        assign mem_req_we    = rq_w;
+        assign mem_req_be    = rq_b;
+        assign mem_req_wdata = rq_d;
+        assign mem_req_tag   = rq_t;
+    end else begin : g_norq
+        assign rq_ready      = mem_req_ready;
+        assign mem_req_valid = rq_valid_i;
+        assign mem_req_addr  = rq_addr_i;
+        assign mem_req_we    = rq_we_i;
+        assign mem_req_be    = rq_be_i;
+        assign mem_req_wdata = rq_wdata_i;
+        assign mem_req_tag   = rq_tag_i;
     end endgenerate
 
     // Line slot counts per command: +1 per line issued, -1 per line done (a
@@ -964,11 +1024,11 @@ module tnca_tensor #(
     // every row whole 64-byte lines, in the tensor, row starts line-aligned.
     wire le_elig = LE && !t_xpose && ((t_acc[5:0] + t_CB[5:0]) == 6'd0) &&
                    (((t_s0 | t_s1 | t_s2 | t_s3) & 64'h3f) == 64'd0) &&
-                   (t_row_bytes[5:0] == 6'd0) && g_inside;
+                   (t_row_bytes[5:0] == 6'd0) && g_ins;
     // R42 half-line rows: not whole lines, but whole 32-byte pieces, each on a 32-byte boundary.
     wire le_half = LH && !t_xpose && !le_elig && ((t_acc[4:0] + t_CB[4:0]) == 5'd0) &&
                    (((t_s0 | t_s1 | t_s2 | t_s3) & 64'h1f) == 64'd0) &&
-                   (t_row_bytes[4:0] == 5'd0) && g_inside;
+                   (t_row_bytes[4:0] == 5'd0) && g_ins;
 
     //==========================================================================
     // Descriptor parsing, once the 256 bytes are in (ISA sec 9D.3)
@@ -1038,6 +1098,9 @@ module tnca_tensor #(
     wire g_inside = box_in(t_c0, t_b0, t_e0) && box_in(t_c1, t_b1, t_e1) &&
                     box_in(t_c2, t_b2, t_e2) && box_in(t_c3, t_b3, t_e3) &&
                     box_in(t_c4, t_b4, t_e4);
+    reg  g_inside_q;
+    always @(posedge clk) g_inside_q <= g_inside;
+    wire g_ins = (TCHK_REG != 0) ? g_inside_q : g_inside;
     wire g_bad =
         // The rank the engine executes, and coordinates that exist: Sb+rank-1
         // must not run past S63 (the next index would be S0, which reads 0).
@@ -1047,7 +1110,7 @@ module tnca_tensor #(
         // size only). 1 (clamp) is reserved.
         (t_pad == 8'd1) || (t_pad > 8'd3) ||
         ((t_pad == 8'd3) && (!dtype_float || (dtype_lg != t_esz))) ||
-        ((t_pad == 8'd2) && !g_inside) ||
+        ((t_pad == 8'd2) && (TCHK_REG == 0) && !g_inside) ||
         // Each block dimension 1..256; a row of whole 8-byte units.
         !blk_ok(t_b0) || !blk_ok(t_b1) || !blk_ok(t_b2) ||
         !blk_ok(t_b3) || !blk_ok(t_b4) ||
@@ -1447,12 +1510,15 @@ module tnca_tensor #(
                     t_pv  <= (MUL_PIPE != 0);
                 end else if (MUL_PIPE != 0 && t_pv) begin
                     t_pv  <= 1'b0;            // the last product lands now
+                end else if (TCHK_REG != 0 && t_pad == 8'd2 && !g_inside_q) begin
+                    st    <= S_FAULT;         // padding mode 2 (fault) and the box leaves the tensor: S_TCHK's check, one stage later
                 end else begin
                     t_P0 <= t_acc; t_P1 <= t_acc; t_P2 <= t_acc; t_P3 <= t_acc; t_ps <= t_acc + t_CB;
                     t_i0 <= 32'd0; t_i1 <= 32'd0; t_i2 <= 32'd0; t_i3 <= 32'd0;
                     t_v  <= {in_dim(t_c3, 32'd0, t_e3), in_dim(t_c2, 32'd0, t_e2),
                              in_dim(t_c1, 32'd0, t_e1), in_dim(t_c0, 32'd0, t_e0)};
                     t_unit <= 32'd0;
+                    tu0_q  <= 1'b1;
                     t_flat <= 32'd0;
                     t_half <= 1'b0;
                     st_prev <= 64'd0;
@@ -1521,8 +1587,12 @@ module tnca_tensor #(
                         sl_m[free_slot]    <= r_m;
                         // A missing word's bytes are all outside the tensor,
                         // so whatever stands in for it is never kept.
-                        sl_dlo[free_slot]  <= 64'd0;
-                        sl_dhi[free_slot]  <= 64'd0;
+                        // (TCHK_REG: not written here: a word that is not fetched is never kept, dn_keep, and a word that is
+                        // fetched is written by its response; the write enable no longer follows the walk's bounds compares)
+                        if (TCHK_REG == 0) begin
+                            sl_dlo[free_slot]  <= 64'd0;
+                            sl_dhi[free_slot]  <= 64'd0;
+                        end
                         t_slot <= free_slot;
                     end
                     if (!t_half && ld_nlo && ld_nhi)
@@ -1533,8 +1603,9 @@ module tnca_tensor #(
                     end
                 end
                 if (adv) begin
-                    if (t_unit + 32'd1 == t_row_units) begin
+                    if (last_ld) begin
                         t_unit <= 32'd0;
+                        tu0_q  <= 1'b1;
                         t_flat <= t_flat + t_row_bytes;
                         if (last_row) st <= S_TDRAIN;
                         else begin
@@ -1555,8 +1626,10 @@ module tnca_tensor #(
                                 t_P2 <= t_P0 + t_s0; t_P3 <= t_P0 + t_s0; t_ps <= t_P0 + t_s0 + t_CB;
                             end
                         end
-                    end else
+                    end else begin
                         t_unit <= t_unit + 32'd1;
+                        tu0_q <= 1'b0; lastp_ld_q <= (t_unit + 32'd2 == t_row_units); lastp_st_q <= (t_unit + 32'd2 == st_nwords);
+                    end
                 end
             end
 
@@ -1584,11 +1657,15 @@ module tnca_tensor #(
                 end
                 if (adv) begin
                     st_prev <= st_cur;
-                    if (t_unit + 32'd1 == st_nwords) row_end = 1'b1;
-                    else t_unit <= t_unit + 32'd1;
+                    if (last_st) row_end = 1'b1;
+                    else begin
+                        t_unit <= t_unit + 32'd1;
+                        tu0_q <= 1'b0; lastp_ld_q <= (t_unit + 32'd2 == t_row_units); lastp_st_q <= (t_unit + 32'd2 == st_nwords);
+                    end
                 end
                 if (row_end) begin
                     t_unit  <= 32'd0;
+                    tu0_q   <= 1'b1;
                     st_prev <= 64'd0;
                     t_flat  <= t_flat + t_row_bytes;
                     if (last_row) st <= S_SDRAIN;
@@ -1674,6 +1751,7 @@ module tnca_tensor #(
                     if (t_unit == t_row_units - 1) st <= S_DONE;
                     else begin
                         t_unit     <= t_unit + 1'b1;
+                        tu0_q      <= 1'b0;
                         x_row      <= 32'd0;
                         // Guarded like its write in S_TMUL: without the
                         // feature r_base0 has no driver, and an unguarded

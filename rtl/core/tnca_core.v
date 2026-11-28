@@ -117,6 +117,7 @@ module tnca_core #(
     //     bit 9  vector FPU: the converters in two stages from the instruction's own operands (CVT2; 0 cycles; FP latency 2 only)
     //     bit 12 transfer engine: register stage at the memory request port (tnca_tensor TREQ_REG; +1 cycle of request latency, no throughput loss)
     //     bit 10 (tnca_top, no effect inside the core) TMU: per-slice input registers in front of the write arbiter (+1 cycle per MMIO register write)
+    //     bit 13 (tnca_top, no effect inside the core) TMU: the slices see the write ready one cycle late (tnca_tmu RDY_LATE; the TMU ignores the valid of the cycle after its ready; +1 cycle per TMU register write)
     //     bit 11 (tnca_top, no effect inside the core) mesh: tnca_router_fast, stored one-hot route, one-hot arbiter (same cycles; tb_router_miter)
     parameter CLKFIX2        = 0,
     //   LSU_INFLIGHT (R39-08) 2: two load/store units behind the one port

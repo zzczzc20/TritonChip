@@ -67,6 +67,9 @@ module tnca_tmu #(
     // events); removes the slice-to-capture-register LUT levels and enable fan-in
     // from the cross-SLR path. 0 = the shipped behaviour.
     parameter IN_REG = 0,
+    // R42 clk2 (CLKFIX2 bit 13): the slice sees mw_ready one cycle late (a register in front of its stall logic). The TMU applies the write at the
+    // same edge as before and ignores that slice's mw_valid in the cycle after it gave ready, when the slice still holds valid. +1 cycle per register write.
+    parameter RDY_LATE = 0,
     parameter REGISTERED_RANGES = 0,
     parameter SRC_W    = 4,
     parameter N_SRC    = 4,
@@ -189,6 +192,14 @@ module tnca_tmu #(
     wire [N_SLICE*12-1:0]    mwo;
     wire [N_SLICE*64-1:0]    mwd;
     wire [N_SLICE*SRC_W-1:0] mws;
+    wire [N_SLICE-1:0] vq;      // each slice's valid as the TMU sees it
+    generate if (RDY_LATE != 0) begin : g_rl
+        (* DONT_TOUCH = REPLICA_STATE *) reg [N_SLICE-1:0] rl_q;
+        always @(posedge clk) if (!rst_n) rl_q <= {N_SLICE{1'b0}}; else rl_q <= mw_ready;
+        assign vq = mw_valid & ~rl_q;
+    end else begin : g_nrl
+        assign vq = mw_valid;
+    end endgenerate
     generate if (IN_REG != 0) begin : g_inreg
         (* DONT_TOUCH = REPLICA_STATE *) reg [N_SLICE-1:0] iq_v;
         (* DONT_TOUCH = REPLICA_STATE *) reg [N_SLICE*12-1:0] iq_off;
@@ -199,7 +210,7 @@ module tnca_tmu #(
             if (!rst_n) iq_v <= {N_SLICE{1'b0}};
             else for (iq_i = 0; iq_i < N_SLICE; iq_i = iq_i + 1)
                 if (mw_ready[iq_i]) iq_v[iq_i] <= 1'b0;
-                else if (!iq_v[iq_i]) iq_v[iq_i] <= mw_valid[iq_i];
+                else if (!iq_v[iq_i]) iq_v[iq_i] <= vq[iq_i];
             for (iq_i = 0; iq_i < N_SLICE; iq_i = iq_i + 1)
                 if (!iq_v[iq_i]) begin
                     iq_off [iq_i*12 +: 12]        <= mw_off [iq_i*12 +: 12];
@@ -212,7 +223,7 @@ module tnca_tmu #(
         assign mwd = iq_data;
         assign mws = iq_src;
     end else begin : g_noinreg
-        assign mwv = mw_valid;
+        assign mwv = vq;
         assign mwo = mw_off;
         assign mwd = mw_data;
         assign mws = mw_src;

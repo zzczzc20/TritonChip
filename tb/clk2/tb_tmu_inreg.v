@@ -7,6 +7,7 @@
 `timescale 1ns/1ps
 module tb_tmu_inreg;
     parameter NOPS = 300;
+    parameter LATE = 0;       // 1: RDY_LATE in the TMU and every slice sees the ready one cycle late (a register in front of its stall)
     localparam N = 3, SRC_W = 4, TENSORS = 8, DEAD = 16, ID_W = 16;
     reg clk = 0, rst_n = 0;
     always #5 clk = ~clk;
@@ -54,7 +55,7 @@ module tb_tmu_inreg;
             wire [TENSORS*6-1:0] tl_;
             wire [DEAD-1:0] dv; wire [DEAD*ID_W-1:0] did;
             tnca_tmu #(.N_SLICE(N),.SRC_W(SRC_W),.N_SRC(N),.TENSORS(TENSORS),.T_W(3),
-                       .REGISTER_WRITES(rw),.IN_REG(v)) dut (
+                       .REGISTER_WRITES(rw),.IN_REG(v),.RDY_LATE(LATE)) dut (
                 .clk(clk),.rst_n(rst_n),
                 .mw_valid(mwv),.mw_ready(mwr),.mw_off(mwoff),.mw_data(mwdata),.mw_src(mwsrc),
                 .mr_off({12'h020,12'h020,12'h020}),.mr_data(mrdata),
@@ -63,6 +64,9 @@ module tb_tmu_inreg;
                 .gear_window(gw),.gear_ub(gu),.gear_lb(gl),.owner_epoch(oe),
                 .t_valid(tv),.t_base(tb_),.t_size(ts_),.t_end(te_),.t_bypass(tby),.t_lsb(tl_),
                 .dead_valid(dv),.dead_id(did));
+            reg [N-1:0] mwr_d;
+            always @(posedge clk) mwr_d <= mwr;
+            wire [N-1:0] mwr_seen = LATE ? mwr_d : mwr;
             integer idx [0:N-1];
             integer gap [0:N-1];
             integer acks [0:N-1];
@@ -74,7 +78,7 @@ module tb_tmu_inreg;
             end
             always @(posedge clk) if (rst_n) begin
                 for (k = 0; k < N; k = k + 1) begin
-                    if (mwv[k] && mwr[k]) begin
+                    if (mwv[k] && mwr_seen[k]) begin
                         mwv[k] = 1'b0; acks[k] = acks[k] + 1; idx[k] = idx[k] + 1;
                         gap[k] = $urandom % 5;
                     end else if (!mwv[k] && idx[k] < NOPS) begin
@@ -107,6 +111,7 @@ module tb_tmu_inreg;
             end
             $display("rw=%0d: %0d writes per slice acknowledged by cycle %0d (IN_REG=0) and %0d (IN_REG=1)", rw, NOPS,
                 g_v[0].done_cyc, g_v[1].done_cyc);
+            if (g_v[1].mrdata[63:0] !== NOPS/4 || g_v[0].mrdata[63:0] !== NOPS/4) begin errs = errs + 1; $display("MISMATCH rw=%0d stat_reg %0d/%0d, want %0d (a write applied twice or lost)", rw, g_v[0].mrdata[63:0], g_v[1].mrdata[63:0], NOPS/4); end
             $display("   final state: policy %h b_bits %h gear %h/%h/%h tensors_valid %b stat_reg %0d", g_v[1].policy,
                 g_v[1].b_bits, g_v[1].gw, g_v[1].gu, g_v[1].gl, g_v[1].tv, g_v[1].mrdata[63:0]);
             finished = 1;

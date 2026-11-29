@@ -278,13 +278,13 @@ Where the tile stands: the families named in the round are gone (0 endpoints), b
 |---|---|---|---|---|
 | 0 | PICK_REG | `tnca_lsu_line` | +1 per fast-path completion; stand-in 1.0032, TLM +0.44 % | `lsu_line_tests` 48/48, hybrid core bench 19 programs pass, `core-run2` 88 PASS |
 | 1 | FREE_WR | `tnca_home_pipe` | 0 | home-pipe miter exact, g4 81/81 |
-| 2 | W_PHYS_IN | `tnca_core`, `tnca_vrf_banked` | 0 | `core-run2` identical |
-| 3 | WREP | `tnca_core` | 0 | `core-run2` identical |
+| 2 | W_PHYS_IN | `tnca_core`, `tnca_vrf_banked` | 0 | `core-run2` at CLKFIX 4 identical, hybrid bench identical |
+| 3 | WREP | `tnca_core` | 0 | `core-run2` at CLKFIX 8 identical |
 | 4 | S2SPLIT | `tnca_home_pipe` | +1 per slice request; stand-in 1.0542, TLM +1.3 % | g4 81/81 at 16, 18, 50 |
 | 5 | ARB_SAME | `tnca_home_pipe` | 0 | miter exact |
-| 6 | FREE_LOAD | `tnca_lsu` | 0 | hybrid core bench identical |
-| 7 | IDLE_REG | `tnca_multicore_mmio` | +1 on admit and +1 on completion; stand-in 1.0001 | board-register bench, stand-in numerics |
-| 8 | TOKR | `tnca_core`, `tnca_scalar_rf` | 0 | `core-run2` identical |
+| 6 | FREE_LOAD | `tnca_lsu` | 0 | `lsu_hybrid_tests` at FREE_LOAD 1; in every all-bits stand-in arm (numerics pass) |
+| 7 | IDLE_REG | `tnca_multicore_mmio` | +1 on admit and +1 on completion; stand-in 1.0001 | stand-in numerics (3 points) |
+| 8 | TOKR | `tnca_core`, `tnca_scalar_rf` | 0 | `core-run2` at CLKFIX 256 identical |
 | 9 | AMO_PIPE | `tnca_home_pipe` | +1 on an atomic access only | miter (no atomics), g4 81/81 |
 | 10 | RQ_BYPASS | `tnca_home_pipe` | -1 on an uncontended request (recovers a third of bit 4 on the tiny points) | g4 81/81, stand-in c1553 1.0331 (bits 0, 4, 9, 10; 10 points) |
 | 11 | RSTTREE | tile, core, top, mesh, axi | 0; stand-in 0.9998 / 0.9988 | `core-run2` identical at 2048, hybrid identical |

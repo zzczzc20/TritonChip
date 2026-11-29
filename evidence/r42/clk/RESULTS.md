@@ -1,4 +1,4 @@
-# R42 clk: path-family clock fixes (CLKFIX bits 0-19), results of the clock-path pipeline work
+# R42 clk: path-family clock fixes (CLKFIX bits 0-22), results of the clock-path pipeline work
 
 Status: all of this is simulation, OOC or model; nothing here is a board number. Domains: sim = RTL simulation (iverilog, GB10), OOC = out-of-context Vivado on the x86 host, routed = after route_design, TLM = SystemC model, derived = arithmetic on recorded numbers.
 
@@ -200,3 +200,39 @@ Port groups left in U19C: `host_*` -> `l_in_flit` 508 (artifact), `l_in_ready` -
 What U19C says about the period: the tile with 2.5 ns on every port closes 6.08 ns routed with the default flow (the flow directives took 0.41 ns off the plain tile screens in section 4: T2 6.49 -> 6.08 ns). By clk2's rule (the port-delay screen's longest path is the image-equivalent period, no further derate; their net table is `evidence/r42/clk2/net_union.md`) the equivalent period is 6.08 ns; with the 1.4-1.5 derate it is 8.5-9.1 ns, the 8.5 ns target of section 7. Both readings put 8.5 ns inside the range this tile supports; 8.0 ns is supported only under the no-derate reading.
 
 Remaining families of cand_Z in these units, with the cone and the proposed cut (not built): home pipe `ms_state` -> `ms_state`/`d_bits`/`v_bits`/`ms_tail` (2,169 endpoints at -1.25 ns in cand_Z, 18-20 levels: the 64-entry first-free pick (`ms_free_idx`/`ms_has_free`) and the fill pick (`fill_pick`, `fill_next_pick`) feeding the S2 action stage's enables; cut: a free-MSHR counter instead of the 64-way OR, one-hot writes at allocation, a registered fill pick = +1 cycle per fill start); home pipe `fu_t` -> `dbyp_line` / URAM write data (426-559, -0.93: target merge into the line); `x_rctx` -> `pc_reg` / `f_pc` / barrier epoch CE (415, -0.72: redirect and context decode, 12-15 levels); `u_cni` `rsp_tag` -> LSU `lane_rdata` (265-376, -0.8..-1.19: the response tag decoded at the network interface fans out to 16 lanes x 32 bits over a 6 ns net).
+
+
+## 10. Round 3: the open items of round 2 (bits 20-22) and the tile U20
+
+Same method as section 9, on the R42-union head 92052656 merged into this branch locally (mask CLKFIX2 16327 = clk2's Z set plus bits 10-13, CLKFIX2 bit 14 not in it).
+
+| bit | module | change | cycles | gates |
+|---|---|---|---|---|
+| 20 | `tnca_core` | `TOKPRE`: the slice parameters (`slice_q`, `pair_q`, `slice_k`) are written once at launch, so what the token validity compare derives from them is held in registers: per context the barrier base (what `x_bar_sl` computes from `x_rctx` and `bar_sh`) and base + count, plus the slice's barrier count; the compare starts at registers and the token. Family: `slice_k` -> `token_bar_valid` -> `x_bar_illegal` -> the enables of the fetch/decode/execute registers, 11-13 levels | 0 (the tables follow the slice registers one cycle later; nothing is in X before three cycles after launch) | hybrid core bench 19 programs +0 at bit 20 alone, bit 22 alone and both; `core-run2` at CLKFIX 5242880 (bits 20, 22) 90 PASS, cycles identical to CLKFIX 0 |
+| 21 | `tnca_home_pipe` | `MSOH`: the first-free MSHR pick, the first-free target pick and the MSHR read pick (writeback-blocked check included) are explicit prefix one-hots (lowest index first, an entry is picked when it is eligible and no lower one is) with the binary index an OR-encode, the read address an AND-OR and the MSHR state writes at allocation and at read issue one-hot, instead of 64- and 128-deep "last assignment wins" chains followed by an index decode | 0 (cycle-exact) | home-pipe miter against origin/R42's module at CLKFIX 2097152, 2228224 (with 17), 2228258 (with 17, 1, 5), 84 of 84 MITER PASS; `g4_home_pipe_tests.py` 81 of 81 at 2097152 |
+| 22 | `tnca_lsu_line` (via `tnca_lsu_hybrid`, `tnca_core`) | `REQ_LOAD`: the line engine's request register (address, store, byte enables, write data, tag, hint) loads whenever it is free or draining, `q_valid` still set only by an admitted command, instead of under `admit` (eligibility compare, free slot and the port's ready in front of the write data's enable and reset) | 0 | as bit 20 |
+
+**Tile screen U20** (CLKFIX 8388607 = bits 0-22, CLKFIX2 16327; the script and constraints of A12p/cand_Z/U19C, 2.5 ns on every port, 5.6 ns, routed, default flow; 242,759 LUT / 85,181 FF in synthesis): **WNS -0.368 ns, 3,258 failing of 69,455 listed, longest routed path 5.97 ns, nothing above 6.0 ns** (U19C -0.478 / 6,432 / 6.08 ns; A12p -1.455 / 9,048 / 7.06 ns; endpoints in `baseline/endpoints_u20_p56.csv.gz`).
+
+| kind | A12p | U19C | U20 |
+|---|--:|--:|--:|
+| reg -> reg | 7,090 | 5,727 | 2,685 (worst -0.368) |
+| port -> reg | 1,244 | 167 | 53 (-0.328) |
+| reg -> port | 649 | 30 | 23 (-0.288) |
+| port -> port (the `host_*` -> `l_in_flit` artifact) | 65 | 508 | 497 (-0.368) |
+
+Per item, failing endpoints (worst slack) in U19C -> U20:
+
+| family | U19C | U20 |
+|---|--:|--:|
+| `slice_k` as start register (token validity cone into `sb_v`/`sb_s`/`pc`/`f_pc`/`d_valid`) | 788 (-0.444) | 0; the cone now starts at the tables (`tp_*`): 276 (-0.329: `tp_hi` -> `done_epoch` 148, -> `pc` 77) |
+| `x_rctx` as start register (`pc`/`done_epoch`/`sb_v` CE) | 0 (not a separate cone: it is inside the token cone) | 0 (worst slack +0.07) |
+| home pipe, endpoints at `ms_state` | 133 (-0.428) | 2 (-0.184) |
+| home pipe, start at `s3_wb_addr` / `wbq_addr` | 145 (-0.47) | 27 (-0.32) |
+| home pipe, start at `ms_state` (to `d_bits`/`v_bits`/`tg_wdata_uram` address) | 14 (-0.25) | 22 (-0.21) |
+| LSU `command_reg` -> `fast/mem_req_*` | 290 (-0.269) | 0 (worst slack +0.44) |
+| port group `l_in_ready` -> `u_lsu` | 90 (-0.44) | 38 (-0.29) |
+
+(The 2,169-endpoint `ms_state` class of cand_Z was already 133 endpoints in U19C: U19C lacks bits 9 and 10 and the cand_Z mask, so cand_Z's size came from the combination with those bits; U20 has them all.)
+
+Units by failing endpoints in U20: vFPU 958 (clk2: `x_vb_f` -> `g_c1.q` 486, `x_fpctl` -> `g_c1.q` 130), core own 662 (`x_sa_fw` -> `command_reg` 338 at -0.19, the token tables' `tp_hi` -> `done_epoch` / `pc`), ports 520 (the artifact), transfer engine 305 (clk2), home pipe 290 (`fu_t` -> `fu_amo_q` 190 at -0.33), LSU 215 (`fast/pk_i` -> `out_vector` 49 at -0.34), barrier 155, VRF 102. By the rule of section 7 (port-delay screen's longest path as the image-equivalent period): 5.97 ns; with the 1.4-1.5 derate 8.4-9.0 ns.

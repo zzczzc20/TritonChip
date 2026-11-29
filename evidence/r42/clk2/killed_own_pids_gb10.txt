@@ -6,3 +6,4 @@ GB10 2026-11-28T20:36:52 killed own process trees of tlm_chain3.sh (root 2622156
 GB10 2026-11-28T20:37:45 killed own process trees of the two clk_mc.sh stand-in arms (27-point tiny lists, third point 2 h in); restarted with points_mc10.txt
 GB10 2026-11-28T21:35:39 killed own pid 2810200 (tlm_chain4.sh loop parent; its running zC125 run continues; zN118/zC118 belong to chain5)
 GB10 2026-11-28T22:01:52 killed own process tree of the second tlm_chain6.sh worker (bFP just started) to run the control-at-clock runs first
+GB10 2026-11-29T00:36:14 killed own process tree of gates_final.sh (gF2: gates on the union head before R42-clk 8718b756; restarted on the new head)

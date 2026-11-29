@@ -1,4 +1,4 @@
-# R42 clk: path-family clock fixes (CLKFIX bits 0-27), results of the clock-path pipeline work
+# R42 clk: path-family clock fixes (CLKFIX bits 0-27, final candidate staged), results of the clock-path pipeline work
 
 Status: all of this is simulation, OOC or model; nothing here is a board number. Domains: sim = RTL simulation (iverilog, GB10), OOC = out-of-context Vivado on the x86 host, routed = after route_design, TLM = SystemC model, derived = arithmetic on recorded numbers.
 
@@ -268,3 +268,73 @@ Per item, failing endpoints (worst slack) in U20 -> U21:
 | new in U21: core own `x_func` -> `w_sdata*` (the result mux into the six copies of `w_sdata`) | 1 | 129 (-0.34) |
 
 Where the tile stands: the families named in the round are gone (0 endpoints), but the screen is at a plateau of about 6.0 ns and the tool moves the worst paths between cones that all sit at 5.5-6.0 ns: three cones that were clean in U20 (VRF claim, scalar result mux, hit atomic) fail by 0.3-0.4 ns in U21, so U21's WNS (-0.43) is not better than U20's (-0.37), and a list of "my endpoints above 5.6 ns" does not reach zero by cutting cones one at a time: what is left in these units is about 550 endpoints (VRF 152, LSU 170, core own 129 + the vector ALU/FPU results into `w_vdata`, home pipe 119), each at -0.1 to -0.4 ns. The remainder of the tile is clk2's: vFPU 1,204 (`x_vb_f` -> `g_c1.q` 750), transfer engine 267, matrix 7, and the port artifact (`host_*` -> `l_in_flit`, 536). Next cuts if wanted: the hit atomic with the same two-stage operand register (+1 cycle on hit atomics), the VRF claim cone (`r_dsti` -> physical register -> bank valid bits: a registered claim, one cycle), and fewer copies of `w_sdata` (each copy adds a load to the result mux). By the rule of section 7 the tile's longest path is 6.03 ns (8.4-9.0 ns with the 1.4-1.5 derate).
+
+
+## 12. Summary: every bit with its cycle price and gates, the tile screens per mask, the plateau, the final candidate
+
+**Bit table** (cycle price in a program that does the thing the bit touches; "0" = cycle-identical on `core-run2` / the hybrid core bench or miter-exact; stand-in = 3-core RTL, geomean cycles vs base, numerics pass; TLM = clk2's 145-point prices in `evidence/r42/clk2/net_union.md`):
+
+| bit | name | module | cycle price | gates |
+|---|---|---|---|---|
+| 0 | PICK_REG | `tnca_lsu_line` | +1 per fast-path completion; stand-in 1.0032, TLM +0.44 % | `lsu_line_tests` 48/48, hybrid core bench 19 programs pass, `core-run2` 88 PASS |
+| 1 | FREE_WR | `tnca_home_pipe` | 0 | home-pipe miter exact, g4 81/81 |
+| 2 | W_PHYS_IN | `tnca_core`, `tnca_vrf_banked` | 0 | `core-run2` identical |
+| 3 | WREP | `tnca_core` | 0 | `core-run2` identical |
+| 4 | S2SPLIT | `tnca_home_pipe` | +1 per slice request; stand-in 1.0542, TLM +1.3 % | g4 81/81 at 16, 18, 50 |
+| 5 | ARB_SAME | `tnca_home_pipe` | 0 | miter exact |
+| 6 | FREE_LOAD | `tnca_lsu` | 0 | hybrid core bench identical |
+| 7 | IDLE_REG | `tnca_multicore_mmio` | +1 on admit and +1 on completion; stand-in 1.0001 | board-register bench, stand-in numerics |
+| 8 | TOKR | `tnca_core`, `tnca_scalar_rf` | 0 | `core-run2` identical |
+| 9 | AMO_PIPE | `tnca_home_pipe` | +1 on an atomic access only | miter (no atomics), g4 81/81 |
+| 10 | RQ_BYPASS | `tnca_home_pipe` | -1 on an uncontended request (recovers a third of bit 4 on the tiny points) | g4 81/81, stand-in c1553 1.0331 (bits 0, 4, 9, 10; 10 points) |
+| 11 | RSTTREE | tile, core, top, mesh, axi | 0; stand-in 0.9998 / 0.9988 | `core-run2` identical at 2048, hybrid identical |
+| 12 | AXI_REQREG | `tnca_line_axi` | +1 per memory request; stand-in 1.0006, TLM +0.19 % | line_axi matrix PASS at REQ_REG 0/1 |
+| 13 | IDLE_SRC | `tnca_multicore_axi` | +1 per launch, +1 per done; stand-in 1.0000 | stand-in numerics |
+| 14 | MEM_OREG | `tnca_word_line_adapter` | +1 per word-path request; stand-in 1.0066, TLM +0.14 % | lsu_hybrid miter 54 PASS, hybrid bench, `core-run2` |
+| 15 | LREG | `tnca_tile` | +1 per launch; stand-in 0.9998 | stand-in numerics (tile level) |
+| 16 | SREP | `tnca_core` | 0; stand-in 0.9992 | hybrid +0, `core-run2` identical |
+| 17 | ONEHOT_SEL | `tnca_home_pipe` | 0 | miter 56/56, g4 81/81 |
+| 18 | MEMREG | `tnca_home_pipe` | +1 per memory request; stand-in 1.0013 | g4 81/81 at 262144 and 263730 |
+| 19 | SLOW_DIRECT | `tnca_lsu_hybrid` | 0 | hybrid +0, `core-run2` identical |
+| 20 | TOKPRE | `tnca_core` | 0 | hybrid +0, `core-run2` / `core-g2c4` identical at 5242880 |
+| 21 | MSOH | `tnca_home_pipe` | 0 | miter 84/84, g4 81/81 |
+| 22 | REQ_LOAD | `tnca_lsu_line` | 0 | as bit 20 |
+| 23 | AMO_PIPE2 | `tnca_home_pipe` | +1 on a fill-unit atomic (rare) | g4 81/81 at 8389120, 8390194 |
+| 24 | SREP2 | `tnca_core` | 0 | hybrid +0; `core-run2` 90 PASS identical and `core-g2c4` 88 PASS at 251658240 (bits 24-27) |
+| 25 | TOKTAB | `tnca_core` | 0 | as bit 24 |
+| 26 | PICK_COPY | `tnca_lsu_line` | 0 | as bit 24 |
+| 27 | STRAD | `tnca_lsu` | 0 | as bit 24 |
+
+Stand-in prices of the sets: bits 0-13 1.0438, 0-16 1.0543, 0-18 1.0562 (7 points); bits 19-27 add nothing but +1 cycle on a fill-unit atomic.
+
+**Tile screens per mask** (routed OOC tile, 5.6 ns, 2.5 ns input and output delay on every tile port, default flow, tile in SLR0, no shell; the script and constraints of clk2's `tile_screen_ports.tcl`; longest path = 5.6 ns - WNS):
+
+| screen | CLKFIX | CLKFIX2 | WNS | failing | longest path | by |
+|---|--:|--:|--:|--:|--:|---|
+| A12p | 383 | 4351 | -1.455 | 9,048 | 7.06 ns | clk2 |
+| cand_Z | 16383 | 8135 | -1.469 | 17,359 | 7.07 ns | clk2 |
+| U19C | 1034623 | 4351 | -0.478 | 6,432 | 6.08 ns | clk |
+| cz3 | 1048575 | 16327 | -0.483 | 7,675 | 6.08 ns | clk2 |
+| U20 | 8388607 | 16327 | -0.368 | 3,258 | 5.97 ns | clk |
+| U21 | 268435455 | 16327 | -0.430 | 3,007 | 6.03 ns | clk |
+
+(cz4 = CLKFIX 8388607 with CLKFIX2 32711 is clk2's, running. Without port delays, with the flow directives x2: T4 5.96 ns, section 4.)
+
+**Plateau reading.** From A12p to U20 the longest path fell 1.1 ns (7.06 -> 5.97), the failing endpoints by 64 %, and every family the screens named in this worker's units was cut to 0 endpoints one by one (reset copies, outlet adapter, dispatch counters, LSU request, launch, scalar forward copies, token validity, home-pipe picks, atomics, memory request). U21 is not better than U20 (6.03 vs 5.97 ns, within the 0.1 ns run-to-run noise of one screen) because the tile now sits on a plateau of about 6.0 ns at which hundreds of cones lie between 5.5 and 6.0 ns and the tool trades the worst path between them: three cones clean in U20 (VRF claim, scalar result mux, hit atomic) fail by 0.3-0.4 ns in U21. A further cut round was not built.
+
+**What is left in U21 and who owns it.**
+
+| owner | cone | failing endpoints (worst) |
+|---|---|--:|
+| clk2 | vector FPU (`x_vb_f` / `x_va_f` / `x_fpctl` -> `g_c1.q` 929, `g_c3.q` -> `w_vdata` 172, fcvt -> `dly_v`) | 1,204 (-0.40) |
+| clk2 | transfer engine (`t_mp` -> DSP, `t_unit` -> `st_prev`, `dl_word` -> `dl_boxel`, `vw_rctx`) | 267 (-0.28) |
+| clk2 | matrix | 7 (-0.27) |
+| artifact | `host_*` -> `l_in_flit` (the tile's idle host bypass timed as 2.5 + 2.5 ns port to port), `imem_data` | 536 + 7 (-0.42) |
+| clk | VRF claim `r_dsti` -> `s1_vld` / `s1_byp_mask` | 152 (-0.39) |
+| clk | LSU (`pca` -> `out_vector` 19, `pk_i` -> copies 24, `pending` -> `pending`/`partial` 24, `nbytes` -> `lane_rdata` 15) | 170 (-0.35) |
+| clk | core own (`x_func` -> `w_sdata*` 129, `x_rctx` -> `sb_v` 35, plus the vector ALU / FPU results into `w_vdata` which are clk2's logic) | 536 (-0.34), about 170 of them clk's |
+| clk | home pipe (`data_mem_uram` -> `s3_amo_q` 76, `s3_wb` / `wbq_addr` -> `o_addr` 20, `ms_state`/`tg_v` -> `d_bits` 11) | 119 (-0.33) |
+
+Next cuts if another round is wanted (not built): the hit atomic with the operand register of bit 23 (+1 cycle on hit atomics), a registered VRF claim (+1 cycle), fewer copies of `w_sdata`; each moves its own cone and exposes the next at 5.8-6.0 ns.
+
+**Final candidate** (staged in `staging_final.txt`; nothing linked): CLKFIX 268435455 + CLKFIX2 32711 (fallback 16327), shrunk tile (SHRINK 42, FMA_IMPL 465) + TENSOR_LINE_HALF 1 + MAC_F32 1, VRF_FWD off. Link clock settings and what a failed-timing link does are in `staging_final.txt`.

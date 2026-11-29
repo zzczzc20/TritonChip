@@ -1711,10 +1711,45 @@ module tnca_core #(
     // the instruction that started it.
     //==========================================================================
     // RSLICE: a barrier a token names is in the issuing context's slice.
-    wire [BAR_W-1:0] x_bar_sl = ((RSLICE != 0) && slice_q)
+    wire [BAR_W-1:0] x_bar_sl_o = ((RSLICE != 0) && slice_q)
                               ? (({{(BAR_W-RCTX_W){1'b0}}, x_rctx}
                                   >> ((RPAIR != 0) && pair_q)) << bar_sh)
                               : {BAR_W{1'b0}};
+    // R42 clk (CLKFIX[20], TOKPRE): the slice parameters (slice_q, pair_q, slice_k) are written once at launch, so what the token validity compare derives from them
+    // is held in registers: per context the barrier base (what x_bar_sl computes from x_rctx) and base + count, and the slice's barrier count. The compare then starts
+    // at registers and the token (port-delay screens: slice_k -> token_bar_valid -> x_bar_illegal -> the enables of the fetch/decode/execute registers, 11-13 levels,
+    // 788 endpoints at -0.44 ns). The tables follow the slice registers one cycle later; nothing is in X before three cycles after the launch. 0 cycles.
+    localparam CF_TP = (CLKFIX >> 20) & 1;
+    localparam TP_W  = BAR_W + 2;
+    reg [BAR_W-1:0]  tp_base [0:NUM_RCTX-1];
+    reg [TP_W-1:0]   tp_hi   [0:NUM_RCTX-1];
+    reg [BAR_W:0]    tp_count;
+    reg              tp_sliced;
+    wire [BAR_W:0]   tp_cnt_n = ((RSLICE != 0) && slice_q) ? (BAR_N >> slice_k) : BAR_N;
+    integer tpi;
+    reg [BAR_W-1:0] tpb;
+    always @(posedge clk) begin
+        tp_sliced <= (RSLICE != 0) && slice_q;
+        tp_count  <= tp_cnt_n;
+        for (tpi = 0; tpi < NUM_RCTX; tpi = tpi + 1) begin
+            tpb = ((RSLICE != 0) && slice_q) ? (((tpi >> ((RPAIR != 0) && pair_q))) << bar_sh) : {BAR_W{1'b0}};
+            tp_base[tpi] <= tpb;
+            tp_hi[tpi]   <= {2'b00, tpb} + {1'b0, tp_cnt_n};
+        end
+    end
+    wire [BAR_W-1:0] x_bar_sl = CF_TP ? tp_base[x_rctx] : x_bar_sl_o;
+    function token_ok_p;
+        input [15:0] id;
+        input [BAR_W-1:0] base;
+        input [TP_W-1:0] hi;
+        input sliced;
+        input [BAR_W:0] count;
+        begin
+            token_ok_p = (id < BAR_N) && (count != 0) &&
+                (!sliced || (id < {15'd0, count}) || ((id >= {13'd0, base}) && (id < {{(16-TP_W){1'b0}}, hi})));
+        end
+    endfunction
+    wire [TP_W-1:0] x_tp_hi = tp_hi[x_rctx];
     // Tokens produced by mb.arm already contain the physical slice base;
     // software-constructed tokens may instead contain a local index. Both
     // forms must stay within this context's slice and the barrier file.
@@ -1734,15 +1769,15 @@ module tnca_core #(
     wire x_bar_token_bad =
         ((x_major == `TNCA_MAJ_MBAR) &&
          ((x_func == `TNCA_MB_TEST) || (x_func == `TNCA_MB_WAIT)) &&
-         !token_bar_valid(sa_ctl[15:0], x_bar_sl, x_sl, slice_k)) ||
+         !(CF_TP ? token_ok_p(sa_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sa_ctl[15:0], x_bar_sl, x_sl, slice_k))) ||
         ((x_major == `TNCA_MAJ_MATRIX) &&
          ((x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) ||
           (MAC_F32 != 0 && x_func == `TNCA_M_MMAF32)) &&
-         (!token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k) ||
-          (x_mod[4] && !token_bar_valid(sb2_raw[15:0], x_bar_sl, x_sl, slice_k)))) ||
+         (!(CF_TP ? token_ok_p(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k)) ||
+          (x_mod[4] && !(CF_TP ? token_ok_p(sb2_raw[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sb2_raw[15:0], x_bar_sl, x_sl, slice_k))))) ||
         ((x_major == `TNCA_MAJ_TXFER) &&
          ((x_func == `TNCA_T_LD) || (x_func == `TNCA_T_ST)) &&
-         !token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k));
+         !(CF_TP ? token_ok_p(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k)));
     wire x_bar_illegal = x_illegal || x_bar_token_bad;
     wire x_is_bar = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_BAR);
     wire x_is_mtx = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_MATRIX);
@@ -1987,7 +2022,7 @@ module tnca_core #(
         // R41 G4: LSU_INFLIGHT 1 builds one word-path unit (every hybrid
         // build so far uses 2, the multicore default)
         .SLOW_UNITS(LSU_INFLIGHT >= 2 ? 2 : 1),
-        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1), .SLOW_DIRECT((CLKFIX >> 19) & 1)
+        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1), .SLOW_DIRECT((CLKFIX >> 19) & 1), .REQ_LOAD((CLKFIX >> 22) & 1)
     ) u_lsu (
         .req_ready_load(hybrid_ready_load),
         .clk(clk), .rst_n(rst_lsu_n),

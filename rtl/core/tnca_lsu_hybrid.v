@@ -16,6 +16,8 @@ module tnca_lsu_hybrid #(
     parameter PICK_REG = 0,           // R42 clk: registered completion pick in the line path (tnca_lsu_line PICK_REG; +1 cycle on a fast-path completion)
     parameter FREE_LOAD = 0,          // R42 clk: tnca_lsu FREE_LOAD of the word path's units (no cycle effect)
     parameter REQ_LOAD = 0,           // R42 clk (CLKFIX[22]): tnca_lsu_line REQ_LOAD
+    parameter PICK_COPY = 0,          // R42 clk (CLKFIX[26]): tnca_lsu_line PICK_COPY
+    parameter STRAD = 0,              // R42 clk (CLKFIX[27]): tnca_lsu STRAD of the word path's units
     parameter SLOW_DIRECT = 0,        // R42 clk (CLKFIX[19]): the word path is admitted from its own readiness terms (cycle-exact, see slow_admit)
     parameter MEM_OREG = 0            // R42 clk (CLKFIX[14]): tnca_word_line_adapter MEM_OREG, a register stage on the word path's memory request after the word shift (+1 cycle per word request)
 ) (
@@ -134,7 +136,7 @@ module tnca_lsu_hybrid #(
     assign mem_req_amo=!fmv && samo;
     assign mem_req_aop=fmv ? 4'd0 : sop;
     assign mem_req_cmp=fmv ? 64'd0 : scmp;
-    tnca_lsu_line #(.SLOTS(1<<NT),.TAG_W(NT),.RCTX_W(RCTX_W),.PICK_REG(PICK_REG),.REQ_LOAD(REQ_LOAD)) fast(
+    tnca_lsu_line #(.SLOTS(1<<NT),.TAG_W(NT),.RCTX_W(RCTX_W),.PICK_REG(PICK_REG),.REQ_LOAD(REQ_LOAD),.PICK_COPY(PICK_COPY)) fast(
         .clk(clk),.rst_n(rst_n),.req_valid(fast_present),.req_eligible(fast_eligible),.req_ready(fast_ready),.quiescent(fast_quiet),
         .req_store(req_store),.req_vector(req_vector),.req_indexed(req_indexed),.req_amo(req_amo),
         .req_size(req_size),.req_signed(req_signed),.req_hint(req_hint),.req_base(req_base),.req_offset(req_offset),
@@ -151,7 +153,7 @@ module tnca_lsu_hybrid #(
     wire [NT-1:0] nt,nrt;
     wire [1:0] nh;
     wire [3:0] nop;
-    tnca_lsu_pair #(.VLEN(VLEN),.ELEN(ELEN),.RCTX_W(RCTX_W),.NUM_BEATS(NUM_BEATS),.BEAT_W(NT),.REQ_REG(REQ_REG),.UNITS(SLOW_UNITS),.FREE_LOAD(FREE_LOAD)) slow(
+    tnca_lsu_pair #(.VLEN(VLEN),.ELEN(ELEN),.RCTX_W(RCTX_W),.NUM_BEATS(NUM_BEATS),.BEAT_W(NT),.REQ_REG(REQ_REG),.UNITS(SLOW_UNITS),.FREE_LOAD(FREE_LOAD),.STRAD(STRAD)) slow(
         .clk(clk),.rst_n(rst_n),.req_ready(slow_idle),.req_ready_load(slow_ready),.req_valid(slow_admit),
         .req_store(req_store),.req_vector(req_vector),.req_indexed(req_indexed),.req_size(req_size),.req_signed(req_signed),
         .req_hint(req_hint),.req_base(req_base),.req_offset(req_offset),.req_index(req_index),.req_sdata(req_sdata),

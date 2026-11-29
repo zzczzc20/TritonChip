@@ -843,6 +843,21 @@ module tnca_core #(
     wire [31:0] sc_m   = CF_SREP ? (x_sc_fw_m ? w_sdata_m : x_sc_q_m) : sc_data[31:0];
     wire [63:0] sa_vop = CF_SREP ? (x_sa_fw_v ? w_sdata_v : x_sa_q_v) : sa_data;
     wire [63:0] sb_vop = CF_SREP ? (x_sb_fw_v ? w_sdata_v : x_sb_q_v) : sb_data;
+    // R42 clk (CLKFIX[24], SREP2): a fourth consumer group, L = the LSU command (base address, store data / compare operand, atomic operand), with its own
+    // copies of w_sdata, the operand registers and the forward selects (port-delay screen U20: x_sa_fw -> g_lsu_hybrid.command_reg, 5 levels / 5.7 ns, 353 endpoints
+    // at -0.19 ns: the select drove every consumer of sa_data). 0 cycles.
+    localparam CF_SREP2 = (CLKFIX >> 24) & 1;
+    (* dont_touch = "true" *) reg [63:0] w_sdata_l, x_sa_q_l, x_sb_q_l, x_sc_q_l;
+    (* dont_touch = "true" *) reg        x_sa_fw_l, x_sb_fw_l, x_sc_fw_l;
+    wire [63:0] sa_lsu = CF_SREP2 ? (x_sa_fw_l ? w_sdata_l : x_sa_q_l) : sa_data;
+    wire [63:0] sb_lsu = CF_SREP2 ? (x_sb_fw_l ? w_sdata_l : x_sb_q_l) : sb_data;
+    wire [63:0] sc_lsu = CF_SREP2 ? (x_sc_fw_l ? w_sdata_l : x_sc_q_l) : sc_data;
+    always @(posedge clk) begin
+        x_sa_q_l <= r_sa_rd; x_sb_q_l <= r_sb_rd; x_sc_q_l <= r_sc_rd;
+        x_sa_fw_l <= nw_s_hit && (nw_idx[5:0] == r_sa_idx) && (r_sa_idx != 6'd0);
+        x_sb_fw_l <= nw_s_hit && (nw_idx[5:0] == r_sb_idx) && (r_sb_idx != 6'd0);
+        x_sc_fw_l <= nw_s_hit && (nw_idx[5:0] == r_sc_idx) && (r_sc_idx != 6'd0);
+    end
     always @(posedge clk) begin
         x_sa_q_c <= r_sa_rd; x_sc_q_c <= r_sc_rd;
         x_sb_q_m <= r_sb_rd[31:0]; x_sc_q_m <= r_sc_rd[31:0];
@@ -1750,6 +1765,45 @@ module tnca_core #(
         end
     endfunction
     wire [TP_W-1:0] x_tp_hi = tp_hi[x_rctx];
+    // R42 clk (CLKFIX[25], TOKTAB): for BAR_N = 2^BAR_W the validity of a token is a table lookup: the token's high bits zero and a registered per-context bit per barrier
+    // index (tt_ok, built from the same launch-time slice registers as the TOKPRE tables), instead of comparators against the base and base + count of the context
+    // (port-delay screen U20: tp_hi -> token validity -> x_bar_illegal -> done_epoch / pc / sb_s / sb_v / sleep, 13-16 levels, 264 endpoints at -0.32 ns). 0 cycles.
+    localparam CF_TT = ((CLKFIX >> 25) & 1) && (BAR_N == (1 << BAR_W));
+    reg [BAR_N-1:0] tt_ok [0:NUM_RCTX-1];
+    integer tti, ttj;
+    reg [BAR_W-1:0] ttb;
+    always @(posedge clk) begin
+        for (tti = 0; tti < NUM_RCTX; tti = tti + 1) begin
+            ttb = ((RSLICE != 0) && slice_q) ? (((tti >> ((RPAIR != 0) && pair_q))) << bar_sh) : {BAR_W{1'b0}};
+            for (ttj = 0; ttj < BAR_N; ttj = ttj + 1)
+                tt_ok[tti][ttj] <= (tp_cnt_n != 0) &&
+                    (!((RSLICE != 0) && slice_q) || (ttj < tp_cnt_n) || ((ttj >= ttb) && (ttj < ({2'b00, ttb} + {1'b0, tp_cnt_n}))));
+        end
+    end
+    wire [BAR_N-1:0] x_tt_ok = tt_ok[x_rctx];
+    function token_ok_t;
+        input [15:0] id;
+        input [BAR_N-1:0] tab;
+        begin
+            token_ok_t = (id[15:BAR_W] == 13'd0) && tab[id[BAR_W-1:0]];
+        end
+    endfunction
+    // the one validity used by the four token checks
+    function token_ok_sel;
+        input [15:0] id;
+        input [BAR_W-1:0] base;
+        input [TP_W-1:0] hi;
+        input sliced;
+        input [BAR_W:0] count;
+        input [BAR_N-1:0] tab;
+        input [1:0] log_slices;
+        input sl;
+        begin
+            token_ok_sel = CF_TT ? token_ok_t(id, tab) :
+                           CF_TP ? token_ok_p(id, base, hi, sliced, count) :
+                                   token_bar_valid(id, base, sl, log_slices);
+        end
+    endfunction
     // Tokens produced by mb.arm already contain the physical slice base;
     // software-constructed tokens may instead contain a local index. Both
     // forms must stay within this context's slice and the barrier file.
@@ -1769,15 +1823,15 @@ module tnca_core #(
     wire x_bar_token_bad =
         ((x_major == `TNCA_MAJ_MBAR) &&
          ((x_func == `TNCA_MB_TEST) || (x_func == `TNCA_MB_WAIT)) &&
-         !(CF_TP ? token_ok_p(sa_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sa_ctl[15:0], x_bar_sl, x_sl, slice_k))) ||
+         !token_ok_sel(sa_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl)) ||
         ((x_major == `TNCA_MAJ_MATRIX) &&
          ((x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) ||
           (MAC_F32 != 0 && x_func == `TNCA_M_MMAF32)) &&
-         (!(CF_TP ? token_ok_p(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k)) ||
-          (x_mod[4] && !(CF_TP ? token_ok_p(sb2_raw[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sb2_raw[15:0], x_bar_sl, x_sl, slice_k))))) ||
+         (!token_ok_sel(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl) ||
+          (x_mod[4] && !token_ok_sel(sb2_raw[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl)))) ||
         ((x_major == `TNCA_MAJ_TXFER) &&
          ((x_func == `TNCA_T_LD) || (x_func == `TNCA_T_ST)) &&
-         !(CF_TP ? token_ok_p(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count) : token_bar_valid(sc_ctl[15:0], x_bar_sl, x_sl, slice_k)));
+         !token_ok_sel(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl));
     wire x_bar_illegal = x_illegal || x_bar_token_bad;
     wire x_is_bar = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_BAR);
     wire x_is_mtx = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_MATRIX);
@@ -2007,7 +2061,7 @@ module tnca_core #(
             if(consume) pending<=0;
             if(x_mem_go) begin
                 pending<=1;
-                command<={x_mem_store,x_mem_vector,x_mem_indexed,x_mem_size,x_mem_signed,x_mem_hint,sa_data,x_imm,vb_data,x_amo_cas ? sc_data : sb_data,x_amo,x_aop,sb_data,x_mem_indexed ? vc_data : vb_data,lane_mask,x_rctx,x_dstc,x_dsti};
+                command<={x_mem_store,x_mem_vector,x_mem_indexed,x_mem_size,x_mem_signed,x_mem_hint,sa_lsu,x_imm,vb_data,x_amo_cas ? sc_lsu : sb_lsu,x_amo,x_aop,sb_lsu,x_mem_indexed ? vc_data : vb_data,lane_mask,x_rctx,x_dstc,x_dsti};
             end
         end
     end
@@ -2022,7 +2076,7 @@ module tnca_core #(
         // R41 G4: LSU_INFLIGHT 1 builds one word-path unit (every hybrid
         // build so far uses 2, the multicore default)
         .SLOW_UNITS(LSU_INFLIGHT >= 2 ? 2 : 1),
-        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1), .SLOW_DIRECT((CLKFIX >> 19) & 1), .REQ_LOAD((CLKFIX >> 22) & 1)
+        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1), .SLOW_DIRECT((CLKFIX >> 19) & 1), .REQ_LOAD((CLKFIX >> 22) & 1), .PICK_COPY((CLKFIX >> 26) & 1), .STRAD((CLKFIX >> 27) & 1)
     ) u_lsu (
         .req_ready_load(hybrid_ready_load),
         .clk(clk), .rst_n(rst_lsu_n),
@@ -2067,12 +2121,12 @@ module tnca_core #(
         .req_store(x_mem_store), .req_vector(x_mem_vector),
         .req_indexed(x_mem_indexed), .req_size(x_mem_size),
         .req_signed(x_mem_signed), .req_hint(x_mem_hint),
-        .req_base(sa_data), .req_offset(x_imm),
+        .req_base(sa_lsu), .req_offset(x_imm),
         .req_index(vb_data),
         // atom.cas swaps in Sc and compares against Sb; every other atomic
         // has one operand and takes Sb.
-        .req_sdata(x_amo_cas ? sc_data : sb_data),
-        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_data),
+        .req_sdata(x_amo_cas ? sc_lsu : sb_lsu),
+        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_lsu),
         .req_vdata(x_mem_indexed ? vc_data : vb_data),
         .req_mask(lane_mask),
         .req_rctx(x_rctx), .req_dst_class(x_dstc), .req_dst_idx(x_dsti),
@@ -2102,12 +2156,12 @@ module tnca_core #(
         .req_store(x_mem_store), .req_vector(x_mem_vector),
         .req_indexed(x_mem_indexed), .req_size(x_mem_size),
         .req_signed(x_mem_signed), .req_hint(x_mem_hint),
-        .req_base(sa_data), .req_offset(x_imm),
+        .req_base(sa_lsu), .req_offset(x_imm),
         .req_index(vb_data),
         // atom.cas swaps in Sc and compares against Sb; every other atomic
         // has one operand and takes Sb.
-        .req_sdata(x_amo_cas ? sc_data : sb_data),
-        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_data),
+        .req_sdata(x_amo_cas ? sc_lsu : sb_lsu),
+        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_lsu),
         .req_vdata(x_mem_indexed ? vc_data : vb_data),
         .req_mask(lane_mask),
         .req_rctx(x_rctx), .req_dst_class(x_dstc), .req_dst_idx(x_dsti),
@@ -2138,12 +2192,12 @@ module tnca_core #(
         .req_store(x_mem_store), .req_vector(x_mem_vector),
         .req_indexed(x_mem_indexed), .req_size(x_mem_size),
         .req_signed(x_mem_signed), .req_hint(x_mem_hint),
-        .req_base(sa_data), .req_offset(x_imm),
+        .req_base(sa_lsu), .req_offset(x_imm),
         .req_index(vb_data),
         // atom.cas swaps in Sc and compares against Sb; every other atomic
         // has one operand and takes Sb.
-        .req_sdata(x_amo_cas ? sc_data : sb_data),
-        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_data),
+        .req_sdata(x_amo_cas ? sc_lsu : sb_lsu),
+        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_lsu),
         .req_vdata(x_mem_indexed ? vc_data : vb_data),
         .req_mask(lane_mask),
         .req_rctx(x_rctx), .req_dst_class(x_dstc), .req_dst_idx(x_dsti),
@@ -3180,7 +3234,7 @@ module tnca_core #(
             w_class   <= nw_class;
             w_idx     <= nw_idx;
             w_sdata   <= nw_sdata;
-            w_sdata_c <= nw_sdata; w_sdata_m <= nw_sdata[31:0]; w_sdata_v <= nw_sdata;
+            w_sdata_c <= nw_sdata; w_sdata_m <= nw_sdata[31:0]; w_sdata_v <= nw_sdata; w_sdata_l <= nw_sdata;
             w_vdata   <= nw_vdata;
             w_pdata   <= nw_pdata;
             w_lane_en <= nw_lane_en;

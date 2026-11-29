@@ -53,7 +53,8 @@ module tnca_lsu_pair #(
     // the port, tags and ordering are those of a pair whose second unit is
     // never idle-and-takeable.
     parameter UNITS     = 2,
-    parameter FREE_LOAD = 0           // R42 clk: tnca_lsu FREE_LOAD of each unit
+    parameter FREE_LOAD = 0,          // R42 clk: tnca_lsu FREE_LOAD of each unit
+    parameter STRAD = 0               // R42 clk (CLKFIX[27]): tnca_lsu STRAD of each unit
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -185,7 +186,7 @@ module tnca_lsu_pair #(
             tnca_lsu #(
                 .VLEN(VLEN), .ELEN(ELEN), .RCTX_W(RCTX_W),
                 .MEM_DW(MEM_DW), .MEM_BYTES(MEM_BYTES), .MEM_SHIFT(MEM_SHIFT),
-                .NUM_BEATS(NUM_BEATS), .BEAT_W(UB), .REQ_REG(REQ_REG), .FREE_LOAD(FREE_LOAD)
+                .NUM_BEATS(NUM_BEATS), .BEAT_W(UB), .REQ_REG(REQ_REG), .FREE_LOAD(FREE_LOAD), .STRAD(STRAD)
             ) u (
                 .clk(clk), .rst_n(rst_n),
                 .req_ready(u_ready[g]), .req_valid(u_take[g]),

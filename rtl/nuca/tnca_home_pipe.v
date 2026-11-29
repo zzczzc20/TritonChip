@@ -175,6 +175,7 @@ module tnca_home_pipe #(
     localparam CF_ARB     = (CLKFIX >> 5) & 1;  // R42 clk bit 5
     localparam CF_AMOP    = (CLKFIX >> 9) & 1;  // R42 clk bit 9
     localparam CF_BYP     = (CLKFIX >> 10) & 1; // R42 clk bit 10
+    localparam CF_AMOP2   = (CLKFIX >> 23) & 1; // R42 clk bit 23: with bit 9, the fill unit's atomic is computed from registered operands (+1 more cycle on a fill-unit atomic)
     localparam CF_MSOH    = (CLKFIX >> 21) & 1; // R42 clk bit 21: first-free MSHR / target pick and the MSHR read pick as prefix one-hots (cycle-exact)
     localparam CF_MEMREG  = (CLKFIX >> 18) & 1; // R42 clk bit 18: one register stage on the memory request (+1 cycle per memory request)
     localparam CF_OH      = (CLKFIX >> 17) & 1; // R42 clk bit 17: the tag read set comes from the arbiter's one-hot choice (no encoded index, no priority chain), cycle-exact
@@ -617,6 +618,16 @@ module tnca_home_pipe #(
     wire fu_last = (fu_tc == ms_tail[fu_ms]);
     wire [WORD_BITS-1:0] fu_amo_res = cache_amo_new(tg_aop[fu_tc], tg_be[fu_tc], fu_cur,
                                                     fu_tgw, {448'd0, tg_cmp[fu_tc]});
+    // AMO_PIPE2 (bit 23): the fill unit's atomic takes two cycles: the operands (op, byte enables, the line the target sees, the write and compare words) are registered
+    // first, the 64-bit ALUs run from those registers (port-delay screen U20: fu_t -> target array reads -> line word select -> ALU -> fu_amo_q, 12 levels, 190 endpoints at
+    // -0.33 ns). The line and the targets cannot change while the fill unit waits, so the result is the same.
+    reg                  fu_aq_v;
+    reg  [3:0]           aq_aop;
+    reg  [WORD_BYTES-1:0] aq_be;
+    reg  [LINE_BITS-1:0] aq_old;
+    reg  [WORD_BITS-1:0] aq_wd;
+    reg  [63:0]          aq_cmp;
+    wire [WORD_BITS-1:0] fu_amo_res2 = cache_amo_new(aq_aop, aq_be, aq_old, aq_wd, {448'd0, aq_cmp});
     reg  [WORD_BITS-1:0] fu_amo_q;      // AMO_PIPE: the registered atomic result of the current target, and its ready flag
     reg                  fu_amo_rdy;
     wire fu_amo_wait = (CF_AMOP != 0) && fu_v && tg_amo[fu_tc] && (tg_aop[fu_tc] != `TNCA_AOP_LD) && !fu_amo_rdy;
@@ -839,7 +850,7 @@ module tnca_home_pipe #(
             for (i = 0; i < MSHR_N; i = i + 1) ms_state[i] <= MS_FREE;
             tg_v <= 0; wbq_v <= 0; wbq_rd <= 0; wbq_wr <= 0; wbq_cnt <= 0;
             rsq_rd <= 0; rsq_wr <= 0; rsq_cnt <= 0;
-            s1_v <= 0; s1_stale <= 0; a_v <= 0; a_stale <= 0; a_ms_inv <= 0; s3_v <= 0; s3_amo_rdy <= 0; fu_amo_rdy <= 0; fu_v <= 0; ml_v <= 0;
+            s1_v <= 0; s1_stale <= 0; a_v <= 0; a_stale <= 0; a_ms_inv <= 0; s3_v <= 0; s3_amo_rdy <= 0; fu_amo_rdy <= 0; fu_aq_v <= 0; fu_v <= 0; ml_v <= 0;
             m_state <= M_IDLE; maint_done <= 0;
             tmu_tl_drop <= 0; perf_bypass <= 0; perf_evict <= 0; perf_dead_evict <= 0; perf_gear <= 0;
             perf_hit <= 0; perf_miss <= 0; perf_merge <= 0; perf_mshr_full <= 0; perf_target_full <= 0;
@@ -913,8 +924,16 @@ module tnca_home_pipe #(
             if (CF_AMOP != 0) begin
                 if (s3_amo_wait) begin s3_amo_q <= s3_amo_res; s3_amo_rdy <= 1'b1; end
                 else if (s3_go) s3_amo_rdy <= 1'b0;
+                if (CF_AMOP2 != 0) begin
+                    if (fu_amo_wait && !fu_aq_v) begin
+                        aq_aop <= tg_aop[fu_tc]; aq_be <= tg_be[fu_tc]; aq_old <= fu_cur; aq_wd <= fu_tgw; aq_cmp <= tg_cmp[fu_tc]; fu_aq_v <= 1'b1;
+                    end else if (fu_amo_wait) begin
+                        fu_amo_q <= fu_amo_res2; fu_amo_rdy <= 1'b1; fu_aq_v <= 1'b0;
+                    end else if (fu_step) fu_amo_rdy <= 1'b0;
+                end else begin
                 if (fu_amo_wait) begin fu_amo_q <= fu_amo_res; fu_amo_rdy <= 1'b1; end
                 else if (fu_step) fu_amo_rdy <= 1'b0;
+                end
             end
 
             // ---- FREE_WR: the first free MSHR takes S1's line address every cycle (never read while free) ----

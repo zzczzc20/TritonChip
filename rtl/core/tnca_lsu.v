@@ -70,7 +70,11 @@ module tnca_lsu #(
     parameter REQ_REG   = 0,          // 1: registered request boundary (header)
     // R42 clk (CLKFIX[6]): 1 loads the lane address / write data / read data arrays in every idle cycle (their enable is the state alone), not only when
     // a request is accepted (a late enable behind the request-valid cone); the unit leaves S_IDLE exactly as before and never reads the arrays idle.
-    parameter FREE_LOAD = 0
+    parameter FREE_LOAD = 0,
+    // R42 clk (CLKFIX[27], STRAD): whether a lane straddles two words is decided from the byte offset and the length (boff + nbytes > MEM_BYTES) instead of by comparing
+    // the words of a 64-bit address add (port-delay screen U20: nbytes / lane_addr -> straddle -> byte enables / write data of the lane (ln_lo_wd), 15 levels, 54 endpoints at
+    // -0.31 ns). The same decision for every address below the 64-bit wrap. 0 cycles.
+    parameter STRAD = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -194,6 +198,7 @@ module tnca_lsu #(
     reg [63:0] la, w_lo, w_hi;
     reg [MEM_SHIFT-1:0] boff;
     reg [5:0]  lo_cnt, hi_cnt;
+    reg        g_strad;
     reg        found;
     reg [3:0]  sel;
 
@@ -224,15 +229,16 @@ module tnca_lsu #(
             g_whi[i] = w_hi;
             // the high half of a straddling lane
             hi_cnt = {1'd0, nbytes} - (MEM_BYTES - {1'd0, boff});
+            g_strad = (STRAD != 0) ? ((boff + nbytes) > MEM_BYTES) : (w_hi != w_lo);
             // the low half, or the whole of a lane that does not straddle
-            lo_cnt = (w_hi != w_lo) ? (MEM_BYTES - {1'd0, boff})
+            lo_cnt = g_strad ? (MEM_BYTES - {1'd0, boff})
                                     : {1'd0, nbytes};
             g_lo_be[i] = {MEM_BYTES{1'b0}};
             g_hi_be[i] = {MEM_BYTES{1'b0}};
             g_lo_wd[i] = {MEM_DW{1'b0}};
             g_hi_wd[i] = {MEM_DW{1'b0}};
             for (b = 0; b < MEM_BYTES; b = b + 1) begin
-                if ((w_hi != w_lo) && (b < hi_cnt)) begin
+                if (g_strad && (b < hi_cnt)) begin
                     g_hi_be[i][b] = 1'b1;
                     g_hi_wd[i][b*8 +: 8] =
                         lane_wdata[i][(MEM_BYTES - boff + b)*8 +: 8];

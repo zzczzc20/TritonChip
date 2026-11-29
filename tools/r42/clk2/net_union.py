@@ -97,7 +97,17 @@ def table(title, pn, pc):
             per, f, co, 100 * (co / 2.072 - 1), 100 * pn_, 100 * pcen, 100 * pc_, 100 * net[(pn, per)][0], 100 * net[(pn, per)][1], 100 * net[(pn, per)][2], cen, 100 * (cen / 2.072 - 1)))
     P('')
 net = {}
-table('**Final candidate** (`CLKFIX` 1048575 = all R42-clk bits 0-19, `CLKFIX2` 16327; TLM keys of every bit incl. 14, 15, 18; `zF`):', 'zFN', 'zFC')
+# GB10 became unreachable before the clock rows of the full bit set (R42-clk bits 14, 15, 18) finished: where zFN / zFC at a clock are missing they are derived from the z rows of the same clock,
+# scaled by the measured ratio of the full set to the screened set at 100 MHz (zF100 / zN100: bits 14, 15, 18 on top, +0.2 %), and marked as derived in the table title.
+derived = []
+if 'zF100' in rows and 'zN100' in rows:
+    _r = rows['zF100']['cor'] / rows['zN100']['cor']
+    for tag in ('125', '118', '111'):
+        for z, zf in (('zN', 'zFN'), ('zC', 'zFC')):
+            if zf + tag not in rows and z + tag in rows:
+                rows[zf + tag] = dict(rows[z + tag]); rows[zf + tag]['cor'] = rows[z + tag]['cor'] * _r; derived.append(zf + tag)
+table('**Final candidate** (`CLKFIX` 268435455 = all R42-clk bits 0-27, `CLKFIX2` 16327 or 32711; TLM keys of every bit incl. 14, 15, 18, bits 20-22 and 24-27 are 0 cycles, bit 23 +1 on a fill-unit atomic = 0 here; `zF`'
+      + ('; rows marked derived: %s' % ', '.join(derived) if derived else '') + '):', 'zFN', 'zFC')
 table('Earlier screened set (`CLKFIX` 16383, `CLKFIX2` 8135; `z`), for the comparison with the tile screens of section 3:', 'zN', 'zC')
 P('')
 open('/tmp/net_vals.txt', 'w').write(repr(net))

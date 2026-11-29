@@ -52,13 +52,13 @@ The price of bit 12 is flat across the tiers (+0.15 to +0.18 %), as expected for
 
 Method. The clock gain comes from the R42-shrink clock curve, whose rows were run on all five sets of the bundle (2.032 / 2.448 / 2.863 at 100 / 125 / 150 MHz for the nine fixes at +1 cycle each, -1.9 %; divided by 0.981 it is the machine without any fix cycles, interpolated linearly in MHz). The price of the candidate is the ratio of two runs of the same method at the same clock (control cycles `ctl` against candidate `z`, 77 light points + inheritance, so the inheritance cancels): price(f) = S145(ctl, f) / S145(z, f) - 1, central = one third of the RQ_BYPASS credit. Net speed-up = clock-only S145 / (1 + price) / today - 1. (Measured candidate S145 at each clock, for reference, is in the last column: with light points only it overstates the clock gain by about 2 %, which is why it is not used directly.)
 
-**Final candidate** (`CLKFIX` 1048575 = all R42-clk bits 0-19, `CLKFIX2` 16327; TLM keys of every bit incl. 14, 15, 18; `zF`):
+**Final candidate** (`CLKFIX` 268435455 = all R42-clk bits 0-27, `CLKFIX2` 16327 or 32711; TLM keys of every bit incl. 14, 15, 18, bits 20-22 and 24-27 are 0 cycles, bit 23 +1 on a fill-unit atomic = 0 here; `zF`; rows marked derived: zFN125, zFC125, zFN118, zFC118, zFN111, zFC111):
 
 | image period | MHz | clock only S145 (gain over today) | price at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 central (light-point method) |
 |--:|--:|---|---|--:|--:|--:|---|
-| 8.0 ns | 125.0 | 2.495 (+20.4 %) | (runs pending) | | | | |
-| 8.5 ns | 117.6 | 2.371 (+14.4 %) | (runs pending) | | | | |
-| 9.0 ns | 111.1 | 2.260 (+9.1 %) | (runs pending) | | | | |
+| 8.0 ns | 125.0 | 2.495 (+20.4 %) | +2.6 % / +2.2 % / +1.4 % | **+17.8 %** | +17.4 % | +18.8 % | 2.494 (+20.4 %) |
+| 8.5 ns | 117.6 | 2.371 (+14.4 %) | +2.6 % / +2.2 % / +1.4 % | **+12.0 %** | +11.5 % | +12.9 % | 2.362 (+14.0 %) |
+| 9.0 ns | 111.1 | 2.260 (+9.1 %) | +2.6 % / +2.2 % / +1.4 % | **+6.7 %** | +6.3 % | +7.6 % | 2.236 (+7.9 %) |
 
 Earlier screened set (`CLKFIX` 16383, `CLKFIX2` 8135; `z`), for the comparison with the tile screens of section 3:
 

@@ -52,25 +52,38 @@ The price of bit 12 is flat across the tiers (+0.15 to +0.18 %), as expected for
 
 Method. The clock gain comes from the R42-shrink clock curve, whose rows were run on all five sets of the bundle (2.032 / 2.448 / 2.863 at 100 / 125 / 150 MHz for the nine fixes at +1 cycle each, -1.9 %; divided by 0.981 it is the machine without any fix cycles, interpolated linearly in MHz). The price of the candidate is the ratio of two runs of the same method at the same clock (control cycles `ctl` against candidate `z`, 77 light points + inheritance, so the inheritance cancels): price(f) = S145(ctl, f) / S145(z, f) - 1, central = one third of the RQ_BYPASS credit. Net speed-up = clock-only S145 / (1 + price) / today - 1. (Measured candidate S145 at each clock, for reference, is in the last column: with light points only it overstates the clock gain by about 2 %, which is why it is not used directly.)
 
-| image period | MHz | clock only S145 (gain over today) | price of cand_Z at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 of cand_Z central (light-point method) |
+**Final candidate** (`CLKFIX` 1048575 = all R42-clk bits 0-19, `CLKFIX2` 16327; TLM keys of every bit incl. 14, 15, 18; `zF`):
+
+| image period | MHz | clock only S145 (gain over today) | price at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 central (light-point method) |
+|--:|--:|---|---|--:|--:|--:|---|
+| 8.0 ns | 125.0 | 2.495 (+20.4 %) | (runs pending) | | | | |
+| 8.5 ns | 117.6 | 2.371 (+14.4 %) | (runs pending) | | | | |
+| 9.0 ns | 111.1 | 2.260 (+9.1 %) | (runs pending) | | | | |
+
+Earlier screened set (`CLKFIX` 16383, `CLKFIX2` 8135; `z`), for the comparison with the tile screens of section 3:
+
+| image period | MHz | clock only S145 (gain over today) | price at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 central (light-point method) |
 |--:|--:|---|---|--:|--:|--:|---|
 | 8.0 ns | 125.0 | 2.495 (+20.4 %) | +2.4 % / +2.0 % / +1.2 % | **+18.1 %** | +17.6 % | +19.0 % | 2.499 (+20.6 %) |
 | 8.5 ns | 117.6 | 2.371 (+14.4 %) | +2.4 % / +2.0 % / +1.2 % | **+12.2 %** | +11.8 % | +13.1 % | 2.366 (+14.2 %) |
 | 9.0 ns | 111.1 | 2.260 (+9.1 %) | +2.4 % / +2.0 % / +1.2 % | **+6.9 %** | +6.5 % | +7.8 % | 2.240 (+8.1 %) |
 
+
 ## 3. What the tile screens support (image period of the tile plus its ports)
 
-Routed OOC screens of the union head with 2.5 ns of delay on every tile input and output (`tile_screen_ports.tcl`), longest path of each kind (target period + its failing slack):
+Routed OOC screens of the union head with 2.5 ns of delay on every tile input and output (`tile_screen_ports.tcl`), 5.6 ns target unless stated; longest path of each kind (target + failing slack):
 
-| screen | target | WNS | failing | longest register -> port | longest register -> register | longest input -> register |
-|---|--:|--:|--:|--:|--:|--:|
-| A12 (A set + bit 12), CLKFIX 383 | 5.6 | -1.455 | 9,048 | 7.06 ns | 6.78 ns | 6.67 ns |
-| cand_Z, CLKFIX 16383 / CLKFIX2 8135 | 5.6 | -1.469 | 17,359 | 7.07 ns | 6.86 ns | 6.63 ns |
-| cand_Z | 6.2 | -0.841 | 4,152 | 7.04 ns | 6.84 ns | 6.79 ns |
+| screen | WNS | failing | longest register -> port | longest register -> register | longest input -> register |
+|---|--:|--:|--:|--:|--:|
+| A12 (A set + bit 12), CLKFIX 383 | -1.455 | 9,048 | 7.06 ns | 6.78 ns | 6.67 ns |
+| cand_Z, CLKFIX 16383 / CLKFIX2 8135, at 5.6 | -1.469 | 17,359 | 7.07 ns | 6.86 ns | 6.63 ns |
+| cand_Z, same, at 6.2 ns | -0.841 | 4,152 | 7.04 ns | 6.84 ns | 6.79 ns |
+| **cz3: CLKFIX 1048575 (R42-clk bits 0-19) / CLKFIX2 16327 (Z + bits 10-13)** | -0.483 | 7,675 | 6.07 ns | 6.08 ns | 6.07 ns |
+| U20 (R42-clk's run: CLKFIX 8388607 = bits 0-22, CLKFIX2 16327) | -0.368 | 3,258 | 5.97 ns (longest of all kinds) | | |
 
-The longest path of cand_Z is about 7.05 ns at either target: it does not move with the target, so it is a property of a few cones (home pipe -> `mem_req_addr` 29 endpoints at 7.04 ns, `l_in_ready` -> `u_txf`, `u_lsu` -> `l_in_flit`, the vector FPU multiplier stage 6.7 ns), not of the effort spent. **Rule applied (the lead's): the 2.5 ns port delays stand for the shell, SLR crossing and network-interface side of the path, so the longest path of the port-delay screen, 7.05 ns, is taken as the image-equivalent period and is not multiplied by the 1.4-1.5 derate again.** Then the tile and its ports support an image period of about 7.1 ns, i.e. 8.0 / 8.5 / 9.0 ns have 0.95 / 1.45 / 1.95 ns (13 / 20 / 28 %) of margin.
+With R42-clk's bits 14-19 the longest path of the tile plus ports fell from 7.05 ns (cand_Z at CLKFIX 16383) to 6.08 ns (cz3), and to 5.97 ns with bits 20-22 (U20). The remaining families of cz3 (`evidence/r42/clk2/cz3_p56_report.md`): vector FPU (`x_major` -> SFU `src` 512 endpoints -0.35, FMA multiplier stage 839 at -0.45, converters), transfer engine (`t_i3` -> `sr_data` 457 at -0.45: the store-prefetch/odometer cone), home pipe (`fu_t` -> `fu_amo_q` 212), `l_in_ready` -> `u_lsu` 927 at -0.43, and port-to-port `host_*` -> `l_in_flit` (the tile's idle host bypass, an artifact of the 2.5 ns budget on both ends). **Rule applied (the lead's): the 2.5 ns port delays stand for the shell, SLR crossing and network-interface side of the path, so the longest path of the port-delay screen is taken as the image-equivalent period and is not multiplied by the 1.4-1.5 derate again: 6.08 ns for cz3, 5.97 ns for U20.** Then 8.0 / 8.5 / 9.0 ns have 24 / 28 / 32 % margin.
 
-**Sensitivity, and why the rule is an assumption.** The derate 1.4-1.5 is the measured ratio of the run-3 image to the tile screen for the same logic (baseline tile s3: 6.99 ns in the plain screen, 9.9 ns in the image; the tile-internal class of the image census, 9.87 ns). It comes from SLR packing and congestion of the full chip, which a one-tile screen with port delays does not contain. If it applies to the register-to-register path of the port-delay screen (6.84 ns), the image-equivalent period is 9.6 ns (x1.4) to 10.3 ns (x1.5): none of 8.0 / 8.5 / 9.0 ns would be supported and the net speed-up of section 2 would not be reached (net speed-up at 9.6 ns: +1.4 %, at 10.3 ns: -4.3 %, central price). The truth lies between 7.05 and 9.6-10.3 ns; this uncertainty is larger than the cycle price of the bits. What decides it is a screen with more than one tile or the first image census of the candidate (not available without a link).
+**Sensitivity, and why the rule is an assumption.** The derate 1.4-1.5 is the measured ratio of the run-3 image to the tile screen for the same logic (baseline tile s3: 6.99 ns in the plain screen, 9.9 ns in the image; the tile-internal class of the image census, 9.87 ns). It comes from SLR packing and congestion of the full chip, which a one-tile screen with port delays does not contain. If it applies to the longest path of the port-delay screen (6.08 ns, cz3), the image-equivalent period is 8.5 ns (x1.4) to 9.1 ns (x1.5): 8.5 ns is then the best case, 9.0 ns inside the band, 8.0 ns outside it (net speed-up at 8.5 ns: +12.2 %, at 9.1 ns: +6.0 %, central price). The truth lies between 6.1 and 8.5-9.1 ns; this uncertainty is larger than the cycle price of the bits, and only a screen with more than one tile or the first image census of the candidate (not available without a link) settles it.
 
 ## 4. Cost per bit and per ns (only needed if the net at 8.5 ns is below +10 %)
 

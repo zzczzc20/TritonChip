@@ -79,39 +79,49 @@ def clk_only(f):
         if f <= f1:
             return s0 + (f - f0) / (f1 - f0) * (s1 - s0)
     return curve[-1][1]
-P('| image period | MHz | clock only S145 (gain over today) | price of cand_Z at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 of cand_Z central (light-point method) |')
-P('|--:|--:|---|---|--:|--:|--:|---|')
+def table(title, pn, pc):
+    P(title + '\n')
+    P('| image period | MHz | clock only S145 (gain over today) | price at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 central (light-point method) |')
+    P('|--:|--:|---|---|--:|--:|--:|---|')
+    for per, tag in ((8.0, '125'), (8.5, '118'), (9.0, '111')):
+        n, c, k = rows.get(pn + tag), rows.get(pc + tag), rows.get('ctl' + tag)
+        f = 1000.0 / per
+        co = clk_only(f)
+        if not (n and c and k):
+            P('| %.1f ns | %.1f | %.3f (%+.1f %%) | (runs pending) | | | | |' % (per, f, co, 100 * (co / 2.072 - 1)))
+            continue
+        cen = n['cor'] - (n['cor'] - c['cor']) / 3.0
+        pn_, pc_, pcen = k['cor'] / n['cor'] - 1, k['cor'] / c['cor'] - 1, k['cor'] / cen - 1
+        net[(pn, per)] = (co / (1 + pcen) / 2.072 - 1, co / (1 + pn_) / 2.072 - 1, co / (1 + pc_) / 2.072 - 1)
+        P('| %.1f ns | %.1f | %.3f (%+.1f %%) | %+.1f %% / %+.1f %% / %+.1f %% | **%+.1f %%** | %+.1f %% | %+.1f %% | %.3f (%+.1f %%) |' % (
+            per, f, co, 100 * (co / 2.072 - 1), 100 * pn_, 100 * pcen, 100 * pc_, 100 * net[(pn, per)][0], 100 * net[(pn, per)][1], 100 * net[(pn, per)][2], cen, 100 * (cen / 2.072 - 1)))
+    P('')
 net = {}
-for per, tag in ((8.0, '125'), (8.5, '118'), (9.0, '111')):
-    n, c, k = rows.get('zN' + tag), rows.get('zC' + tag), rows.get('ctl' + tag)
-    f = 1000.0 / per
-    co = clk_only(f)
-    if not (n and c and k):
-        P('| %.1f ns | %.1f | %.3f (%+.1f %%) | (runs pending) | | | | |' % (per, f, co, 100 * (co / 2.072 - 1)))
-        continue
-    cen = n['cor'] - (n['cor'] - c['cor']) / 3.0
-    pn, pc, pcen = k['cor'] / n['cor'] - 1, k['cor'] / c['cor'] - 1, k['cor'] / cen - 1
-    net[per] = (co / (1 + pcen) / 2.072 - 1, co / (1 + pn) / 2.072 - 1, co / (1 + pc) / 2.072 - 1)
-    P('| %.1f ns | %.1f | %.3f (%+.1f %%) | %+.1f %% / %+.1f %% / %+.1f %% | **%+.1f %%** | %+.1f %% | %+.1f %% | %.3f (%+.1f %%) |' % (
-        per, f, co, 100 * (co / 2.072 - 1), 100 * pn, 100 * pcen, 100 * pc, 100 * net[per][0], 100 * net[per][1], 100 * net[per][2], cen, 100 * (cen / 2.072 - 1)))
+table('**Final candidate** (`CLKFIX` 1048575 = all R42-clk bits 0-19, `CLKFIX2` 16327; TLM keys of every bit incl. 14, 15, 18; `zF`):', 'zFN', 'zFC')
+table('Earlier screened set (`CLKFIX` 16383, `CLKFIX2` 8135; `z`), for the comparison with the tile screens of section 3:', 'zN', 'zC')
 P('')
 open('/tmp/net_vals.txt', 'w').write(repr(net))
 P('## 3. What the tile screens support (image period of the tile plus its ports)\n')
-P('Routed OOC screens of the union head with 2.5 ns of delay on every tile input and output (`tile_screen_ports.tcl`), longest path of each kind (target period + its failing slack):\n')
-P('| screen | target | WNS | failing | longest register -> port | longest register -> register | longest input -> register |')
-P('|---|--:|--:|--:|--:|--:|--:|')
-P('| A12 (A set + bit 12), CLKFIX 383 | 5.6 | -1.455 | 9,048 | 7.06 ns | 6.78 ns | 6.67 ns |')
-P('| cand_Z, CLKFIX 16383 / CLKFIX2 8135 | 5.6 | -1.469 | 17,359 | 7.07 ns | 6.86 ns | 6.63 ns |')
-P('| cand_Z | 6.2 | -0.841 | 4,152 | 7.04 ns | 6.84 ns | 6.79 ns |')
+P('Routed OOC screens of the union head with 2.5 ns of delay on every tile input and output (`tile_screen_ports.tcl`), 5.6 ns target unless stated; longest path of each kind (target + failing slack):\n')
+P('| screen | WNS | failing | longest register -> port | longest register -> register | longest input -> register |')
+P('|---|--:|--:|--:|--:|--:|')
+P('| A12 (A set + bit 12), CLKFIX 383 | -1.455 | 9,048 | 7.06 ns | 6.78 ns | 6.67 ns |')
+P('| cand_Z, CLKFIX 16383 / CLKFIX2 8135, at 5.6 | -1.469 | 17,359 | 7.07 ns | 6.86 ns | 6.63 ns |')
+P('| cand_Z, same, at 6.2 ns | -0.841 | 4,152 | 7.04 ns | 6.84 ns | 6.79 ns |')
+P('| **cz3: CLKFIX 1048575 (R42-clk bits 0-19) / CLKFIX2 16327 (Z + bits 10-13)** | -0.483 | 7,675 | 6.07 ns | 6.08 ns | 6.07 ns |')
+P('| U20 (R42-clk\'s run: CLKFIX 8388607 = bits 0-22, CLKFIX2 16327) | -0.368 | 3,258 | 5.97 ns (longest of all kinds) | | |')
+pass
 P('')
-P('The longest path of cand_Z is about 7.05 ns at either target: it does not move with the target, so it is a property of a few cones (home pipe -> `mem_req_addr` 29 endpoints at 7.04 ns, `l_in_ready` -> `u_txf`, `u_lsu` -> `l_in_flit`, '
-  'the vector FPU multiplier stage 6.7 ns), not of the effort spent. **Rule applied (the lead\'s): the 2.5 ns port delays stand for the shell, SLR crossing and network-interface side of the path, so the longest path of the port-delay '
-  'screen, 7.05 ns, is taken as the image-equivalent period and is not multiplied by the 1.4-1.5 derate again.** Then the tile and its ports support an image period of about 7.1 ns, i.e. 8.0 / 8.5 / 9.0 ns have '
-  '0.95 / 1.45 / 1.95 ns (13 / 20 / 28 %) of margin.\n')
+P('With R42-clk\'s bits 14-19 the longest path of the tile plus ports fell from 7.05 ns (cand_Z at CLKFIX 16383) to 6.08 ns (cz3), and to 5.97 ns with bits 20-22 (U20). The remaining families of cz3 (`evidence/r42/clk2/cz3_p56_report.md`): '
+  'vector FPU (`x_major` -> SFU `src` 512 endpoints -0.35, FMA multiplier stage 839 at -0.45, converters), transfer engine (`t_i3` -> `sr_data` 457 at -0.45: the store-prefetch/odometer cone), home pipe '
+  '(`fu_t` -> `fu_amo_q` 212), `l_in_ready` -> `u_lsu` 927 at -0.43, and port-to-port `host_*` -> `l_in_flit` (the tile\'s idle host bypass, an artifact of the 2.5 ns budget on both ends). '
+  '**Rule applied (the lead\'s): the 2.5 ns port delays stand for the shell, SLR crossing and network-interface side of the path, so the longest path of the port-delay screen is taken as the image-equivalent period and is not '
+  'multiplied by the 1.4-1.5 derate again: 6.08 ns for cz3, 5.97 ns for U20.** Then 8.0 / 8.5 / 9.0 ns have 24 / 28 / 32 % margin.\n')
 P('**Sensitivity, and why the rule is an assumption.** The derate 1.4-1.5 is the measured ratio of the run-3 image to the tile screen for the same logic (baseline tile s3: 6.99 ns in the plain screen, 9.9 ns in the image; the '
-  'tile-internal class of the image census, 9.87 ns). It comes from SLR packing and congestion of the full chip, which a one-tile screen with port delays does not contain. If it applies to the register-to-register '
-  'path of the port-delay screen (6.84 ns), the image-equivalent period is 9.6 ns (x1.4) to 10.3 ns (x1.5): none of 8.0 / 8.5 / 9.0 ns would be supported and the net speed-up of section 2 would not be reached (net speed-up at 9.6 ns: %+.1f %%, at 10.3 ns: %+.1f %%, central price)' % (100 * (clk_only(1000 / 9.6) / 1.02 / 2.072 - 1), 100 * (clk_only(1000 / 10.3) / 1.02 / 2.072 - 1)) + '. The truth lies between 7.05 and 9.6-10.3 ns; this uncertainty is larger than the cycle price of the bits. What decides it is a screen with more than one tile '
-  'or the first image census of the candidate (not available without a link).\n')
+  'tile-internal class of the image census, 9.87 ns). It comes from SLR packing and congestion of the full chip, which a one-tile screen with port delays does not contain. If it applies to the longest path of the '
+  'port-delay screen (6.08 ns, cz3), the image-equivalent period is 8.5 ns (x1.4) to 9.1 ns (x1.5): 8.5 ns is then the best case, 9.0 ns inside the band, 8.0 ns outside it (net speed-up at 8.5 ns: %+.1f %%, at 9.1 ns: %+.1f %%, central price). '
+  'The truth lies between 6.1 and 8.5-9.1 ns; this uncertainty is larger than the cycle price of the bits, and only a screen with more than one tile or the first image census of the candidate (not available without a link) settles it.\n'
+  % (100 * (clk_only(1000 / 8.5) / 1.02 / 2.072 - 1), 100 * (clk_only(1000 / 9.1) / 1.02 / 2.072 - 1)))
 singles = [(t, rows[t]) for t in ('bS2', 'bPICK', 'bMX', 'bAXI', 'bDMA', 'bLAUNCH', 'bSFU', 'bOREG', 'bFP') if t in rows]
 P('## 4. Cost per bit and per ns (only needed if the net at 8.5 ns is below +10 %)\n')
 if singles:

@@ -57,12 +57,18 @@ module tnca_tile #(
     parameter RCTX_SWITCH = 0,
     parameter MTX_ABUF = 0,
     parameter MTX_PIPE = 0,
+    parameter CLKFIX2 = 0,   // R42 clk2: bit field of timing-pipelining options (tnca_core CLKFIX2); 0 = the shipped RTL, cycle for cycle
     parameter VRF_FWD = 0,   // R42 issue: writeback-to-R operand forwarding (tnca_core VRF_FWD)
     parameter MTX_VRF_REG = 0,
     // R42 shrink: area options as one bit field, 0 (default) = the shipped RTL. [1:0] home line data array RAM (0 distributed, 1 block, 2 UltraRAM:
     // tnca_home_pipe DATA_RAM), [3:2] home MSHR line buffer + target data RAM (AUX_RAM), [5:4] VRF response crossbar (tnca_vrf_banked XBAR),
     // [6] VRF valid bits in the bank RAM with a reset sweep (VLD_RAM).
     parameter SHRINK = 0,
+    // R42 clk: pipeline fixes of the nine path families as one bit field, 0 (default) = the shipped RTL, cycle for cycle. Each set bit adds register
+    // stages or retimes a cone (a bit that adds a cycle says so at its owner); architectural results are unchanged. Bits:
+    // [0] LSU line engine: registered completion pick (+1 cycle on every fast-path load/store completion)
+    // others are listed at the owning module (tnca_core CLKFIX).
+    parameter CLKFIX = 0,
     parameter HYBRID_LSU = 0,
     parameter HOME_BACKGROUND_READS = 0,
     parameter HOME_LINE_WRITE_NOFILL = 0,   // R41 G4: full-line stores allocate without a fill
@@ -225,6 +231,45 @@ module tnca_tile #(
     wire [LSU_TAG_W-1:0] c_rsp_tag;
     wire [CORE_DW-1:0] c_rsp_rdata;
 
+    // R42 clk (CLKFIX[11], RSTTREE): one registered copy of the reset for the whole core (`max_fanout` so it is replicated by ~800 endpoints). The units inside the core that
+    // have their own copies (LSU, matrix) now hang off this one, a register deeper than the home pipe's copy; the core's own registers and the transfer engine, which took the
+    // tile's root reset directly (port-delay screen: rst_n -> u_txf 217 and core own 201 endpoints at -0.55 / -0.46 ns), are one register deep.
+    wire rst_core_n;
+    generate if (((CLKFIX >> 11) & 1) != 0) begin : g_rst_core
+        (* max_fanout = 800 *) reg rc_q;
+        always @(posedge clk) rc_q <= rst_n;
+        assign rst_core_n = rc_q;
+    end else begin : g_rst_core0
+        assign rst_core_n = rst_n;
+    end endgenerate
+
+    // R42 clk (CLKFIX[15], LREG): the launch is registered inside the tile before it reaches the core. `launch_valid` was one shell flop fanning out into the enables
+    // and clears of the core, the matrix and the transfer engine (census with a 2.5 ns port delay: arrival 6.8 / 6.7 / 5.2 ns at 3,171 / 2,704 / 3,253 endpoints).
+    // The register is `max_fanout` so synthesis makes one copy per ~800 endpoints; the launch payload is registered with it (loaded every cycle). The core starts
+    // one cycle later, so `core_idle` stays low in that cycle (the shell reads started && tile_idle as completion). +1 cycle per launch.
+    localparam CF_LREG = (CLKFIX >> 15) & 1;
+    (* max_fanout = 800 *) reg launch_valid_r;
+    reg [63:0]              launch_pc_r, launch_arg_base_r;
+    reg [NUM_RCTX-1:0]      launch_role_mask_r;
+    reg [3:0]               launch_slice_r;
+    reg [31:0]              launch_pid_x_r, launch_pid_y_r, launch_pid_z_r, launch_npid_x_r, launch_npid_y_r, launch_npid_z_r;
+    reg [NUM_RCTX*PHYS_W-1:0] launch_vbase_r;
+    wire [3:0]  l_slice  = GLOBAL_GRID ? grid_slice : 4'd0;
+    wire [31:0] l_pid_x  = GLOBAL_GRID ? grid_pid_x : TILE_ID_32;
+    wire [31:0] l_pid_y  = GLOBAL_GRID ? grid_pid_y : 32'd0;
+    wire [31:0] l_pid_z  = GLOBAL_GRID ? grid_pid_z : 32'd0;
+    wire [31:0] l_npid_x = GLOBAL_GRID ? grid_npid_x : NUM_TILES_32;
+    wire [31:0] l_npid_y = GLOBAL_GRID ? grid_npid_y : 32'd1;
+    wire [31:0] l_npid_z = GLOBAL_GRID ? grid_npid_z : 32'd1;
+    always @(posedge clk) begin
+        launch_valid_r <= rst_n && launch_valid;
+        launch_pc_r <= launch_pc; launch_arg_base_r <= launch_arg_base; launch_role_mask_r <= launch_role_mask; launch_slice_r <= l_slice;
+        launch_pid_x_r <= l_pid_x; launch_pid_y_r <= l_pid_y; launch_pid_z_r <= l_pid_z;
+        launch_npid_x_r <= l_npid_x; launch_npid_y_r <= l_npid_y; launch_npid_z_r <= l_npid_z; launch_vbase_r <= launch_vbase;
+    end
+    wire core_idle_w;
+    assign core_idle = CF_LREG ? (core_idle_w && !launch_valid_r) : core_idle_w;
+
     tnca_core #(
         .HYBRID_LSU(HYBRID_LSU),.TENSOR_LINE(TENSOR_LINE),.TENSOR_LINE_HALF(TENSOR_LINE_HALF),.TENSOR_TAG_W(TENSOR_TAG_W),.SFU_LANES(SFU_LANES),
         .MEM_DW(CORE_DW),.MEM_BYTES(CORE_BYTES),.MEM_SHIFT(HYBRID_LSU ? 6 : 3),
@@ -236,9 +281,10 @@ module tnca_tile #(
         .FE_NOBUBBLE(FE_NOBUBBLE),
         .VRF_PREFETCH(VRF_PREFETCH),
         .RCTX_SWITCH(RCTX_SWITCH),
+        .CLKFIX2(CLKFIX2),
         .MTX_ABUF(MTX_ABUF), .MTX_PIPE(MTX_PIPE), .VRF_FWD(VRF_FWD),
         .MTX_VRF_REG(MTX_VRF_REG),
-        .VRF_XBAR((SHRINK >> 4) & 3), .VRF_VLD_RAM((SHRINK >> 6) & 1),
+        .VRF_XBAR((SHRINK >> 4) & 3), .VRF_VLD_RAM((SHRINK >> 6) & 1), .CLKFIX(CLKFIX),
         .LSU_INFLIGHT(LSU_INFLIGHT),
         .FPU_OVERLAP(FPU_OVERLAP),
         .RSLICE(RSLICE),
@@ -252,15 +298,15 @@ module tnca_tile #(
         .LSU_BEATS(HYBRID_LSU && LSU_BEATS > (1 << (LSU_TAG_W-3)) ?
                    (1 << (LSU_TAG_W-3)) : LSU_BEATS), .LSU_TAG_W(LSU_TAG_W)
     ) u_core (
-        .clk(clk), .rst_n(rst_n),
-        .launch_valid(launch_valid), .launch_pc(launch_pc),
-        .launch_role_mask(launch_role_mask), .launch_slice(GLOBAL_GRID ? grid_slice : 4'd0),
-        .launch_pid_x(GLOBAL_GRID ? grid_pid_x : TILE_ID_32),
-        .launch_pid_y(GLOBAL_GRID ? grid_pid_y : 32'd0), .launch_pid_z(GLOBAL_GRID ? grid_pid_z : 32'd0),
-        .launch_npid_x(GLOBAL_GRID ? grid_npid_x : NUM_TILES_32),
-        .launch_npid_y(GLOBAL_GRID ? grid_npid_y : 32'd1), .launch_npid_z(GLOBAL_GRID ? grid_npid_z : 32'd1),
-        .launch_arg_base(launch_arg_base), .launch_vbase(launch_vbase),
-        .core_idle(core_idle),
+        .clk(clk), .rst_n(rst_core_n),
+        .launch_valid(CF_LREG ? launch_valid_r : launch_valid), .launch_pc(CF_LREG ? launch_pc_r : launch_pc),
+        .launch_role_mask(CF_LREG ? launch_role_mask_r : launch_role_mask), .launch_slice(CF_LREG ? launch_slice_r : l_slice),
+        .launch_pid_x(CF_LREG ? launch_pid_x_r : l_pid_x),
+        .launch_pid_y(CF_LREG ? launch_pid_y_r : l_pid_y), .launch_pid_z(CF_LREG ? launch_pid_z_r : l_pid_z),
+        .launch_npid_x(CF_LREG ? launch_npid_x_r : l_npid_x),
+        .launch_npid_y(CF_LREG ? launch_npid_y_r : l_npid_y), .launch_npid_z(CF_LREG ? launch_npid_z_r : l_npid_z),
+        .launch_arg_base(CF_LREG ? launch_arg_base_r : launch_arg_base), .launch_vbase(CF_LREG ? launch_vbase_r : launch_vbase),
+        .core_idle(core_idle_w),
         .fault_valid(fault_valid), .fault_code(fault_code),
         .fault_pc(fault_pc), .fault_rctx(), .fault_detail(fault_detail),
         .imem_addr(imem_addr), .imem_data(imem_data),
@@ -419,6 +465,14 @@ module tnca_tile #(
     wire [31:0] hs_perf_wb, hp_perf_wb;
     wire [31:0] hs_perf_hit_past_block, hp_perf_hit_past_block;
     wire hs_tmu_wr_valid, hp_tmu_wr_valid;
+    // R42 clk2 (CLKFIX2 bit 13, tnca_tmu RDY_LATE): the TMU's write ready reaches the home slice through one register (the slice sees it a cycle late; the TMU ignores its
+    // valid in that cycle), so the slice's stall/enable fan-out of the ready starts from a flop in the tile instead of from the port. +1 cycle per TMU register write.
+    wire tmu_wr_ready_l;
+    generate if(CLKFIX2[13])begin:g_wr_late
+     (* dont_touch="true" *) reg wr_q;
+     always @(posedge clk)begin if(!rst_n)wr_q<=1'b0; else wr_q<=tmu_wr_ready;end
+     assign tmu_wr_ready_l=wr_q;
+    end else begin:g_wr_direct assign tmu_wr_ready_l=tmu_wr_ready; end endgenerate
     wire [11:0] hs_tmu_wr_off, hp_tmu_wr_off;
     wire [63:0] hs_tmu_wr_data, hp_tmu_wr_data;
     wire [SLICE_SRC_W-1:0] hs_tmu_wr_src, hp_tmu_wr_src;
@@ -469,7 +523,7 @@ module tnca_tile #(
         .dco_t_end(dco_t_end), .dco_t_size(dco_t_size), .dco_t_bypass(dco_t_bypass), .dco_t_lsb(dco_t_lsb),
         .dco_dead_valid(dco_dead_valid), .dco_dead_id(dco_dead_id),
         .dco_slow(dco_slow),
-        .tmu_wr_valid(hs_tmu_wr_valid), .tmu_wr_ready(tmu_wr_ready),
+        .tmu_wr_valid(hs_tmu_wr_valid), .tmu_wr_ready(tmu_wr_ready_l),
         .tmu_wr_off(hs_tmu_wr_off), .tmu_wr_data(hs_tmu_wr_data), .tmu_wr_src(hs_tmu_wr_src),
         .tmu_rd_off(hs_tmu_rd_off), .tmu_rd_data(tmu_rd_data),
         .tmu_tl_valid(hs_tmu_tl_valid), .tmu_tl_ready(tmu_tl_ready),
@@ -493,6 +547,15 @@ module tnca_tile #(
     // R41 G4: the pipelined home. The serial slice above stays the instance
     // serial slice (g_slice.u_slice) is built only when it is off.
     generate if (HOME_PIPE_ON) begin : g_home_pipe
+    // R42 clk (CLKFIX[11] RSTTREE): a registered, dont_touch copy of the reset for the units below. The run-3 image drove 21k reset-started endpoints from one
+    // synchroniser flop (8.4-9.2 ns of net); every copy hangs off the incoming reset one register deep, so all copies assert and release in the same cycle
+    // (the incoming reset is the root in every module that makes copies). 0 cycles in operation; reset reaches these units one cycle later.
+    wire rst_hp_n;
+    if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
+     (* max_fanout = 1500 *) reg hp_q;   // the home pipe's whole control block is a synchronous reset (~10k endpoints): synthesis may replicate this copy (max_fanout), dont_touch could not
+     always @(posedge clk)begin hp_q<=rst_n;end
+     assign rst_hp_n=hp_q;
+    end else begin:g_rst_loc0 assign rst_hp_n=rst_n; end
     (* KEEP_HIERARCHY = "yes" *) tnca_home_pipe #(
         .MAINTENANCE(CACHE_MAINTENANCE), .FULL_LINE_TAG(!(NX==2 && NY==2)),
         .ADDR_W(SA_W), .LINE_BYTES(LINE_BYTES), .LINE_BITS(LINE_BITS),
@@ -502,9 +565,9 @@ module tnca_tile #(
         .RQ_N(RQ_N), .RQ_W(RQ_W), .SRC_W(SLICE_SRC_W), .TAG_W(S_TAG_W),
         .SLICE_ID(TILE_ID), .DCO_T(DCO_T), .DCO_DEAD(DCO_DEAD), .DCO_ID_W(DCO_ID_W), .TMU_BASE(TMU_BASE),
         .FILL_CHAIN(HOME_LINE_PIPE >= 2 ? 1 : 0),
-        .DATA_RAM(SHRINK & 3), .AUX_RAM((SHRINK >> 2) & 3)
+        .DATA_RAM(SHRINK & 3), .AUX_RAM((SHRINK >> 2) & 3), .CLKFIX(CLKFIX)
     ) u_home_pipe (
-        .clk(clk), .rst_n(rst_n), .maint_valid(cache_maint_valid), .maint_base(sl_maint_base), .maint_size(sl_maint_size), .maint_busy(), .req_valid(s_req_valid), .req_addr(sl_req_addr), .req_we(s_req_we), .req_be(s_req_be), .req_wdata(s_req_wdata), .req_src(s_req_src), .req_tag(s_req_tag), .req_amo(s_req_amo), .req_aop(s_req_aop), .req_cmp({{(CORE_DW-64){1'b0}},s_req_cmp}), .rsp_ready(s_rsp_ready), .mem_req_ready(mem_req_ready), .mem_rsp_valid(mem_rsp_valid), .mem_rsp_tag(mem_rsp_tag), .mem_rsp_rdata(mem_rsp_rdata), .perf_target_full(), .dco_owner_epoch(dco_owner_epoch), .dco_cfg(dco_cfg), .dco_t_valid(dco_t_valid), .dco_t_base(dco_t_base), .dco_t_end(dco_t_end), .dco_t_size(dco_t_size), .dco_t_bypass(dco_t_bypass), .dco_t_lsb(dco_t_lsb), .dco_dead_valid(dco_dead_valid), .dco_dead_id(dco_dead_id), .dco_slow(dco_slow), .tmu_wr_ready(tmu_wr_ready), .tmu_rd_data(tmu_rd_data), .tmu_tl_ready(tmu_tl_ready),
+        .clk(clk), .rst_n(rst_hp_n), .maint_valid(cache_maint_valid), .maint_base(sl_maint_base), .maint_size(sl_maint_size), .maint_busy(), .req_valid(s_req_valid), .req_addr(sl_req_addr), .req_we(s_req_we), .req_be(s_req_be), .req_wdata(s_req_wdata), .req_src(s_req_src), .req_tag(s_req_tag), .req_amo(s_req_amo), .req_aop(s_req_aop), .req_cmp({{(CORE_DW-64){1'b0}},s_req_cmp}), .rsp_ready(s_rsp_ready), .mem_req_ready(mem_req_ready), .mem_rsp_valid(mem_rsp_valid), .mem_rsp_tag(mem_rsp_tag), .mem_rsp_rdata(mem_rsp_rdata), .perf_target_full(), .dco_owner_epoch(dco_owner_epoch), .dco_cfg(dco_cfg), .dco_t_valid(dco_t_valid), .dco_t_base(dco_t_base), .dco_t_end(dco_t_end), .dco_t_size(dco_t_size), .dco_t_bypass(dco_t_bypass), .dco_t_lsb(dco_t_lsb), .dco_dead_valid(dco_dead_valid), .dco_dead_id(dco_dead_id), .dco_slow(dco_slow), .tmu_wr_ready(tmu_wr_ready_l), .tmu_rd_data(tmu_rd_data), .tmu_tl_ready(tmu_tl_ready),
         .maint_ready(hp_maint_ready), .maint_done(hp_maint_done), .req_ready(hp_req_ready), .rsp_valid(hp_rsp_valid), .rsp_src(hp_rsp_src), .rsp_tag(hp_rsp_tag), .rsp_rdata(hp_rsp_rdata), .mem_req_valid(hp_mem_req_valid), .mem_req_addr(hp_mem_req_addr), .mem_req_we(hp_mem_req_we), .mem_req_wdata(hp_mem_req_wdata), .mem_req_tag(hp_mem_req_tag), .perf_hit(hp_perf_hit), .perf_miss(hp_perf_miss), .perf_merge(hp_perf_merge), .perf_mshr_full(hp_perf_mshr_full), .perf_wb(hp_perf_wb), .perf_hit_past_block(hp_perf_hit_past_block), .tmu_wr_valid(hp_tmu_wr_valid), .tmu_wr_off(hp_tmu_wr_off), .tmu_wr_data(hp_tmu_wr_data), .tmu_wr_src(hp_tmu_wr_src), .tmu_rd_off(hp_tmu_rd_off), .tmu_tl_valid(hp_tmu_tl_valid), .tmu_tl_addr(hp_tmu_tl_addr), .tmu_tl_drop(hp_tmu_tl_drop), .perf_bypass(hp_perf_bypass), .perf_evict(hp_perf_evict), .perf_dead_evict(hp_perf_dead_evict), .perf_gear(hp_perf_gear)
     );
     end endgenerate

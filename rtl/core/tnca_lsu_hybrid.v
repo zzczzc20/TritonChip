@@ -12,7 +12,14 @@ module tnca_lsu_hybrid #(
     parameter NUM_BEATS = 4,          // outstanding beats per unit
     parameter BEAT_W    = 4,          // the port's tag width: unit bit + beat tag
     parameter REQ_REG   = 1,          // registered request boundary per unit
-    parameter SLOW_UNITS = 2          // R41 G4: units of the word (slow) path; the core passes LSU_INFLIGHT
+    parameter SLOW_UNITS = 2,         // R41 G4: units of the word (slow) path; the core passes LSU_INFLIGHT
+    parameter PICK_REG = 0,           // R42 clk: registered completion pick in the line path (tnca_lsu_line PICK_REG; +1 cycle on a fast-path completion)
+    parameter FREE_LOAD = 0,          // R42 clk: tnca_lsu FREE_LOAD of the word path's units (no cycle effect)
+    parameter REQ_LOAD = 0,           // R42 clk (CLKFIX[22]): tnca_lsu_line REQ_LOAD
+    parameter PICK_COPY = 0,          // R42 clk (CLKFIX[26]): tnca_lsu_line PICK_COPY
+    parameter STRAD = 0,              // R42 clk (CLKFIX[27]): tnca_lsu STRAD of the word path's units
+    parameter SLOW_DIRECT = 0,        // R42 clk (CLKFIX[19]): the word path is admitted from its own readiness terms (cycle-exact, see slow_admit)
+    parameter MEM_OREG = 0            // R42 clk (CLKFIX[14]): tnca_word_line_adapter MEM_OREG, a register stage on the word path's memory request after the word shift (+1 cycle per word request)
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -76,7 +83,11 @@ module tnca_lsu_hybrid #(
     assign req_ready_load=!atomic_pending && (fast_eligible ? (fast_mode && fast_ready) : (slow_mode && slow_ready));
     wire fast_present=req_valid && fast_eligible && fast_mode && !atomic_pending;
     wire fast_admit=fast_present && fast_ready;
-    wire slow_admit=req_valid && !fast_eligible && (req_amo ? req_ready : req_ready_load);
+    // SLOW_DIRECT (bit 19): for a request that is not fast-eligible, req_ready_load is !atomic_pending && slow_mode && slow_ready; written out, the admission no longer
+    // structurally depends on fast_ready, which is the line engine's request-register readiness and so a function of the port's ready (port-delay screen: l_in_ready ->
+    // host mux -> fast/mem_req_ready -> fast_ready -> req_ready_load -> slow admit -> the word unit's length/pending registers, 8 levels, 1,351 endpoints at -0.71 ns).
+    wire slow_ready_ld = !atomic_pending && slow_mode && slow_ready;
+    wire slow_admit=req_valid && !fast_eligible && (req_amo ? req_ready : (SLOW_DIRECT != 0 ? slow_ready_ld : req_ready_load));
     wire fv,sv,fwe,swe,samo,fmv,smv;
     wire [RCTX_W-1:0] fc,sc;
     wire [2:0] fd,sd;
@@ -125,7 +136,7 @@ module tnca_lsu_hybrid #(
     assign mem_req_amo=!fmv && samo;
     assign mem_req_aop=fmv ? 4'd0 : sop;
     assign mem_req_cmp=fmv ? 64'd0 : scmp;
-    tnca_lsu_line #(.SLOTS(1<<NT),.TAG_W(NT),.RCTX_W(RCTX_W)) fast(
+    tnca_lsu_line #(.SLOTS(1<<NT),.TAG_W(NT),.RCTX_W(RCTX_W),.PICK_REG(PICK_REG),.REQ_LOAD(REQ_LOAD),.PICK_COPY(PICK_COPY)) fast(
         .clk(clk),.rst_n(rst_n),.req_valid(fast_present),.req_eligible(fast_eligible),.req_ready(fast_ready),.quiescent(fast_quiet),
         .req_store(req_store),.req_vector(req_vector),.req_indexed(req_indexed),.req_amo(req_amo),
         .req_size(req_size),.req_signed(req_signed),.req_hint(req_hint),.req_base(req_base),.req_offset(req_offset),
@@ -142,7 +153,7 @@ module tnca_lsu_hybrid #(
     wire [NT-1:0] nt,nrt;
     wire [1:0] nh;
     wire [3:0] nop;
-    tnca_lsu_pair #(.VLEN(VLEN),.ELEN(ELEN),.RCTX_W(RCTX_W),.NUM_BEATS(NUM_BEATS),.BEAT_W(NT),.REQ_REG(REQ_REG),.UNITS(SLOW_UNITS)) slow(
+    tnca_lsu_pair #(.VLEN(VLEN),.ELEN(ELEN),.RCTX_W(RCTX_W),.NUM_BEATS(NUM_BEATS),.BEAT_W(NT),.REQ_REG(REQ_REG),.UNITS(SLOW_UNITS),.FREE_LOAD(FREE_LOAD),.STRAD(STRAD)) slow(
         .clk(clk),.rst_n(rst_n),.req_ready(slow_idle),.req_ready_load(slow_ready),.req_valid(slow_admit),
         .req_store(req_store),.req_vector(req_vector),.req_indexed(req_indexed),.req_size(req_size),.req_signed(req_signed),
         .req_hint(req_hint),.req_base(req_base),.req_offset(req_offset),.req_index(req_index),.req_sdata(req_sdata),
@@ -153,7 +164,7 @@ module tnca_lsu_hybrid #(
         .mem_req_valid(nv),.mem_req_ready(nready),.mem_req_addr(na),.mem_req_we(nwe),.mem_req_be(nb),.mem_req_wdata(nwd),
         .mem_req_tag(nt),.mem_req_hint(nh),.mem_req_amo(namo),.mem_req_aop(nop),.mem_req_cmp(ncmp),
         .mem_rsp_valid(nrv),.mem_rsp_tag(nrt),.mem_rsp_rdata(nrd));
-    tnca_word_line_adapter #(.TAG_W(NT)) adapter(
+    tnca_word_line_adapter #(.TAG_W(NT),.MEM_OREG(MEM_OREG)) adapter(
         .clk(clk),.rst_n(rst_n),.n_req_valid(nv),.n_req_ready(nready),.n_req_addr(na),.n_req_wdata(nwd),
         .n_req_we(nwe),.n_req_amo(namo),.n_req_be(nb),.n_req_tag(nt),.n_req_hint(nh),.n_req_aop(nop),.n_req_cmp(ncmp),
         .n_rsp_valid(nrv),.n_rsp_tag(nrt),.n_rsp_rdata(nrd),

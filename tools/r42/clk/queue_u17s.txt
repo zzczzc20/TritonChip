@@ -1,0 +1,1 @@
+tscr_u17a_p56|PERIOD=5.6 TS_TCL=/home/vivado/r42_clk/tools/r42/clk2/tile_screen_ports.tcl|/home/vivado/r42_clk_out/tile_u17a_syn/synth.dcp|0|

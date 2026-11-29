@@ -16,7 +16,8 @@ module tnca_multicore_axi #(
  parameter NUM_RCTX=4,RCTX_W=2,PHYS_VREGS=256,PHYS_W=8,
  parameter VREGS_PER_RCTX=64,ACC_N=16,ACC_W=4,BAR_N=32,BAR_W=5,BAR_EPOCH_W=48,FMA_IMPL=0,MAC_DP=0,MAC_CUTS=29, MAC_F32=0,PHYS_ADDR_W=64,AUTO_VBASE=1,
  parameter HAS_SFU=1,HAS_ATOMICS=1,HAS_SYS_ATOMICS=0,USE_BANKED_VRF=1,VRF_BYPASS=1,FE_NOBUBBLE=1,
- parameter VRF_PREFETCH=1,RCTX_SWITCH=2,MTX_ABUF=1,MTX_PIPE=0,VRF_FWD=0,MTX_VRF_REG=0,SHRINK=0,LSU_INFLIGHT=2,
+ parameter CLKFIX2=0,
+ parameter VRF_PREFETCH=1,RCTX_SWITCH=2,MTX_ABUF=1,MTX_PIPE=0,VRF_FWD=0,MTX_VRF_REG=0,SHRINK=0,CLKFIX=0,LSU_INFLIGHT=2,
  parameter HYBRID_LSU=0,SFU_LANES=1,HOME_BACKGROUND_READS=0,HOME_LINE_WRITE_NOFILL=0,HOME_LINE_PIPE=0,TENSOR_LINE=0,TENSOR_LINE_HALF=0,TENSOR_TAG_W=0,HOME_MSHR_N=8,LINE_SLOTS=8,MEM_TAG_W=(HOME_MSHR_N>1?$clog2(HOME_MSHR_N):1),
  parameter FPU_OVERLAP=1,RSLICE=1,RPAIR=1,HAS_TENSOR_XPOSE=1,
  parameter SETS=64,SET_W=6,WAYS=8,WAY_W=3,LINK_STAGES=2,AXI_DATA_W=256,AXI_OUT_N=8,AXI_PIPELINED_ISSUE=0,AXI_LINE_LUTRAM=0,HBM_STRIPED=0,
@@ -109,11 +110,22 @@ module tnca_multicore_axi #(
  wire shell_cmd_ready,shell_done_valid,shell_all_idle,shell_busy;
  wire [3:0] shell_done_status;
  wire memory_drained=(&axi_idle) && (&link_idle);
- assign cmd_ready=shell_cmd_ready && memory_drained;
- assign done_valid=shell_done_valid && memory_drained && shell_all_idle;
+ // R42 clk (CLKFIX[13] IDLE_SRC): the outlet adapters' `active` registers reached the dispatch counters' enables (launch/done handshake) through
+ // memory_drained in 8 levels / 7.3 ns of net in the run-3 image. The registered copies below cut that: md_q is memory_drained one cycle ago, idle_q is
+ // (shell all-idle AND memory drained) one cycle ago. done is only given on idle_q: when everything was empty in the cycle before, nothing can have been
+ // pushed toward memory in the cycle in between, so the one-cycle-old value never reports done with a request in flight. +1 cycle per launch and per done.
+ wire idle_src=((CLKFIX>>13)&1)!=0;
+ reg md_q,idle_q;
+ always @(posedge clk)begin
+  if(!rst_n)begin md_q<=0;idle_q<=0;end
+  else begin md_q<=memory_drained;idle_q<=memory_drained && shell_all_idle;end
+ end
+ wire md_eff=idle_src ? md_q : memory_drained;
+ assign cmd_ready=shell_cmd_ready && md_eff;
+ assign done_valid=idle_src ? (shell_done_valid && idle_q) : (shell_done_valid && memory_drained && shell_all_idle);
  assign done_status=(|axi_fault) ? 4'd1 : shell_done_status;
- assign all_idle=shell_all_idle && memory_drained;
- assign busy=shell_busy || !memory_drained;
+ assign all_idle=idle_src ? idle_q : (shell_all_idle && memory_drained);
+ assign busy=shell_busy || !md_eff;
  tnca_multicore_shell #(
   .CACHE_MAINTENANCE(CACHE_MAINTENANCE), .DCO_REGISTERED_RANGES(DCO_REGISTERED_RANGES), .NUCA_REGISTER_VICTIM_SELECT(NUCA_REGISTER_VICTIM_SELECT), .NUCA_CACHE_DATA_PIPELINE(NUCA_CACHE_DATA_PIPELINE), .NUCA_SHARED_DATA_READ(NUCA_SHARED_DATA_READ), .NUCA_REGISTER_VICTIM_RANK(NUCA_REGISTER_VICTIM_RANK), .DCO_TLW_PIPE_STAGES(DCO_TLW_PIPE_STAGES), .DCO_REGISTER_WRITES(DCO_REGISTER_WRITES), .DCO_LOCAL_REPLICAS(DCO_LOCAL_REPLICAS),
   .NX(NX),
@@ -140,8 +152,9 @@ module tnca_multicore_axi #(
   .FE_NOBUBBLE(FE_NOBUBBLE),
   .VRF_PREFETCH(VRF_PREFETCH),
   .RCTX_SWITCH(RCTX_SWITCH),
+  .CLKFIX2(CLKFIX2),
   .MTX_ABUF(MTX_ABUF), .MTX_PIPE(MTX_PIPE), .VRF_FWD(VRF_FWD),
-  .MTX_VRF_REG(MTX_VRF_REG),.SHRINK(SHRINK),
+  .MTX_VRF_REG(MTX_VRF_REG),.SHRINK(SHRINK),.CLKFIX(CLKFIX),
   .LSU_INFLIGHT(LSU_INFLIGHT),
   .HYBRID_LSU(HYBRID_LSU),.SFU_LANES(SFU_LANES),.HOME_BACKGROUND_READS(HOME_BACKGROUND_READS),.HOME_LINE_WRITE_NOFILL(HOME_LINE_WRITE_NOFILL),.HOME_LINE_PIPE(HOME_LINE_PIPE),.TENSOR_LINE(TENSOR_LINE),.TENSOR_LINE_HALF(TENSOR_LINE_HALF),.TENSOR_TAG_W(TENSOR_TAG_W),.HOME_MSHR_N(HOME_MSHR_N),.LINE_SLOTS(LINE_SLOTS),
   .FPU_OVERLAP(FPU_OVERLAP),
@@ -158,7 +171,7 @@ module tnca_multicore_axi #(
   .cache_maint_valid(cache_maint_valid),.cache_maint_base(cache_maint_base),.cache_maint_size(cache_maint_size),
   .cache_maint_memory_drained(memory_drained),.cache_maint_ready(cache_maint_ready),.cache_maint_done(cache_maint_done),
   .platform_fault(platform_fault),
-  .cmd_valid(cmd_valid && memory_drained),
+  .cmd_valid(cmd_valid && md_eff),
   .cmd_ready(shell_cmd_ready),
   .cmd_id(cmd_id),
   .cmd_pc(cmd_pc),
@@ -174,7 +187,7 @@ module tnca_multicore_axi #(
   .cmd_slice(cmd_slice),
   .cmd_vbase(cmd_vbase),
   .done_valid(shell_done_valid),
-  .done_ready(done_ready && memory_drained && shell_all_idle),
+  .done_ready(done_ready && (idle_src ? idle_q : (memory_drained && shell_all_idle))),
   .done_status(shell_done_status),
   .done_id(done_id),
   .done_cycles(done_cycles),
@@ -279,6 +292,15 @@ module tnca_multicore_axi #(
  end endgenerate
  generate for(genvar p=0;p<MEM_PORTS;p=p+1)begin:g_outlet
   wire qv,qr,qwe,rv;wire [63:0] qa;wire [511:0] qd,rd;
+  // R42 clk (CLKFIX[11] RSTTREE): registered, dont_touch reset copy for this outlet's adapter (its slot arrays took the reset over 8.6 ns of net).
+  wire rst_ad_n;
+  if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
+   (* dont_touch="true" *) reg ad_q;
+   always @(posedge clk) ad_q<=rst_n;
+   assign rst_ad_n=ad_q;
+  end else begin:g_rst_loc0
+   assign rst_ad_n=rst_n;
+  end
   wire [SRC_W-1:0] qs,rs;wire [MEM_TAG_W-1:0] qt,rt;
   tnca_line_link #(.SRC_W(SRC_W),.TAG_W(MEM_TAG_W),.STAGES(LINK_STAGES)) link(
    .clk(clk),.rst_n(rst_n),.idle(link_idle[p]),
@@ -288,8 +310,8 @@ module tnca_multicore_axi #(
    .s_rsp_valid(mode_rsp_valid[p]),.s_rsp_rdata(mode_rsp_rdata[p*512+:512]),.s_rsp_src(mode_rsp_src[p*SRC_W+:SRC_W]),.s_rsp_tag(mode_rsp_tag[p*MEM_TAG_W+:MEM_TAG_W]),
    .m_req_valid(qv),.m_req_ready(qr),.m_req_addr(qa),.m_req_we(qwe),.m_req_wdata(qd),.m_req_src(qs),.m_req_tag(qt),
    .m_rsp_valid(rv),.m_rsp_rdata(rd),.m_rsp_src(rs),.m_rsp_tag(rt));
-  tnca_line_axi #(.HBM_STRIPED(HBM_STRIPED),.PIPELINED_ISSUE(AXI_PIPELINED_ISSUE),.LINE_LUTRAM(AXI_LINE_LUTRAM),.HAZARD_ADDR_W(PHYS_ADDR_W),.SRC_W(SRC_W),.TAG_W(MEM_TAG_W),.DATA_W(AXI_DATA_W),.OUT_N(AXI_OUT_N),.DYNAMIC_LIMIT(MEMORY_CONTROLS),.ID_W(AXI_ID_W),.MEM_BASE(MEM_BASE)) adapter(
-   .clk(clk),.rst_n(rst_n),.req_valid(qv),.req_ready(qr),.req_addr(qa),.req_we(qwe),.req_wdata(qd),.req_src(qs),.req_tag(qt),
+  tnca_line_axi #(.HBM_STRIPED(HBM_STRIPED),.PIPELINED_ISSUE(AXI_PIPELINED_ISSUE),.LINE_LUTRAM(AXI_LINE_LUTRAM),.HAZARD_ADDR_W(PHYS_ADDR_W),.SRC_W(SRC_W),.TAG_W(MEM_TAG_W),.DATA_W(AXI_DATA_W),.OUT_N(AXI_OUT_N),.DYNAMIC_LIMIT(MEMORY_CONTROLS),.ID_W(AXI_ID_W),.MEM_BASE(MEM_BASE),.REQ_REG((CLKFIX>>12)&1)) adapter(
+   .clk(clk),.rst_n(rst_ad_n),.req_valid(qv),.req_ready(qr),.req_addr(qa),.req_we(qwe),.req_wdata(qd),.req_src(qs),.req_tag(qt),
    .rsp_valid(rv),.rsp_rdata(rd),.rsp_src(rs),.rsp_tag(rt),
    .admission_limit(memory_outstanding),.axi_base(axi_base[p*64+:64]),.axi_size(axi_size[p*64+:64]),.fault(adapter_fault[p]),.idle(axi_idle[p]),
    .read_lines(axi_read_lines[p*64+:64]),.write_lines(axi_write_lines[p*64+:64]),.read_beats(axi_read_beats[p*64+:64]),.write_beats(axi_write_beats[p*64+:64]),

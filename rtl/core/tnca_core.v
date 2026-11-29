@@ -101,6 +101,35 @@ module tnca_core #(
     //               bank read: the consumer leaves R one cycle earlier (the read it would have issued in that cycle
     //               answers one cycle later with the same data). 0 = the shipped core, cycle for cycle.
     parameter VRF_FWD        = 0,
+    //   CLKFIX (R42 clk) bit field of pipeline fixes for the nine clock path families; 0 = the shipped RTL, cycle for cycle.
+    //               [0] hybrid LSU line engine: registered completion pick (+1 cycle on each fast-path completion)
+    //               [1] home slice (tnca_tile -> tnca_home_pipe): MSHR address written into the free entry every cycle (0 cycles)
+    //               [2] banked VRF: the writeback's physical register registered with w_* (0 cycles)
+    //               [3] scalar and predicate register file write ports take private copies of the writeback registers (0 cycles)
+    //               [8] the second m.mma token / first transfer coordinate is read in R and registered (like the A-C operands): 0 cycles
+    //               [6] word-path LSU: lane arrays load in every idle cycle (0 cycles)
+    //               (bits 3-5 and 7: see tnca_tile / the owning module)
+    parameter CLKFIX         = 0,
+    //   CLKFIX2 (R42 clk2): timing pipelining of the matrix engine, vector FPU, transfer engine and barrier, one bit per
+    //               option, each worth +1 cycle on the path it cuts (architectural results bit-identical; cycle
+    //               deltas in evidence/r42/clk2/RESULTS.md). 0 = the shipped core, cycle for cycle.
+    //     bit 0  matrix: MAC operands registered before the lane (tnca_matrix OPREG), command payload captured while idle (CAPFREE)
+    //     bit 1  matrix: MAC lane cuts inside S1 (S1A | S1B, MAC_CUTS bit 6) and after S2 (MAC_CUTS bit 1); +2 cycles
+    //     bit 2  matrix: lane results registered before the accumulator file's write port (tnca_matrix WREG)
+    //     bit 3  vector FPU: FMA cut behind the multiplier (tnca_fmax_fma CUTS 4'b1011; FP latency +1; needs FMA_IMPL area stages)
+    //     bit 4  vector FPU: FMA cut behind the adders (CUTS |= 4'b0100; FP latency +1)
+    //     bit 5  vector FPU: register behind the FMA array's result (tnca_vector_fpu FOREG; FP latency +1); with bits 3 and 4 also
+    //            the pipelined float-to-float converter (CVTP; FP latency is then 5)
+    //     bit 6  transfer engine: g_inside registered, padding fault from S_TMUL (tnca_tensor TCHK_REG; +1 cycle on a faulting transfer only)
+    //     bit 7  vector FPU: SFU operand select registered (tnca_sfu XREG; +1 cycle per SFU pass)
+    //     bit 8  vector FPU: the multiplier takes the operand registers as they are, vf.add/sub/reduction products from tnca_fmax_unitp (UNITP; 0 cycles; area FMA stages)
+    //     bit 9  vector FPU: the converters in two stages from the instruction's own operands (CVT2; 0 cycles; FP latency 2 only)
+    //     bit 14 transfer engine: the request stage has a skid entry (tnca_tensor TREQ2; needs bit 12; 0 cycles over bit 12)
+    //     bit 12 transfer engine: register stage at the memory request port (tnca_tensor TREQ_REG; +1 cycle of request latency, no throughput loss)
+    //     bit 10 (tnca_top, no effect inside the core) TMU: per-slice input registers in front of the write arbiter (+1 cycle per MMIO register write)
+    //     bit 13 (tnca_top, no effect inside the core) TMU: the slices see the write ready one cycle late (tnca_tmu RDY_LATE; the TMU ignores the valid of the cycle after its ready; +1 cycle per TMU register write)
+    //     bit 11 (tnca_top, no effect inside the core) mesh: tnca_router_fast, stored one-hot route, one-hot arbiter (same cycles; tb_router_miter)
+    parameter CLKFIX2        = 0,
     //   LSU_INFLIGHT (R39-08) 2: two load/store units behind the one port
     //               (tnca_lsu_pair), so an access starts while the one ahead
     //               waits for memory; atomics and fences see one access at
@@ -297,6 +326,10 @@ module tnca_core #(
     // plus a fetch buffer, which adds a stage between F and D. That change is
     // local to the front end and is tracked as Stage-2 work; it does not affect
     // the ISA or the hazard logic.
+
+    // R42 clk2: the vector FPU's result latency with the CLKFIX2 cuts (bits 3-5); FP_LAT itself stays the matrix' FMA_LAT
+    localparam FP_LAT_X = FP_LAT + CLKFIX2[3] + CLKFIX2[4] + CLKFIX2[5];
+    localparam [3:0] VF_FCUTS = (CLKFIX2[3] || CLKFIX2[4] || CLKFIX2[8]) ? (4'b1010 | (CLKFIX2[3] ? 4'b0001 : 4'b0000) | (CLKFIX2[4] ? 4'b0100 : 4'b0000)) : 4'b0000;
 
     localparam VREG_IDX_W = 8;
 
@@ -628,6 +661,7 @@ module tnca_core #(
     // Register files (read in X)
     //==========================================================================
     wire [63:0]          sa_data, sb_data, sc_data, sb2_raw;
+    wire [63:0]          sb2_rf, r_sd_rd;      // R42 clk CLKFIX[8]: sb2_rf is port D's read in X, r_sd_rd port H's read in R
     wire [63:0]          sb3_raw, sb4_raw, sb5_raw;
     wire [VLEN*ELEN-1:0] va_data, vb_data, vc_data;
     wire [VLEN*ELEN-1:0] fpu_va, fpu_vb, fpu_vc;   // R41 T2: the FPU's copy (banked file)
@@ -694,6 +728,7 @@ module tnca_core #(
     // R41 T2: W's vector write and its bank, registered with w_* (below).
     reg                  w_vec_q;
     reg  [1:0]           w_bank_q;
+    reg  [PHYS_W-1:0]    w_phys_q;     // R42 clk (CLKFIX[2]): W's physical vector register, registered with w_* (the VRF write decode starts from it)
     // R42 issue (VRF_FWD): W's write covers all sixteen lanes (registered with w_lane_en), and which of R's vector
     // sources W writes this cycle with all lanes (registered, with r_whit).
     reg                  w_full;
@@ -732,6 +767,17 @@ module tnca_core #(
     reg [VLEN*ELEN-1:0]  w_vdata;
     reg [VLEN-1:0]       w_lane_en;
     reg [VLEN-1:0]       w_pdata;
+
+    // R42 clk (CLKFIX[3]): private copies of the writeback registers for the scalar and the predicate register file write ports (selects, context,
+    // index, data), loaded together with w_*; the shared w_* registers fan out to the vector file, the scoreboard, the bypass compares, the LSU command
+    // and the matrix, and the write-address nets of the register-file RAMs were routed over several ns (u_srf `w_idx` -> RAM, 2 levels, 95 % net).
+    localparam CF_WREP = (CLKFIX >> 3) & 1;
+    (* dont_touch = "true" *) reg                w_s_en, w_p_en;
+    (* dont_touch = "true" *) reg [RCTX_W-1:0]   w_s_rctx, w_p_rctx;
+    (* dont_touch = "true" *) reg [5:0]          w_s_idx;
+    (* dont_touch = "true" *) reg [3:0]          w_p_idx;
+    (* dont_touch = "true" *) reg [63:0]         w_s_data;
+    (* dont_touch = "true" *) reg [VLEN-1:0]     w_p_data;
 
     //--------------------------------------------------------------------------
     // R41 F02: scalar operands A-C are read in R and travel into X in a
@@ -778,6 +824,66 @@ module tnca_core #(
     assign sb_data = x_sb_fw ? w_sdata : x_sb_q;
     assign sc_data = x_sc_fw ? w_sdata : x_sc_q;
 
+    // R42 clk (CLKFIX[16], SREP): the scalar operand forward network (w_sdata -> x_sa/sb/sc_fw mux) is copied for three consumer groups, each with private
+    // `dont_touch` copies of w_sdata, the operand registers and the forward selects, loaded exactly like the originals: C = barrier / control (token validity
+    // -> x_bar_illegal -> the enables of the barrier, matrix and transfer engines, the barrier epoch write, the branch compare and target -> pc), M = the
+    // matrix scale operands, V = the scalar operand of the vector ALU. The shared w_sdata_reg fanned out to all of them over 5 ns of net (census with a 2.5 ns
+    // port delay: w_sdata -> done_epoch 579 endpoints -0.93 ns, pc 226 -0.47, w_vdata 176 -0.89, matrix o_c/o_a 303 -0.7). The original copy keeps the ALU,
+    // the address generators and the rest. 0 cycles.
+    localparam CF_SREP = (CLKFIX >> 16) & 1;
+    (* dont_touch = "true" *) reg [63:0] w_sdata_c, x_sa_q_c, x_sc_q_c;
+    (* dont_touch = "true" *) reg        x_sa_fw_c, x_sc_fw_c;
+    (* dont_touch = "true" *) reg [31:0] w_sdata_m, x_sb_q_m, x_sc_q_m;
+    (* dont_touch = "true" *) reg        x_sb_fw_m, x_sc_fw_m;
+    (* dont_touch = "true" *) reg [63:0] w_sdata_v, x_sa_q_v, x_sb_q_v;
+    (* dont_touch = "true" *) reg        x_sa_fw_v, x_sb_fw_v;
+    wire [63:0] sa_ctl = CF_SREP ? (x_sa_fw_c ? w_sdata_c : x_sa_q_c) : sa_data;
+    wire [63:0] sc_ctl = CF_SREP ? (x_sc_fw_c ? w_sdata_c : x_sc_q_c) : sc_data;
+    wire [31:0] sb_m   = CF_SREP ? (x_sb_fw_m ? w_sdata_m : x_sb_q_m) : sb_data[31:0];
+    wire [31:0] sc_m   = CF_SREP ? (x_sc_fw_m ? w_sdata_m : x_sc_q_m) : sc_data[31:0];
+    wire [63:0] sa_vop = CF_SREP ? (x_sa_fw_v ? w_sdata_v : x_sa_q_v) : sa_data;
+    wire [63:0] sb_vop = CF_SREP ? (x_sb_fw_v ? w_sdata_v : x_sb_q_v) : sb_data;
+    // R42 clk (CLKFIX[24], SREP2): a fourth consumer group, L = the LSU command (base address, store data / compare operand, atomic operand), with its own
+    // copies of w_sdata, the operand registers and the forward selects (port-delay screen U20: x_sa_fw -> g_lsu_hybrid.command_reg, 5 levels / 5.7 ns, 353 endpoints
+    // at -0.19 ns: the select drove every consumer of sa_data). 0 cycles.
+    localparam CF_SREP2 = (CLKFIX >> 24) & 1;
+    (* dont_touch = "true" *) reg [63:0] w_sdata_l, x_sa_q_l, x_sb_q_l, x_sc_q_l;
+    (* dont_touch = "true" *) reg        x_sa_fw_l, x_sb_fw_l, x_sc_fw_l;
+    wire [63:0] sa_lsu = CF_SREP2 ? (x_sa_fw_l ? w_sdata_l : x_sa_q_l) : sa_data;
+    wire [63:0] sb_lsu = CF_SREP2 ? (x_sb_fw_l ? w_sdata_l : x_sb_q_l) : sb_data;
+    wire [63:0] sc_lsu = CF_SREP2 ? (x_sc_fw_l ? w_sdata_l : x_sc_q_l) : sc_data;
+    always @(posedge clk) begin
+        x_sa_q_l <= r_sa_rd; x_sb_q_l <= r_sb_rd; x_sc_q_l <= r_sc_rd;
+        x_sa_fw_l <= nw_s_hit && (nw_idx[5:0] == r_sa_idx) && (r_sa_idx != 6'd0);
+        x_sb_fw_l <= nw_s_hit && (nw_idx[5:0] == r_sb_idx) && (r_sb_idx != 6'd0);
+        x_sc_fw_l <= nw_s_hit && (nw_idx[5:0] == r_sc_idx) && (r_sc_idx != 6'd0);
+    end
+    always @(posedge clk) begin
+        x_sa_q_c <= r_sa_rd; x_sc_q_c <= r_sc_rd;
+        x_sb_q_m <= r_sb_rd[31:0]; x_sc_q_m <= r_sc_rd[31:0];
+        x_sa_q_v <= r_sa_rd; x_sb_q_v <= r_sb_rd;
+        x_sa_fw_c <= nw_s_hit && (nw_idx[5:0] == r_sa_idx) && (r_sa_idx != 6'd0);
+        x_sc_fw_c <= nw_s_hit && (nw_idx[5:0] == r_sc_idx) && (r_sc_idx != 6'd0);
+        x_sb_fw_m <= nw_s_hit && (nw_idx[5:0] == r_sb_idx) && (r_sb_idx != 6'd0);
+        x_sc_fw_m <= nw_s_hit && (nw_idx[5:0] == r_sc_idx) && (r_sc_idx != 6'd0);
+        x_sa_fw_v <= nw_s_hit && (nw_idx[5:0] == r_sa_idx) && (r_sa_idx != 6'd0);
+        x_sb_fw_v <= nw_s_hit && (nw_idx[5:0] == r_sb_idx) && (r_sb_idx != 6'd0);
+    end
+
+    // R42 clk (CLKFIX[8]): the second scalar token of m.mma (Sc+1) and the first transfer coordinate (Sb+1) are read in R (port H of the file) and
+    // travel into X in a register with the one write that can still land on them forwarded, exactly like the A-C operands above (R41 F02), instead of
+    // being read from the file's RAM in X (x_sd_q): that read (1.8 ns) sat in front of the barrier-token validity compare, x_bar_illegal and the enables of
+    // the barrier, matrix and transfer engines. What X sees is unchanged bit for bit.
+    localparam CF_TOKR = (CLKFIX >> 8) & 1;
+    wire [5:0] r_sd_idx = (r_major == `TNCA_MAJ_MATRIX) ? (r_sc_idx + 6'd1) : (r_sb_idx + 6'd1);
+    reg  [63:0] x_sd_data_q;
+    reg         x_sd_fw;
+    always @(posedge clk) begin
+        x_sd_data_q <= r_sd_rd;
+        x_sd_fw     <= nw_s_hit && (nw_idx[5:0] == r_sd_idx) && (r_sd_idx != 6'd0);
+    end
+    assign sb2_raw = CF_TOKR ? (x_sd_fw ? (CF_SREP ? w_sdata_c : w_sdata) : x_sd_data_q) : sb2_rf;
+
     tnca_scalar_rf #(.NUM_RCTX(NUM_RCTX), .RCTX_W(RCTX_W)) u_srf (
         .clk(clk), .rst_n(rst_n),
         .ra_rctx(r_rctx), .ra_idx(r_sa_idx), .ra_data(r_sa_rd),
@@ -791,14 +897,15 @@ module tnca_core #(
         .rd_rctx(x_rctx),
         // R41 T2: indices registered with X (x_sd_q..x_sg_q), not added in X.
         .rd_idx(x_sd_q),
-        .rd_data(sb2_raw),
+        .rd_data(sb2_rf),
+        .rh_rctx(r_rctx), .rh_idx(r_sd_idx), .rh_data(r_sd_rd),
         // Sb+2..Sb+4: a rank-3..5 transfer's remaining coordinates.
         .re_rctx(x_rctx),
         .re_idx(x_se_q), .re_data(sb3_raw),
         .rf_idx(x_sf_q), .rf_data(sb4_raw),
         .rg_idx(x_sg_q), .rg_data(sb5_raw),
-        .w_en(w_en && (w_class == `TNCA_DST_S)),
-        .w_rctx(w_rctx), .w_idx(w_idx[5:0]), .w_data(w_sdata)
+        .w_en(CF_WREP ? w_s_en : (w_en && (w_class == `TNCA_DST_S))),
+        .w_rctx(CF_WREP ? w_s_rctx : w_rctx), .w_idx(CF_WREP ? w_s_idx : w_idx[5:0]), .w_data(CF_WREP ? w_s_data : w_sdata)
     );
 
     localparam VW = VLEN * ELEN;
@@ -1213,7 +1320,8 @@ module tnca_core #(
             .RCTX_W(RCTX_W), .PHYS_W(PHYS_W),
             .NUM_BANKS(4), .BANK_W(2), .READ_LATENCY(1),
             .NUM_PORTS(5), .ZERO_INVALID(1), .NUM_WRITERS(2),
-            .PHYS_IN(5'b00111), .XBAR(VRF_XBAR), .VLD_RAM(VRF_VLD_RAM)
+            .PHYS_IN(5'b00111), .XBAR(VRF_XBAR), .VLD_RAM(VRF_VLD_RAM),
+            .W_PHYS_IN((CLKFIX >> 2) & 1)
         ) u_vrf (
             .clk(clk), .rst_n(rst_n), .clear(launch_valid), .vbase(vbase_q),
             .req_valid(rq_v), .req_rctx(rq_rctx), .req_idx(rq_idx),
@@ -1221,7 +1329,7 @@ module tnca_core #(
             .req_accept(vrf_req_accept),
             .rsp_ready(5'b11111),
             .rsp_valid(vrf_rsp_valid), .rsp_data(vrf_rsp_data),
-            .we(wr_we), .w_rctx(wr_rctx), .w_idx(wr_idx),
+            .we(wr_we), .w_rctx(wr_rctx), .w_idx(wr_idx), .w_phys({{PHYS_W{1'b0}}, w_phys_q}),
             .wmask(wr_mask), .wdata(wr_data), .w_accept(wr_ok)
         );
 
@@ -1268,8 +1376,8 @@ module tnca_core #(
         .ra_rctx(r_rctx), .ra_idx(r_pa_idx), .ra_data(r_pa_rd),
         .rb_rctx(r_rctx), .rb_idx(r_pb_idx), .rb_data(r_pb_rd),
         .rm_rctx(r_rctx), .rm_idx(r_pm_idx), .rm_data(r_pm_rd),
-        .w_en(w_en && (w_class == `TNCA_DST_P)),
-        .w_rctx(w_rctx), .w_idx(w_idx[3:0]), .w_data(w_pdata)
+        .w_en(CF_WREP ? w_p_en : (w_en && (w_class == `TNCA_DST_P))),
+        .w_rctx(CF_WREP ? w_p_rctx : w_rctx), .w_idx(CF_WREP ? w_p_idx : w_idx[3:0]), .w_data(CF_WREP ? w_p_data : w_pdata)
     );
 
     wire [VLEN-1:0] lane_mask = x_lm_fw ? (x_pm_neg ? ~w_pdata : w_pdata)
@@ -1508,7 +1616,7 @@ module tnca_core #(
 
     // Vector units take at most one scalar operand; which field it lives in is
     // opcode-determined and the two are never both used.
-    wire [63:0] v_sop = x_sb_en ? sb_data : sa_data;
+    wire [63:0] v_sop = x_sb_en ? sb_vop : sa_vop;
 
     // A transfer's coordinates come from CONSECUTIVE scalar registers starting
     // at Sb (ISA sec 9E), so the second one needs its own read. Reusing port C
@@ -1560,7 +1668,7 @@ module tnca_core #(
         (r_func == `TNCA_VF_ADD) || (r_func == `TNCA_VF_SUB)};
     reg  [4:0] x_fpctl;
 
-    tnca_vector_fpu #(.VLEN(VLEN), .ELEN(ELEN), .LW(LW), .FP_LAT(FP_LAT), .FMA_IMPL(FMA_IMPL),
+    tnca_vector_fpu #(.VLEN(VLEN), .ELEN(ELEN), .LW(LW), .FP_LAT(FP_LAT_X), .FMA_IMPL(FMA_IMPL), .FCUTS(VF_FCUTS), .FOREG(CLKFIX2[5]), .CVTP(CLKFIX2[3] && CLKFIX2[4] && CLKFIX2[5]), .SFUX(CLKFIX2[7]), .UNITP(CLKFIX2[8]), .CVT2(CLKFIX2[9]),
                       .SFU_LAT(SFU_LAT), .SFU_LANES(SFU_LANES), .HAS_SFU(HAS_SFU)) u_vfpu (
         .clk(clk), .rst_n(rst_n),
         .major(x_major), .func(x_func), .mod(x_mod), .mask(lane_mask),
@@ -1618,10 +1726,84 @@ module tnca_core #(
     // the instruction that started it.
     //==========================================================================
     // RSLICE: a barrier a token names is in the issuing context's slice.
-    wire [BAR_W-1:0] x_bar_sl = ((RSLICE != 0) && slice_q)
+    wire [BAR_W-1:0] x_bar_sl_o = ((RSLICE != 0) && slice_q)
                               ? (({{(BAR_W-RCTX_W){1'b0}}, x_rctx}
                                   >> ((RPAIR != 0) && pair_q)) << bar_sh)
                               : {BAR_W{1'b0}};
+    // R42 clk (CLKFIX[20], TOKPRE): the slice parameters (slice_q, pair_q, slice_k) are written once at launch, so what the token validity compare derives from them
+    // is held in registers: per context the barrier base (what x_bar_sl computes from x_rctx) and base + count, and the slice's barrier count. The compare then starts
+    // at registers and the token (port-delay screens: slice_k -> token_bar_valid -> x_bar_illegal -> the enables of the fetch/decode/execute registers, 11-13 levels,
+    // 788 endpoints at -0.44 ns). The tables follow the slice registers one cycle later; nothing is in X before three cycles after the launch. 0 cycles.
+    localparam CF_TP = (CLKFIX >> 20) & 1;
+    localparam TP_W  = BAR_W + 2;
+    reg [BAR_W-1:0]  tp_base [0:NUM_RCTX-1];
+    reg [TP_W-1:0]   tp_hi   [0:NUM_RCTX-1];
+    reg [BAR_W:0]    tp_count;
+    reg              tp_sliced;
+    wire [BAR_W:0]   tp_cnt_n = ((RSLICE != 0) && slice_q) ? (BAR_N >> slice_k) : BAR_N;
+    integer tpi;
+    reg [BAR_W-1:0] tpb;
+    always @(posedge clk) begin
+        tp_sliced <= (RSLICE != 0) && slice_q;
+        tp_count  <= tp_cnt_n;
+        for (tpi = 0; tpi < NUM_RCTX; tpi = tpi + 1) begin
+            tpb = ((RSLICE != 0) && slice_q) ? (((tpi >> ((RPAIR != 0) && pair_q))) << bar_sh) : {BAR_W{1'b0}};
+            tp_base[tpi] <= tpb;
+            tp_hi[tpi]   <= {2'b00, tpb} + {1'b0, tp_cnt_n};
+        end
+    end
+    wire [BAR_W-1:0] x_bar_sl = CF_TP ? tp_base[x_rctx] : x_bar_sl_o;
+    function token_ok_p;
+        input [15:0] id;
+        input [BAR_W-1:0] base;
+        input [TP_W-1:0] hi;
+        input sliced;
+        input [BAR_W:0] count;
+        begin
+            token_ok_p = (id < BAR_N) && (count != 0) &&
+                (!sliced || (id < {15'd0, count}) || ((id >= {13'd0, base}) && (id < {{(16-TP_W){1'b0}}, hi})));
+        end
+    endfunction
+    wire [TP_W-1:0] x_tp_hi = tp_hi[x_rctx];
+    // R42 clk (CLKFIX[25], TOKTAB): for BAR_N = 2^BAR_W the validity of a token is a table lookup: the token's high bits zero and a registered per-context bit per barrier
+    // index (tt_ok, built from the same launch-time slice registers as the TOKPRE tables), instead of comparators against the base and base + count of the context
+    // (port-delay screen U20: tp_hi -> token validity -> x_bar_illegal -> done_epoch / pc / sb_s / sb_v / sleep, 13-16 levels, 264 endpoints at -0.32 ns). 0 cycles.
+    localparam CF_TT = ((CLKFIX >> 25) & 1) && (BAR_N == (1 << BAR_W));
+    reg [BAR_N-1:0] tt_ok [0:NUM_RCTX-1];
+    integer tti, ttj;
+    reg [BAR_W-1:0] ttb;
+    always @(posedge clk) begin
+        for (tti = 0; tti < NUM_RCTX; tti = tti + 1) begin
+            ttb = ((RSLICE != 0) && slice_q) ? (((tti >> ((RPAIR != 0) && pair_q))) << bar_sh) : {BAR_W{1'b0}};
+            for (ttj = 0; ttj < BAR_N; ttj = ttj + 1)
+                tt_ok[tti][ttj] <= (tp_cnt_n != 0) &&
+                    (!((RSLICE != 0) && slice_q) || (ttj < tp_cnt_n) || ((ttj >= ttb) && (ttj < ({2'b00, ttb} + {1'b0, tp_cnt_n}))));
+        end
+    end
+    wire [BAR_N-1:0] x_tt_ok = tt_ok[x_rctx];
+    function token_ok_t;
+        input [15:0] id;
+        input [BAR_N-1:0] tab;
+        begin
+            token_ok_t = (id[15:BAR_W] == 13'd0) && tab[id[BAR_W-1:0]];
+        end
+    endfunction
+    // the one validity used by the four token checks
+    function token_ok_sel;
+        input [15:0] id;
+        input [BAR_W-1:0] base;
+        input [TP_W-1:0] hi;
+        input sliced;
+        input [BAR_W:0] count;
+        input [BAR_N-1:0] tab;
+        input [1:0] log_slices;
+        input sl;
+        begin
+            token_ok_sel = CF_TT ? token_ok_t(id, tab) :
+                           CF_TP ? token_ok_p(id, base, hi, sliced, count) :
+                                   token_bar_valid(id, base, sl, log_slices);
+        end
+    endfunction
     // Tokens produced by mb.arm already contain the physical slice base;
     // software-constructed tokens may instead contain a local index. Both
     // forms must stay within this context's slice and the barrier file.
@@ -1641,27 +1823,27 @@ module tnca_core #(
     wire x_bar_token_bad =
         ((x_major == `TNCA_MAJ_MBAR) &&
          ((x_func == `TNCA_MB_TEST) || (x_func == `TNCA_MB_WAIT)) &&
-         !token_bar_valid(sa_data[15:0], x_bar_sl, x_sl, slice_k)) ||
+         !token_ok_sel(sa_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl)) ||
         ((x_major == `TNCA_MAJ_MATRIX) &&
          ((x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) ||
           (MAC_F32 != 0 && x_func == `TNCA_M_MMAF32)) &&
-         (!token_bar_valid(sc_data[15:0], x_bar_sl, x_sl, slice_k) ||
-          (x_mod[4] && !token_bar_valid(sb2_raw[15:0], x_bar_sl, x_sl, slice_k)))) ||
+         (!token_ok_sel(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl) ||
+          (x_mod[4] && !token_ok_sel(sb2_raw[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl)))) ||
         ((x_major == `TNCA_MAJ_TXFER) &&
          ((x_func == `TNCA_T_LD) || (x_func == `TNCA_T_ST)) &&
-         !token_bar_valid(sc_data[15:0], x_bar_sl, x_sl, slice_k));
+         !token_ok_sel(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl));
     wire x_bar_illegal = x_illegal || x_bar_token_bad;
     wire x_is_bar = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_BAR);
     wire x_is_mtx = x_valid && !x_kill && !x_bar_illegal && (x_fu == `TNCA_FU_MATRIX);
     wire x_is_avread = x_is_mtx && (x_major == `TNCA_MAJ_ACC)
                                 && (x_func == `TNCA_A_VREAD);
-    wire [BAR_W-1:0] tok_bar = sa_data[BAR_W-1:0] | x_bar_sl;
+    wire [BAR_W-1:0] tok_bar = sa_ctl[BAR_W-1:0] | x_bar_sl;
     // The token mb.wait and mb.test hand the barrier file, in the slice. A
     // token mb.arm returned is sliced already (ORing is idempotent); one the
     // program built from an epoch it counted itself -- each role of a ring
     // does (R39-12) -- names the barrier as the program does, and without
     // this a context in slice 1 waited on slice 0's barrier.
-    wire [63:0]      tok_sl  = {sa_data[63:BAR_W], tok_bar};
+    wire [63:0]      tok_sl  = {sa_ctl[63:BAR_W], tok_bar};
 
     wire        bar_arm_token_v;
     wire [63:0] bar_arm_token;
@@ -1698,22 +1880,32 @@ module tnca_core #(
         (x_func == `TNCA_A_VWRITE) ? 2'd0 :
         (x_func == `TNCA_A_MULROW) ? 2'd1 : 2'd2;
 
-    wire [31:0] mtx_scale = (x_func == `TNCA_A_MULROW) ? sb_data[31:0]
-                                                       : sc_data[31:0];
+    wire [31:0] mtx_scale = (x_func == `TNCA_A_MULROW) ? sb_m
+                                                       : sc_m;
 
     // An m.mma signals one operation completion against the barrier named by
     // its token (ISA sec 9C).
     wire mtx_bar_en = (x_major == `TNCA_MAJ_MATRIX) && x_is_mma_any;
-    wire [BAR_W-1:0] mtx_bar = sc_data[BAR_W-1:0] | x_bar_sl;
+    wire [BAR_W-1:0] mtx_bar = sc_ctl[BAR_W-1:0] | x_bar_sl;
 
+    // R42 clk (CLKFIX[11] RSTTREE): a registered, dont_touch copy of the reset for the units below. The run-3 image drove 21k reset-started endpoints from one
+    // synchroniser flop (8.4-9.2 ns of net); every copy hangs off the incoming reset one register deep, so all copies assert and release in the same cycle
+    // (the incoming reset is the root in every module that makes copies). 0 cycles in operation; reset reaches these units one cycle later.
+    wire rst_mtx_n,rst_lsu_n;
+    generate if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
+     (* dont_touch="true" *) reg mtx_q;(* dont_touch="true" *) reg lsu_q;
+     always @(posedge clk)begin mtx_q<=rst_n;lsu_q<=rst_n;end
+     assign rst_mtx_n=mtx_q;assign rst_lsu_n=lsu_q;
+    end else begin:g_rst_loc0 assign rst_mtx_n=rst_n;assign rst_lsu_n=rst_n; end endgenerate
     tnca_matrix #(
         .VLEN(VLEN), .ELEN(ELEN), .ACC_N(ACC_N), .ACC_W(ACC_W),
         .ROWS(ACC_ROWS), .ROW_W(ACC_ROW_W), .BAR_W(BAR_W), .FMA_LAT(FP_LAT), .FMA_IMPL(FMA_IMPL),
-        .MAC_DP(MAC_DP), .MAC_CUTS(MAC_CUTS), .ABUF(MTX_ABUF), .MAC_F32(MAC_F32),
+        .MAC_DP(MAC_DP), .MAC_CUTS(MAC_CUTS | (CLKFIX2[1] ? 7'h42 : 7'h00)), .ABUF(MTX_ABUF), .MAC_F32(MAC_F32),
+        .OPREG(CLKFIX2[0]), .WREG(CLKFIX2[2]), .CAPFREE(CLKFIX2[0]),
         .OVL(MTX_PIPE), .TAG_W(RCTX_W),
         .VRF_LAT((USE_BANKED_VRF != 0) ? ((MTX_VRF_REG != 0) ? 2 : 1) : 0)
     ) u_mtx (
-        .clk(clk), .rst_n(rst_n), .flush(launch_valid),
+        .clk(clk), .rst_n(rst_mtx_n), .flush(launch_valid),
         .cmd_valid(mtx_cmd_valid), .cmd_op(mtx_cmd_op),
         .cmd_slot(x_dsti[ACC_W-1:0]),
         .cmd_va(x_va_idx), .cmd_vb(x_vb_idx),
@@ -1726,7 +1918,7 @@ module tnca_core #(
         .cmd_sf_en((x_major == `TNCA_MAJ_MATRIX) && x_is_mma_any
                    && x_mod[4]),
         .cmd_sf_bar(sb2_raw[BAR_W-1:0] | x_bar_sl),
-        .cmd_rowop(mtx_rowop), .cmd_row(sa_data[ACC_ROW_W-1:0]),
+        .cmd_rowop(mtx_rowop), .cmd_row(sa_ctl[ACC_ROW_W-1:0]),
         .cmd_vdata(vb_data), .cmd_scale(mtx_scale), .cmd_mask(lane_mask),
         .cmd_tag(x_rctx),
         .busy(mtx_busy),
@@ -1737,7 +1929,7 @@ module tnca_core #(
         .ret_v(mtxp_ret_v), .ret_tag(mtxp_ret_tag),
         .vrf_addr(mtx_vrf_addr), .vrf_data(mtx_vrf_data),
         .vrf_req(mtx_vrf_req), .vrf_valid(mtx_vrf_valid),
-        .ard_slot(x_ra_idx[ACC_W-1:0]), .ard_row(sb_data[ACC_ROW_W-1:0]),
+        .ard_slot(x_ra_idx[ACC_W-1:0]), .ard_row(sb_m[ACC_ROW_W-1:0]),
         .ard_data(acc_rd_data),
         .done(mtx_done), .done_slot(mtx_done_slot),
         .done_bar_en(mtx_done_bar_en), .done_bar(mtx_done_bar),
@@ -1869,7 +2061,7 @@ module tnca_core #(
             if(consume) pending<=0;
             if(x_mem_go) begin
                 pending<=1;
-                command<={x_mem_store,x_mem_vector,x_mem_indexed,x_mem_size,x_mem_signed,x_mem_hint,sa_data,x_imm,vb_data,x_amo_cas ? sc_data : sb_data,x_amo,x_aop,sb_data,x_mem_indexed ? vc_data : vb_data,lane_mask,x_rctx,x_dstc,x_dsti};
+                command<={x_mem_store,x_mem_vector,x_mem_indexed,x_mem_size,x_mem_signed,x_mem_hint,sa_lsu,x_imm,vb_data,x_amo_cas ? sc_lsu : sb_lsu,x_amo,x_aop,sb_lsu,x_mem_indexed ? vc_data : vb_data,lane_mask,x_rctx,x_dstc,x_dsti};
             end
         end
     end
@@ -1883,10 +2075,11 @@ module tnca_core #(
         .NUM_BEATS(LSU_BEATS), .BEAT_W(MTAG_W),
         // R41 G4: LSU_INFLIGHT 1 builds one word-path unit (every hybrid
         // build so far uses 2, the multicore default)
-        .SLOW_UNITS(LSU_INFLIGHT >= 2 ? 2 : 1)
+        .SLOW_UNITS(LSU_INFLIGHT >= 2 ? 2 : 1),
+        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1), .SLOW_DIRECT((CLKFIX >> 19) & 1), .REQ_LOAD((CLKFIX >> 22) & 1), .PICK_COPY((CLKFIX >> 26) & 1), .STRAD((CLKFIX >> 27) & 1)
     ) u_lsu (
         .req_ready_load(hybrid_ready_load),
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_lsu_n),
         .req_ready(hybrid_idle),
         .req_valid(consume),
         .req_store(q_store), .req_vector(q_vector),
@@ -1922,18 +2115,18 @@ module tnca_core #(
         .NUM_BEATS(LSU_BEATS), .BEAT_W(CTAG_W)
     ) u_lsu (
         .req_ready_load(lsu_ready_load),
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_lsu_n),
         .req_ready(lsu_req_ready),
         .req_valid(x_mem_go),
         .req_store(x_mem_store), .req_vector(x_mem_vector),
         .req_indexed(x_mem_indexed), .req_size(x_mem_size),
         .req_signed(x_mem_signed), .req_hint(x_mem_hint),
-        .req_base(sa_data), .req_offset(x_imm),
+        .req_base(sa_lsu), .req_offset(x_imm),
         .req_index(vb_data),
         // atom.cas swaps in Sc and compares against Sb; every other atomic
         // has one operand and takes Sb.
-        .req_sdata(x_amo_cas ? sc_data : sb_data),
-        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_data),
+        .req_sdata(x_amo_cas ? sc_lsu : sb_lsu),
+        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_lsu),
         .req_vdata(x_mem_indexed ? vc_data : vb_data),
         .req_mask(lane_mask),
         .req_rctx(x_rctx), .req_dst_class(x_dstc), .req_dst_idx(x_dsti),
@@ -1957,18 +2150,18 @@ module tnca_core #(
         .NUM_BEATS(LSU_BEATS), .BEAT_W(CTAG_W)
     ) u_lsu (
         .req_ready_load(lsu_ready_load),
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_lsu_n),
         .req_ready(lsu_req_ready),
         .req_valid(x_mem_go),
         .req_store(x_mem_store), .req_vector(x_mem_vector),
         .req_indexed(x_mem_indexed), .req_size(x_mem_size),
         .req_signed(x_mem_signed), .req_hint(x_mem_hint),
-        .req_base(sa_data), .req_offset(x_imm),
+        .req_base(sa_lsu), .req_offset(x_imm),
         .req_index(vb_data),
         // atom.cas swaps in Sc and compares against Sb; every other atomic
         // has one operand and takes Sb.
-        .req_sdata(x_amo_cas ? sc_data : sb_data),
-        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_data),
+        .req_sdata(x_amo_cas ? sc_lsu : sb_lsu),
+        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_lsu),
         .req_vdata(x_mem_indexed ? vc_data : vb_data),
         .req_mask(lane_mask),
         .req_rctx(x_rctx), .req_dst_class(x_dstc), .req_dst_idx(x_dsti),
@@ -1993,18 +2186,18 @@ module tnca_core #(
         .NUM_BEATS(LSU_BEATS), .BEAT_W(CTAG_W)
     ) u_lsu (
         .o_draining(), .o_amo(),
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_lsu_n),
         .req_ready(lsu_req_ready),
         .req_valid(x_mem_go),
         .req_store(x_mem_store), .req_vector(x_mem_vector),
         .req_indexed(x_mem_indexed), .req_size(x_mem_size),
         .req_signed(x_mem_signed), .req_hint(x_mem_hint),
-        .req_base(sa_data), .req_offset(x_imm),
+        .req_base(sa_lsu), .req_offset(x_imm),
         .req_index(vb_data),
         // atom.cas swaps in Sc and compares against Sb; every other atomic
         // has one operand and takes Sb.
-        .req_sdata(x_amo_cas ? sc_data : sb_data),
-        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_data),
+        .req_sdata(x_amo_cas ? sc_lsu : sb_lsu),
+        .req_amo(x_amo), .req_aop(x_aop), .req_cmp(sb_lsu),
         .req_vdata(x_mem_indexed ? vc_data : vb_data),
         .req_mask(lane_mask),
         .req_rctx(x_rctx), .req_dst_class(x_dstc), .req_dst_idx(x_dsti),
@@ -2065,18 +2258,18 @@ module tnca_core #(
     reg [WB_DEPTH-1:0] wb_rsv;
 
     // Tag pipelines carry the destination alongside each unit's data pipeline.
-    reg                fp_v    [0:FP_LAT-1];
-    reg [RCTX_W-1:0]   fp_rctx [0:FP_LAT-1];
-    reg [2:0]          fp_dstc [0:FP_LAT-1];
-    reg [7:0]          fp_dsti [0:FP_LAT-1];
-    reg [VLEN-1:0]     fp_len  [0:FP_LAT-1];
+    reg                fp_v    [0:FP_LAT_X-1];
+    reg [RCTX_W-1:0]   fp_rctx [0:FP_LAT_X-1];
+    reg [2:0]          fp_dstc [0:FP_LAT_X-1];
+    reg [7:0]          fp_dsti [0:FP_LAT_X-1];
+    reg [VLEN-1:0]     fp_len  [0:FP_LAT_X-1];
 
     reg                mu_v    [0:MUL_LAT-1];
     reg [RCTX_W-1:0]   mu_rctx [0:MUL_LAT-1];
     reg [7:0]          mu_dsti [0:MUL_LAT-1];
     reg [7:0]          mu_func [0:MUL_LAT-1];
 
-    wire fp_wb  = fp_v[FP_LAT-1];
+    wire fp_wb  = fp_v[FP_LAT_X-1];
     wire mul_wb = mu_v[MUL_LAT-1];
 
     // R41 T2 (F04): the late vector-ALU result, one stage.
@@ -2092,7 +2285,7 @@ module tnca_core #(
     integer fi;
     always @(*) begin
         fp_inflight = 1'b0;
-        for (fi = 0; fi < FP_LAT; fi = fi + 1)
+        for (fi = 0; fi < FP_LAT_X; fi = fi + 1)
             if (fp_v[fi]) fp_inflight = 1'b1;
     end
 
@@ -2216,7 +2409,7 @@ module tnca_core #(
         .TAG_W(TXT_W), .NTAG(1 << TXT_W), .HAS_XPOSE(HAS_TENSOR_XPOSE),
         .MUL_PIPE(TENSOR_MUL_PIPE),
         .LINE_ENGINE(TXF_LINE ? 1 : 0), .LINE_HALF(TENSOR_LINE_HALF), .LSLOT_N(1 << (MTAG_W - 1)), .LSLOT_W(MTAG_W - 1),
-        .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY)
+        .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY), .TCHK_REG(CLKFIX2[6]), .TREQ_REG(CLKFIX2[12]), .TREQ2(CLKFIX2[14])
     ) u_txf (
         .clk(clk), .rst_n(rst_n), .flush(launch_valid),
         .cfg_valid(txf_is_cfg), .cfg_op(txf_cfg_op),
@@ -2229,7 +2422,7 @@ module tnca_core #(
         .cmd_sb(x_sb_idx),
         .cmd_esz(x_mod[2:0]),
         .cmd_xpose(x_mod[5]), .cmd_layout(x_mod[4:3]),
-        .cmd_bar_en(1'b1), .cmd_bar(sc_data[BAR_W-1:0] | x_bar_sl),
+        .cmd_bar_en(1'b1), .cmd_bar(sc_ctl[BAR_W-1:0] | x_bar_sl),
         .cmd_rctx(x_rctx), .cmd_pc(x_pc), .cmd_active(|lane_mask),
         .busy(txf_busy),
         .done(txf_done), .done_bar_en(txf_done_bar_en), .done_bar(txf_done_bar),
@@ -2324,10 +2517,10 @@ module tnca_core #(
     // Branch resolution
     //==========================================================================
     wire br_taken = x_br_ind ? 1'b1
-                  : x_br_cond ? (x_br_on_zero ? (sa_data == 64'd0) : (sa_data != 64'd0))
+                  : x_br_cond ? (x_br_on_zero ? (sa_ctl == 64'd0) : (sa_ctl != 64'd0))
                   : 1'b1;
 
-    wire [63:0] br_target = x_br_ind ? (sa_data & ~64'd7) : (x_pc + x_br_off);
+    wire [63:0] br_target = x_br_ind ? (sa_ctl & ~64'd7) : (x_pc + x_br_off);
 
     wire x_redirect = x_valid && !x_kill &&
                       ((x_is_branch && br_taken) || x_is_exit || x_is_trap ||
@@ -2454,10 +2647,10 @@ module tnca_core #(
             nw_lane_en = red_len;
         end else if (ws_fp) begin
             nw_en      = 1'b1;
-            nw_rctx    = fp_rctx[FP_LAT-1];
-            nw_class   = fp_dstc[FP_LAT-1];
-            nw_idx     = fp_dsti[FP_LAT-1];
-            nw_lane_en = fp_len[FP_LAT-1];
+            nw_rctx    = fp_rctx[FP_LAT_X-1];
+            nw_class   = fp_dstc[FP_LAT_X-1];
+            nw_idx     = fp_dsti[FP_LAT_X-1];
+            nw_lane_en = fp_len[FP_LAT_X-1];
         end else if (ws_mul) begin
             nw_en      = 1'b1;
             nw_rctx    = mu_rctx[MUL_LAT-1];
@@ -2623,7 +2816,7 @@ module tnca_core #(
     // Delay from "in X" to "result available", per unit.
     wire [3:0] r_wb_delay = r_is_mul    ? MUL_LAT[3:0] :
                             r_is_vl     ? 4'd1         :
-                            r_is_fpnorm ? FP_LAT[3:0]  : 4'd0;
+                            r_is_fpnorm ? FP_LAT_X[3:0]  : 4'd0;
 
     // Memory ops and FP reductions complete out of band and book nothing.
     wire r_wb_reg = (r_dstc == `TNCA_DST_S) || (r_dstc == `TNCA_DST_V)
@@ -2884,6 +3077,7 @@ module tnca_core #(
     always @(posedge clk) begin
         w_vec_q  <= rst_n && !launch_valid && wn_v;
         w_bank_q <= wn_phys[1:0];
+        w_phys_q <= wn_phys;
     end
     always @(posedge clk) begin
         if (!rst_n || launch_valid) begin
@@ -2947,8 +3141,10 @@ module tnca_core #(
             red_pend   <= 1'b0;
             red_len    <= {VLEN{1'b1}};
             w_en       <= 1'b0;
+            w_s_en     <= 1'b0;
+            w_p_en     <= 1'b0;
             wb_rsv     <= {WB_DEPTH{1'b0}};
-            for (i = 0; i < FP_LAT; i = i + 1)  fp_v[i] <= 1'b0;
+            for (i = 0; i < FP_LAT_X; i = i + 1)  fp_v[i] <= 1'b0;
             for (i = 0; i < MUL_LAT; i = i + 1) mu_v[i] <= 1'b0;
             vl_v       <= 1'b0;
             clock_ctr  <= 64'd0;
@@ -2999,7 +3195,7 @@ module tnca_core #(
                        ? ({{(WB_DEPTH-1){1'b0}}, 1'b1} << r_wb_delay)
                        : {WB_DEPTH{1'b0}});
 
-            for (i = FP_LAT-1; i > 0; i = i - 1) begin
+            for (i = FP_LAT_X-1; i > 0; i = i - 1) begin
                 fp_v[i]    <= fp_v[i-1];
                 fp_rctx[i] <= fp_rctx[i-1];
                 fp_dstc[i] <= fp_dstc[i-1];
@@ -3038,10 +3234,16 @@ module tnca_core #(
             w_class   <= nw_class;
             w_idx     <= nw_idx;
             w_sdata   <= nw_sdata;
+            w_sdata_c <= nw_sdata; w_sdata_m <= nw_sdata[31:0]; w_sdata_v <= nw_sdata; w_sdata_l <= nw_sdata;
             w_vdata   <= nw_vdata;
             w_pdata   <= nw_pdata;
             w_lane_en <= nw_lane_en;
             w_full    <= &nw_lane_en;
+            w_s_en    <= nw_en && (nw_class == `TNCA_DST_S);
+            w_p_en    <= nw_en && (nw_class == `TNCA_DST_P);
+            w_s_rctx  <= nw_rctx;   w_p_rctx <= nw_rctx;
+            w_s_idx   <= nw_idx[5:0]; w_p_idx <= nw_idx[3:0];
+            w_s_data  <= nw_sdata;  w_p_data <= nw_pdata;
             end
 
             if (|running) perf_cycles <= perf_cycles + 64'd1;
@@ -3105,8 +3307,10 @@ module tnca_core #(
                 r_valid  <= 1'b0;
                 x_valid  <= 1'b0;
                 w_en     <= 1'b0;
+                w_s_en   <= 1'b0;
+                w_p_en   <= 1'b0;
                 wb_rsv   <= {WB_DEPTH{1'b0}};
-                for (i = 0; i < FP_LAT; i = i + 1)  fp_v[i] <= 1'b0;
+                for (i = 0; i < FP_LAT_X; i = i + 1)  fp_v[i] <= 1'b0;
                 for (i = 0; i < MUL_LAT; i = i + 1) mu_v[i] <= 1'b0;
                 vl_v     <= 1'b0;
                 f1_valid <= 1'b0;

@@ -120,8 +120,14 @@ P('| cand_Z, CLKFIX 16383 / CLKFIX2 8135, at 5.6 | -1.469 | 17,359 | 7.07 ns | 6
 P('| cand_Z, same, at 6.2 ns | -0.841 | 4,152 | 7.04 ns | 6.84 ns | 6.79 ns |')
 P('| **cz3: CLKFIX 1048575 (R42-clk bits 0-19) / CLKFIX2 16327 (Z + bits 10-13)** | -0.483 | 7,675 | 6.07 ns | 6.08 ns | 6.07 ns |')
 P('| U20 (R42-clk\'s run: CLKFIX 8388607 = bits 0-22, CLKFIX2 16327) | -0.368 | 3,258 | 5.97 ns (longest of all kinds) | | |')
+P('| **cz4: CLKFIX 8388607 (bits 0-22) / CLKFIX2 32711 (Z + bits 10-14, with the request skid)** | -0.574 | 6,658 | 6.12 ns | 6.17 ns | 6.13 ns |')
+P('| U21 (R42-clk\'s run: CLKFIX 268435455 = bits 0-27, CLKFIX2 16327) | -0.430 | 3,007 | 6.03 ns (longest of all kinds) | | |')
 pass
 P('')
+P('**Bit 14 in the screens.** cz4 (U20\'s CLKFIX with my CLKFIX2 32711) has a longest path of 6.17 ns and 6,658 failing endpoints, against 5.97 ns / 3,258 for clk\'s U20 (CLKFIX2 16327) and 6.03 ns / 3,007 for U21 (bits 0-27): the same tile with bit 14 is not better in these runs, '
+  'although the transfer engine itself improves (failing endpoints in `u_txf`: 1,357 in cz3, 718 in cz4, 305 / 267 in U20 / U21; the `l_in_ready` -> `u_txf` group is 80 endpoints at -0.11 ns in cz4 against 348 at -0.54 in the first cand_Z screen). '
+  'The run-to-run spread of the tool is of the order of 0.1-0.2 ns on the longest path (cz3, cz4, U20, U21 differ in bits but all land at 5.97-6.17 ns), so this screen cannot show a gain or a loss from one zero-cycle bit. '
+  '**Recommendation: CLKFIX2 16327 (without bit 14) as the final mask** -- it has the better measured plateau (U20 5.97, U21 6.03 ns), one entry less per tile, and bit 14 stays available (default-off, gated) if a later screen shows the `l_in_ready` -> transfer-engine cone again.\n')
 P('With R42-clk\'s bits 14-19 the longest path of the tile plus ports fell from 7.05 ns (cand_Z at CLKFIX 16383) to 6.08 ns (cz3), and to 5.97 ns with bits 20-22 (U20). The remaining families of cz3 (`evidence/r42/clk2/cz3_p56_report.md`): '
   'vector FPU (`x_major` -> SFU `src` 512 endpoints -0.35, FMA multiplier stage 839 at -0.45, converters), transfer engine (`t_i3` -> `sr_data` 457 at -0.45: the store-prefetch/odometer cone), home pipe '
   '(`fu_t` -> `fu_amo_q` 212), `l_in_ready` -> `u_lsu` 927 at -0.43, and port-to-port `host_*` -> `l_in_flit` (the tile\'s idle host bypass, an artifact of the 2.5 ns budget on both ends). '

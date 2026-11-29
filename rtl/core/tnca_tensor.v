@@ -125,7 +125,10 @@ module tnca_tensor #(
     // function of t_unit / t_ps (address adders, in-bounds compares, byte-lane shifts) and the tile's network interface continues the
     // same path into the mesh's input FIFO (run-3 image: 1,648 endpoints, 14-19 levels, worst slack +0.71 ns at 10 ns). One cycle of
     // request latency, no loss of throughput (the stage accepts when empty or when its content leaves).
-    parameter TREQ_REG  = 0
+    parameter TREQ_REG  = 0,
+    // R42 clk2 (CLKFIX2 bit 14): the request stage with a skid entry (two entries; the walk's ready is a register, not the port's ready). Needs TREQ_REG. Same latency
+    // and throughput as the one-entry stage; the port's ready no longer reaches the walk's enables (l_in_ready -> sr_data / sr_next: 348 endpoints at -0.54 ns in cand_Z).
+    parameter TREQ2     = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -989,7 +992,34 @@ module tnca_tensor #(
         assign lg_rsp_rdata  = mem_rsp_rdata;
     end endgenerate
 
-    generate if (TREQ_REG != 0) begin : g_rqreg
+    generate if (TREQ_REG != 0 && TREQ2 != 0) begin : g_rqreg2
+        reg                  v0, v1;
+        reg  [63:0]          a0, a1;
+        reg                  w0, w1, s0, s1;
+        reg  [PORT_BYTES-1:0] b0, b1;
+        reg  [PORT_DW-1:0]   d0, d1;
+        reg  [PTAG_W-1:0]    t0, t1;
+        wire head_free = !v0 || mem_req_ready;      // the head is empty or leaves this cycle
+        assign rq_ready = !v1;                       // a register: the skid entry is empty
+        always @(posedge clk) begin
+            if (!rst_n) begin v0 <= 1'b0; v1 <= 1'b0; end
+            else if (head_free) begin
+                if (v1) begin v0 <= 1'b1; v1 <= 1'b0; end                  // skid -> head; the walk is not ready, nothing is taken
+                else v0 <= rq_valid_i;                                      // walk -> head
+            end else if (!v1 && rq_valid_i) v1 <= 1'b1;                     // head stays: walk -> skid
+            if (head_free) begin
+                if (v1) begin a0 <= a1; w0 <= w1; b0 <= b1; d0 <= d1; s0 <= s1; t0 <= t1; end
+                else begin a0 <= rq_addr_i; w0 <= rq_we_i; b0 <= rq_be_pre; d0 <= rq_wd_pre; s0 <= rq_sh_i; t0 <= rq_tag_i; end
+            end
+            if (!head_free && !v1) begin a1 <= rq_addr_i; w1 <= rq_we_i; b1 <= rq_be_pre; d1 <= rq_wd_pre; s1 <= rq_sh_i; t1 <= rq_tag_i; end
+        end
+        assign mem_req_valid = v0;
+        assign mem_req_addr  = a0;
+        assign mem_req_we    = w0;
+        assign mem_req_be    = s0 ? (b0 << {a0[5:3], 3'b000}) : b0;
+        assign mem_req_wdata = s0 ? (d0 << {a0[5:3], 6'b000000}) : d0;
+        assign mem_req_tag   = t0;
+    end else if (TREQ_REG != 0) begin : g_rqreg
         reg                  rq_v;
         reg  [63:0]          rq_a;
         reg                  rq_w;

@@ -318,7 +318,9 @@ Stand-in prices of the sets: bits 0-13 1.0438, 0-16 1.0543, 0-18 1.0562 (7 point
 | U20 | 8388607 | 16327 | -0.368 | 3,258 | 5.97 ns | clk |
 | U21 | 268435455 | 16327 | -0.430 | 3,007 | 6.03 ns | clk |
 
-(cz4 = CLKFIX 8388607 with CLKFIX2 32711 is clk2's, running. Without port delays, with the flow directives x2: T4 5.96 ns, section 4.)
+| cz4 | 8388607 | 32711 | -0.574 | 6,658 | 6.17 ns | clk2 (with its bit 14: no gain above the noise, so bit 14 is not in the final mask) |
+
+(Without port delays, with the flow directives x2: T4 5.96 ns, section 4.)
 
 **Plateau reading.** From A12p to U20 the longest path fell 1.1 ns (7.06 -> 5.97), the failing endpoints by 64 %, and every family the screens named in this worker's units was cut to 0 endpoints one by one (reset copies, outlet adapter, dispatch counters, LSU request, launch, scalar forward copies, token validity, home-pipe picks, atomics, memory request). U21 is not better than U20 (6.03 vs 5.97 ns, within the 0.1 ns run-to-run noise of one screen) because the tile now sits on a plateau of about 6.0 ns at which hundreds of cones lie between 5.5 and 6.0 ns and the tool trades the worst path between them: three cones clean in U20 (VRF claim, scalar result mux, hit atomic) fail by 0.3-0.4 ns in U21. A further cut round was not built.
 
@@ -337,4 +339,4 @@ Stand-in prices of the sets: bits 0-13 1.0438, 0-16 1.0543, 0-18 1.0562 (7 point
 
 Next cuts if another round is wanted (not built): the hit atomic with the operand register of bit 23 (+1 cycle on hit atomics), a registered VRF claim (+1 cycle), fewer copies of `w_sdata`; each moves its own cone and exposes the next at 5.8-6.0 ns.
 
-**Final candidate** (staged in `staging_final.txt`; nothing linked): CLKFIX 268435455 + CLKFIX2 32711 (fallback 16327), shrunk tile (SHRINK 42, FMA_IMPL 465) + TENSOR_LINE_HALF 1 + MAC_F32 1, VRF_FWD off. Link clock settings and what a failed-timing link does are in `staging_final.txt`.
+**Final candidate** (staged in `staging_final.txt`; nothing linked): CLKFIX 268435455 + CLKFIX2 16327 (clk2's final choice; 32711 with its bit 14 staged as the alternative), shrunk tile (SHRINK 42, FMA_IMPL 465) + TENSOR_LINE_HALF 1 + MAC_F32 1, VRF_FWD off. Link clock settings and what a failed-timing link does are in `staging_final.txt`.

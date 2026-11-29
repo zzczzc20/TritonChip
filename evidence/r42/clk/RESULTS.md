@@ -1,4 +1,4 @@
-# R42 clk: path-family clock fixes (CLKFIX bits 0-22), results of the clock-path pipeline work
+# R42 clk: path-family clock fixes (CLKFIX bits 0-27), results of the clock-path pipeline work
 
 Status: all of this is simulation, OOC or model; nothing here is a board number. Domains: sim = RTL simulation (iverilog, GB10), OOC = out-of-context Vivado on the x86 host, routed = after route_design, TLM = SystemC model, derived = arithmetic on recorded numbers.
 
@@ -236,3 +236,35 @@ Per item, failing endpoints (worst slack) in U19C -> U20:
 (The 2,169-endpoint `ms_state` class of cand_Z was already 133 endpoints in U19C: U19C lacks bits 9 and 10 and the cand_Z mask, so cand_Z's size came from the combination with those bits; U20 has them all.)
 
 Units by failing endpoints in U20: vFPU 958 (clk2: `x_vb_f` -> `g_c1.q` 486, `x_fpctl` -> `g_c1.q` 130), core own 662 (`x_sa_fw` -> `command_reg` 338 at -0.19, the token tables' `tp_hi` -> `done_epoch` / `pc`), ports 520 (the artifact), transfer engine 305 (clk2), home pipe 290 (`fu_t` -> `fu_amo_q` 190 at -0.33), LSU 215 (`fast/pk_i` -> `out_vector` 49 at -0.34), barrier 155, VRF 102. By the rule of section 7 (port-delay screen's longest path as the image-equivalent period): 5.97 ns; with the 1.4-1.5 derate 8.4-9.0 ns.
+
+
+## 11. Round 4: what was left in U20 in these units (bits 23-27) and the tile U21
+
+Gates ran on Thor (GB10 was unreachable from 02:25 UTC): `g4_home_pipe_tests.py` 81 of 81 at CLKFIX 8389120 (bits 9, 23) and 8390194 (bits 1, 4, 5, 9, 10, 23); hybrid core bench 19 programs, +0 cycles at bits 24, 25, 26, 27 and at all four; `core-run2` at CLKFIX 251658240 (bits 24-27) 90 PASS, 0 fail, cycles identical to CLKFIX 0.
+
+| bit | module | change | cycles |
+|---|---|---|---|
+| 23 | `tnca_home_pipe` | `AMO_PIPE2` (needs bit 9): the fill unit's atomic takes two cycles; the operands (op, byte enables, the line the target sees, write and compare words) are registered first and the 64-bit ALUs run from those registers (`fu_t` -> target array reads -> line word select -> ALU -> `fu_amo_q`, 12 levels, 190 endpoints at -0.33 ns in U20) | +1 on a fill-unit atomic |
+| 24 | `tnca_core` | `SREP2`: a fourth consumer group of the scalar forward network, L = the LSU command (base address, store data / compare, atomic operand), with its own copies of `w_sdata`, `x_s*_q`, `x_s*_fw` (`x_sa_fw` -> `command_reg`, 353 endpoints at -0.19) | 0 |
+| 25 | `tnca_core` | `TOKTAB` (with BAR_N = 2^BAR_W): token validity = high bits zero and a registered per-context bit per barrier index, built from the same launch-time slice registers as bit 20's tables; no comparators in the cone (`tp_hi` -> `done_epoch`/`pc`/`sb_*`, 264 endpoints at -0.32) | 0 |
+| 26 | `tnca_lsu_line` (via `tnca_lsu_hybrid`, `tnca_core`) | `PICK_COPY` (with bit 0): private copies of the registered pick for the landing-RAM read (one per 128 bits) and the slot attributes (`fast/pk_i` -> `out_vector` / `out_scalar`, 108 endpoints at -0.34) | 0 |
+| 27 | `tnca_lsu` (via `tnca_lsu_pair`, `tnca_lsu_hybrid`, `tnca_core`) | `STRAD`: whether a lane straddles two words from the byte offset and the length instead of from the words of a 64-bit add (`nbytes`/`lane_addr` -> `ln_lo_wd`, 15 levels, 54 endpoints at -0.31) | 0 |
+
+**Tile screen U21** (CLKFIX 268435455 = bits 0-27, CLKFIX2 16327, same script and flow as U20; 244,357 LUT / 86,526 FF in synthesis): WNS -0.430 ns, 3,007 failing of 66,161 listed, longest routed path 6.03 ns, 6 endpoints above 6.0 ns (U20: -0.368 / 3,258 / 5.97 ns; endpoints in `baseline/endpoints_u21_p56.csv.gz`).
+
+Per item, failing endpoints (worst slack) in U20 -> U21:
+
+| family | U20 | U21 |
+|---|--:|--:|
+| `fu_t` -> `fu_amo_q` | 190 (-0.33) | 0 |
+| `x_sa_fw` -> `command_reg` | 353 (-0.19) | 0 |
+| token cone (`tp_*`) and all barrier endpoints | 276 (-0.33) / 155 (-0.32) | 0 / 0 |
+| LSU `nbytes`/`lane_addr` -> `ln_*_wd` | 57 (-0.31) | 0 |
+| LSU `pk_i` -> `out_vector` / `out_scalar` | 113 (-0.34) | 50 (-0.33: `pca` -> `out_vector` 19, `pk_i` -> the copies 24) |
+| home pipe, all | 290 | 119 |
+| LSU, all | 215 | 170 |
+| new in U21: home pipe `data_mem_uram` -> `s3_amo_q` (the hit atomic, hidden behind the fill-unit one) | 1 (-0.10) | 76 (-0.33) |
+| new in U21: VRF `r_dsti` -> `s1_vld` / `s1_byp_mask` (claim of a destination against the bank's read) | 0 | 103 (-0.39) |
+| new in U21: core own `x_func` -> `w_sdata*` (the result mux into the six copies of `w_sdata`) | 1 | 129 (-0.34) |
+
+Where the tile stands: the families named in the round are gone (0 endpoints), but the screen is at a plateau of about 6.0 ns and the tool moves the worst paths between cones that all sit at 5.5-6.0 ns: three cones that were clean in U20 (VRF claim, scalar result mux, hit atomic) fail by 0.3-0.4 ns in U21, so U21's WNS (-0.43) is not better than U20's (-0.37), and a list of "my endpoints above 5.6 ns" does not reach zero by cutting cones one at a time: what is left in these units is about 550 endpoints (VRF 152, LSU 170, core own 129 + the vector ALU/FPU results into `w_vdata`, home pipe 119), each at -0.1 to -0.4 ns. The remainder of the tile is clk2's: vFPU 1,204 (`x_vb_f` -> `g_c1.q` 750), transfer engine 267, matrix 7, and the port artifact (`host_*` -> `l_in_flit`, 536). Next cuts if wanted: the hit atomic with the same two-stage operand register (+1 cycle on hit atomics), the VRF claim cone (`r_dsti` -> physical register -> bank valid bits: a registered claim, one cycle), and fewer copies of `w_sdata` (each copy adds a load to the result mux). By the rule of section 7 the tile's longest path is 6.03 ns (8.4-9.0 ns with the 1.4-1.5 derate).

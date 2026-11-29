@@ -24,7 +24,9 @@ Checks of the staged tree (domain: x86 packaging dry runs + a stand-in run; no i
     final_Z_lf   at TNCA_KERNEL_MHZ=111: AP_CLK_HZ 111000000, xo sha256 e1cf4a4c...a668 (alternative)
   logs evidence/r42/clk/xo/package_final_*.log.gz. (Packaging does not elaborate the design; the whole-tile elaboration at these masks is the tile screens of RESULTS.md sections 9-11.) A first dry run without the
   variant argument built the on-chip variant; it is not used (log kept on the x86 host as xo_dry_final_wrongvariant.log).
-  Three-core RTL stand-in of both images (profile core-r42-img-lf, 3 ArchBench tiny points, on Thor because GB10 is unreachable): see RESULTS.md section 12.
+  Three-core RTL stand-in of the FINAL image (final_Z16_lf, profile core-r42-img-lf, 3 ArchBench tiny points, run on Thor because GB10 is unreachable) against the same image with no clock bits (CLKFIX 0, CLKFIX2 0):
+  gemv 3462 -> 3568 (+3.06 %), linear 3733 -> 3838 (+2.81 %), matmul 1559 -> 1607 (+3.08 %), geomean +2.98 %, numerics pass at max relative error 4.1e-4 or below (evidence/r42/clk/sim/mc_final_candidate_thor.tgz).
+  That +3.0 % is the price of both workers' bits on the tiny tier (R42-clk's bits and clk2's CLKFIX2 16327); the 145-point TLM price of the whole candidate is clk2's net_union.md (+2.0 % central).
 
 Link settings (what a link would use; not started)
   8.5 ns target: TNCA_KERNEL_MHZ=118 (8.475 ns; 117 would be 8.547 ns, slightly above 8.5). 9.0 ns target: TNCA_KERNEL_MHZ=111 (9.009 ns; 112 is 8.929 ns, 110 is 9.091 ns). 8.0 ns would be 125.

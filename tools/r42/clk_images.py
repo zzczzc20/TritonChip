@@ -41,6 +41,10 @@ ARMS = {
     'f17': {'CLKFIX': 131071},
     'b18': {'CLKFIX': 262144},
     'f19': {'CLKFIX': 524287},
+    # the final candidate: all R42-clk bits (0-27), clk2's CLKFIX2 (32711 = Z set + bits 10-14; 16327 = the screened mask without bit 14), shrunk tile, line-half and F32 MAC
+    'base_lf': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 0, 'CLKFIX2': 0, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1},   # the same image with no clock bits: reference of the final candidate's cycles
+    'final_Z_lf': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 32711, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1},
+    'final_Z16_lf': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 16327, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1},
 }
 
 

@@ -9,3 +9,4 @@ GB10 2026-11-28T22:01:52 killed own process tree of the second tlm_chain6.sh wor
 GB10 2026-11-29T00:36:14 killed own process tree of gates_final.sh (gF2: gates on the union head before R42-clk 8718b756; restarted on the new head)
 GB10 2026-11-29T02:04:02 killed own process trees of gates_final.sh (gF3 on union 92052656) and the queued gates_h2.sh; restarted as gF4 on the union head with R42-clk 1acc6a17 and bit 14
 Thor 2026-11-29T03:24:34 started gates_thor.sh phases base, union, top, cmp (GB10 unreachable since about 02:25 UTC; own processes: 3 gates + a waiting cmp)
+Thor 2026-11-29T05:57:59 killed own process trees 3095533 / 3095535 (two dco_bits.sh chains started with a stale script version in the same tree)

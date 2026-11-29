@@ -53,6 +53,12 @@ for mhz, name in ((125, '125'), (117.65, '118'), (111.11, '111')):
     for tag, credit in (('zN', False), ('zC', True)):
         kv = cand(credit, False); kv.update(clock(mhz))
         specs[f'{tag}{name}'] = (kv, mhz, f'cand_Z at {mhz} MHz (period {1000 / mhz:.2f} ns), RQ_BYPASS credit {"full" if credit else "none"}')
+# the final candidate (CLKFIX 1048575: all R42-clk bits 0-19, CLKFIX2 16327): the "full set" of cand() at the three clocks, with and without the RQ_BYPASS credit
+for mhz, name in ((125, '125'), (117.65, '118'), (111.11, '111')):
+    for tag, credit in (('zFN', False), ('zFC', True)):
+        kv = cand(credit, True); kv.update(clock(mhz))
+        specs[f'{tag}{name}'] = (kv, mhz, f'final candidate (all bits) at {mhz} MHz (period {1000 / mhz:.2f} ns), RQ_BYPASS credit {"full" if credit else "none"}')
+specs['zFC100'] = (cand(True, True), 100.0, 'final candidate (all bits) at 100 MHz, full RQ_BYPASS credit')
 for mhz, name in ((125, '125'), (117.65, '118'), (111.11, '111')):
     kv = clock(mhz)
     specs[f'ctl{name}'] = (kv, mhz, f'control cycles at {mhz} MHz (hypothetical: no fixes)')

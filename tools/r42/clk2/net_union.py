@@ -79,21 +79,26 @@ def clk_only(f):
         if f <= f1:
             return s0 + (f - f0) / (f1 - f0) * (s1 - s0)
     return curve[-1][1]
-P('| image period | MHz | clock only S145 (gain over today) | price of cand_Z at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 of cand_Z central (light-point method) |')
-P('|--:|--:|---|---|--:|--:|--:|---|')
+def table(title, pn, pc):
+    P(title + '\n')
+    P('| image period | MHz | clock only S145 (gain over today) | price at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 central (light-point method) |')
+    P('|--:|--:|---|---|--:|--:|--:|---|')
+    for per, tag in ((8.0, '125'), (8.5, '118'), (9.0, '111')):
+        n, c, k = rows.get(pn + tag), rows.get(pc + tag), rows.get('ctl' + tag)
+        f = 1000.0 / per
+        co = clk_only(f)
+        if not (n and c and k):
+            P('| %.1f ns | %.1f | %.3f (%+.1f %%) | (runs pending) | | | | |' % (per, f, co, 100 * (co / 2.072 - 1)))
+            continue
+        cen = n['cor'] - (n['cor'] - c['cor']) / 3.0
+        pn_, pc_, pcen = k['cor'] / n['cor'] - 1, k['cor'] / c['cor'] - 1, k['cor'] / cen - 1
+        net[(pn, per)] = (co / (1 + pcen) / 2.072 - 1, co / (1 + pn_) / 2.072 - 1, co / (1 + pc_) / 2.072 - 1)
+        P('| %.1f ns | %.1f | %.3f (%+.1f %%) | %+.1f %% / %+.1f %% / %+.1f %% | **%+.1f %%** | %+.1f %% | %+.1f %% | %.3f (%+.1f %%) |' % (
+            per, f, co, 100 * (co / 2.072 - 1), 100 * pn_, 100 * pcen, 100 * pc_, 100 * net[(pn, per)][0], 100 * net[(pn, per)][1], 100 * net[(pn, per)][2], cen, 100 * (cen / 2.072 - 1)))
+    P('')
 net = {}
-for per, tag in ((8.0, '125'), (8.5, '118'), (9.0, '111')):
-    n, c, k = rows.get('zN' + tag), rows.get('zC' + tag), rows.get('ctl' + tag)
-    f = 1000.0 / per
-    co = clk_only(f)
-    if not (n and c and k):
-        P('| %.1f ns | %.1f | %.3f (%+.1f %%) | (runs pending) | | | | |' % (per, f, co, 100 * (co / 2.072 - 1)))
-        continue
-    cen = n['cor'] - (n['cor'] - c['cor']) / 3.0
-    pn, pc, pcen = k['cor'] / n['cor'] - 1, k['cor'] / c['cor'] - 1, k['cor'] / cen - 1
-    net[per] = (co / (1 + pcen) / 2.072 - 1, co / (1 + pn) / 2.072 - 1, co / (1 + pc) / 2.072 - 1)
-    P('| %.1f ns | %.1f | %.3f (%+.1f %%) | %+.1f %% / %+.1f %% / %+.1f %% | **%+.1f %%** | %+.1f %% | %+.1f %% | %.3f (%+.1f %%) |' % (
-        per, f, co, 100 * (co / 2.072 - 1), 100 * pn, 100 * pcen, 100 * pc, 100 * net[per][0], 100 * net[per][1], 100 * net[per][2], cen, 100 * (cen / 2.072 - 1)))
+table('**Final candidate** (`CLKFIX` 1048575 = all R42-clk bits 0-19, `CLKFIX2` 16327; TLM keys of every bit incl. 14, 15, 18; `zF`):', 'zFN', 'zFC')
+table('Earlier screened set (`CLKFIX` 16383, `CLKFIX2` 8135; `z`), for the comparison with the tile screens of section 3:', 'zN', 'zC')
 P('')
 open('/tmp/net_vals.txt', 'w').write(repr(net))
 P('## 3. What the tile screens support (image period of the tile plus its ports)\n')

@@ -1,0 +1,52 @@
+# R42 joint gates of R42 ed1ee01b (merged union d48fcdfc + clk a16b861e), thor, 2026-11-29 (sim gates)
+## default gates (exit code from the make target)
+unit exit 0 11:52
+core-g2c4 exit 0 12:07
+core-run2 exit 0 12:20
+core-mmadp exit 0 12:23
+core-r42fp32 exit 0 12:39
+r1-check-generated exit 0 12:39
+r1-profile-tests exit 2 12:39
+core-run2 XBAR2 exit 0 12:53
+DONE
+r1-profile-tests exit 0 (after building the profile binaries: sim/build tb_core_r42/r42fp32/r42img, build_fwd, build_clk2_clk2c, build_clk2_clk2; first run failed CFG-01/03/06 only because the gates used BUILD=sim/build_jr_* so sim/build was empty)
+## jj (gates_joint.sh, base = origin/R42 merge base 77b63da8 tree)
+JOINT_DONE
+== jj/identity_core-mmaf32.txt
+ref: 6 runs, fail 0, ['EXIT=0'];  cand: 6 runs, fail 0, ['EXIT=0'];  common 6
+differing programs 0; geomean cand/ref cycles 1.0000
+identity exit=0
+== jj/identity_core-r42img.txt
+ref: 138 runs, fail 0, ['EXIT=0'];  cand: 138 runs, fail 0, ['EXIT=0'];  common 138
+differing programs 0; geomean cand/ref cycles 1.0000
+identity exit=0
+== jj/identity_core-r42.txt
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+identity exit=0
+jj/core-abuf16_def.log: 90 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-mmaf32_def.log: 8 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-r42_def.log: 140 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-r42img_def.log: 141 PASS, 0 FAIL/ERR, EXIT=0
+jj/matrix-ovl_def.log: 12 PASS, 0 FAIL/ERR, EXIT=0
+jj/r38-xpose-rtl_def.log: 3 PASS, 0 FAIL/ERR, EXIT=0
+jj/r41-xpose8-rtl_def.log: 7 PASS, 0 FAIL/ERR, EXIT=0
+jj/tensor-line32_def.log: 128 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-mmaf32_m127.log: 8 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-r42img_m127.log: 141 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-r42_m127.log: 140 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-mmaf32_base.log: 8 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-r42_base.log: 140 PASS, 0 FAIL/ERR, EXIT=0
+jj/core-r42img_base.log: 141 PASS, 0 FAIL/ERR, EXIT=0
+== jj/cmp_core-mmaf32_m127.txt
+  t42_mmaf32                  r42fp32              15731   15764  1.002
+  t42_mmaf32                  r42fp32, ooo mem     16998   17030  1.002
+differing programs 2; geomean cand/ref cycles 1.0007
+== jj/cmp_core-r42img_m127.txt
+  t42_mmaovl                  r42img, MTX_VRF_REG 0    4830    4855  1.005
+  t42_mmaovl                  r42img, ooo mem       5443    5468  1.005
+differing programs 57; geomean cand/ref cycles 1.0078
+== jj/cmp_core-r42_m127.txt
+  t42_mmaovl                  r42, ooo mem          5443    5468  1.005
+  t42_mmaovl                  run2: MTX_PIPE 0      6156    6253  1.016
+differing programs 55; geomean cand/ref cycles 1.0080

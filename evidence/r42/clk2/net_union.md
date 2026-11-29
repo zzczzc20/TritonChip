@@ -52,13 +52,13 @@ The price of bit 12 is flat across the tiers (+0.15 to +0.18 %), as expected for
 
 Method. The clock gain comes from the R42-shrink clock curve, whose rows were run on all five sets of the bundle (2.032 / 2.448 / 2.863 at 100 / 125 / 150 MHz for the nine fixes at +1 cycle each, -1.9 %; divided by 0.981 it is the machine without any fix cycles, interpolated linearly in MHz). The price of the candidate is the ratio of two runs of the same method at the same clock (control cycles `ctl` against candidate `z`, 77 light points + inheritance, so the inheritance cancels): price(f) = S145(ctl, f) / S145(z, f) - 1, central = one third of the RQ_BYPASS credit. Net speed-up = clock-only S145 / (1 + price) / today - 1. (Measured candidate S145 at each clock, for reference, is in the last column: with light points only it overstates the clock gain by about 2 %, which is why it is not used directly.)
 
-**Final candidate** (`CLKFIX` 1048575 = all R42-clk bits 0-19, `CLKFIX2` 16327; TLM keys of every bit incl. 14, 15, 18; `zF`):
+**Final candidate** (`CLKFIX` 268435455 = all R42-clk bits 0-27, `CLKFIX2` 16327 or 32711; TLM keys of every bit incl. 14, 15, 18, bits 20-22 and 24-27 are 0 cycles, bit 23 +1 on a fill-unit atomic = 0 here; `zF`; rows marked derived: zFN125, zFC125, zFN118, zFC118, zFN111, zFC111):
 
 | image period | MHz | clock only S145 (gain over today) | price at this clock: N / central / C | net speed-up (central) | net with N price | net with C price | measured S145 central (light-point method) |
 |--:|--:|---|---|--:|--:|--:|---|
-| 8.0 ns | 125.0 | 2.495 (+20.4 %) | (runs pending) | | | | |
-| 8.5 ns | 117.6 | 2.371 (+14.4 %) | (runs pending) | | | | |
-| 9.0 ns | 111.1 | 2.260 (+9.1 %) | (runs pending) | | | | |
+| 8.0 ns | 125.0 | 2.495 (+20.4 %) | +2.6 % / +2.2 % / +1.4 % | **+17.8 %** | +17.4 % | +18.8 % | 2.494 (+20.4 %) |
+| 8.5 ns | 117.6 | 2.371 (+14.4 %) | +2.6 % / +2.2 % / +1.4 % | **+12.0 %** | +11.5 % | +12.9 % | 2.362 (+14.0 %) |
+| 9.0 ns | 111.1 | 2.260 (+9.1 %) | +2.6 % / +2.2 % / +1.4 % | **+6.7 %** | +6.3 % | +7.6 % | 2.236 (+7.9 %) |
 
 Earlier screened set (`CLKFIX` 16383, `CLKFIX2` 8135; `z`), for the comparison with the tile screens of section 3:
 
@@ -80,6 +80,10 @@ Routed OOC screens of the union head with 2.5 ns of delay on every tile input an
 | cand_Z, same, at 6.2 ns | -0.841 | 4,152 | 7.04 ns | 6.84 ns | 6.79 ns |
 | **cz3: CLKFIX 1048575 (R42-clk bits 0-19) / CLKFIX2 16327 (Z + bits 10-13)** | -0.483 | 7,675 | 6.07 ns | 6.08 ns | 6.07 ns |
 | U20 (R42-clk's run: CLKFIX 8388607 = bits 0-22, CLKFIX2 16327) | -0.368 | 3,258 | 5.97 ns (longest of all kinds) | | |
+| **cz4: CLKFIX 8388607 (bits 0-22) / CLKFIX2 32711 (Z + bits 10-14, with the request skid)** | -0.574 | 6,658 | 6.12 ns | 6.17 ns | 6.13 ns |
+| U21 (R42-clk's run: CLKFIX 268435455 = bits 0-27, CLKFIX2 16327) | -0.430 | 3,007 | 6.03 ns (longest of all kinds) | | |
+
+**Bit 14 in the screens.** cz4 (U20's CLKFIX with my CLKFIX2 32711) has a longest path of 6.17 ns and 6,658 failing endpoints, against 5.97 ns / 3,258 for clk's U20 (CLKFIX2 16327) and 6.03 ns / 3,007 for U21 (bits 0-27): the same tile with bit 14 is not better in these runs, although the transfer engine itself improves (failing endpoints in `u_txf`: 1,357 in cz3, 718 in cz4, 305 / 267 in U20 / U21; the `l_in_ready` -> `u_txf` group is 80 endpoints at -0.11 ns in cz4 against 348 at -0.54 in the first cand_Z screen). The run-to-run spread of the tool is of the order of 0.1-0.2 ns on the longest path (cz3, cz4, U20, U21 differ in bits but all land at 5.97-6.17 ns), so this screen cannot show a gain or a loss from one zero-cycle bit. **Recommendation: CLKFIX2 16327 (without bit 14) as the final mask** -- it has the better measured plateau (U20 5.97, U21 6.03 ns), one entry less per tile, and bit 14 stays available (default-off, gated) if a later screen shows the `l_in_ready` -> transfer-engine cone again.
 
 With R42-clk's bits 14-19 the longest path of the tile plus ports fell from 7.05 ns (cand_Z at CLKFIX 16383) to 6.08 ns (cz3), and to 5.97 ns with bits 20-22 (U20). The remaining families of cz3 (`evidence/r42/clk2/cz3_p56_report.md`): vector FPU (`x_major` -> SFU `src` 512 endpoints -0.35, FMA multiplier stage 839 at -0.45, converters), transfer engine (`t_i3` -> `sr_data` 457 at -0.45: the store-prefetch/odometer cone), home pipe (`fu_t` -> `fu_amo_q` 212), `l_in_ready` -> `u_lsu` 927 at -0.43, and port-to-port `host_*` -> `l_in_flit` (the tile's idle host bypass, an artifact of the 2.5 ns budget on both ends). **Rule applied (the lead's): the 2.5 ns port delays stand for the shell, SLR crossing and network-interface side of the path, so the longest path of the port-delay screen is taken as the image-equivalent period and is not multiplied by the 1.4-1.5 derate again: 6.08 ns for cz3, 5.97 ns for U20.** Then 8.0 / 8.5 / 9.0 ns have 24 / 28 / 32 % margin.
 

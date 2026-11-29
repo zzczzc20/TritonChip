@@ -31,8 +31,9 @@ ARMS = {
     'n3': {'FMA_IMPL': 465, 'SHRINK': 42, 'NOC_LINK_STAGES': 3},
     'u_A2': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 383, 'CLKFIX2': 3327},
     # candidates: all of clk's bits 0-13 (383 + 128 bit 7 + 512 bit 9 + 1024 bit 10 + 2048 RSTTREE + 4096 AXI_REQREG + 8192 IDLE_SRC = 16383) with clk2's bits 10-12 added to arm A (7423) / arm Z (8135)
-    'cand_A': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 31999},
-    'cand_Z': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 32711},
+    'cand_A': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 15615},
+    'cand_Z': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 16327},
+    'cand_Z14': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 32711},
     'u_Z2': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 383, 'CLKFIX2': 4039},
 }
 

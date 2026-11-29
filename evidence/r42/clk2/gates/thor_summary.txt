@@ -1,0 +1,48 @@
+core-run2_base: 88 PASS, 0 FAIL/ERROR, EXIT=0
+core-r42_base: 136 PASS, 0 FAIL/ERROR, EXIT=0
+core-run2_def: 88 PASS, 0 FAIL/ERROR, EXIT=0
+core-r42_def: 136 PASS, 0 FAIL/ERROR, EXIT=0
+core-run2_c465: 88 PASS, 0 FAIL/ERROR, EXIT=0
+core-run2_candZ: 88 PASS, 0 FAIL/ERROR, EXIT=0
+core-r42_candZ: 136 PASS, 0 FAIL/ERROR, EXIT=0
+core-run2_candZ13: 88 PASS, 0 FAIL/ERROR, EXIT=0
+core-run2_candA: 88 PASS, 0 FAIL/ERROR, EXIT=0
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+identity exit=0
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+identity exit=0
+== cmp candZ vs FMA465 control
+differing programs 48; geomean cand/ref cycles 1.0323
+== cmp candZ13 vs FMA465 control
+differing programs 48; geomean cand/ref cycles 1.0323
+== cmp candA vs FMA465 control
+differing programs 56; geomean cand/ref cycles 1.0377
+
+top0.log:CLKFIX=0 CLKFIX2=0 t10_mesh: cycles=18591 PASS 
+top0.log:CLKFIX=0 CLKFIX2=0 t24_amo_mesh: cycles=1488 PASS 
+top0.log:CLKFIX=0 CLKFIX2=8192 t10_mesh: cycles=18591 PASS 
+top0.log:CLKFIX=0 CLKFIX2=8192 t24_amo_mesh: cycles=1488 PASS 
+top0.log:CLKFIX=0 CLKFIX2=15360 t10_mesh: cycles=18591 PASS 
+top0.log:CLKFIX=0 CLKFIX2=15360 t24_amo_mesh: cycles=1488 PASS 
+top0.log:TOP_GATES_DONE
+top1.log:CLKFIX=268435455 CLKFIX2=0 t10_mesh: cycles=18591 PASS 
+top1.log:CLKFIX=268435455 CLKFIX2=0 t24_amo_mesh: cycles=1489 PASS 
+top1.log:CLKFIX=268435455 CLKFIX2=15360 t10_mesh: cycles=18591 PASS 
+top1.log:CLKFIX=268435455 CLKFIX2=15360 t24_amo_mesh: cycles=1489 PASS 
+top1.log:TOP_GATES_DONE
+== dco0.log
+CLKFIX2=0 exit=0
+   rr                      132988  1.00x      -     4248    572    9995   4248      0       0     0     0     0  2715
+   at                      133028  1.00x      -     4260    573    9971   4260      0       0     0     0     0  2738
+CLKFIX2=8192 exit=0
+   rr                      132010  1.00x      -     4224    568   10247   4224      0       0     0     0     0  2715
+   at                      131792  1.00x      -     4242    570   10078   4242      0       0     0     0     0  2804
+CLKFIX2=15360 exit=0
+   rr                      133401  1.00x      -     4248    572    9994   4248      0       0     0     0     0  2463
+   at                      133602  1.00x      -     4260    573    9950   4260      0       0     0     0     0  2465
+== dco1.log
+CLKFIX2=15360 exit=0
+   rr                      133402  1.00x      -     4248    572    9994   4248      0       0     0     0     0  2470
+   at                      133603  1.00x      -     4260    573    9950   4260      0       0     0     0     0  2484

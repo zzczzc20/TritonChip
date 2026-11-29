@@ -4,6 +4,7 @@
 R=$1; O=$2; mkdir -p $O; cd $R || exit 2
 source ~/tc_env/env.sh >/dev/null 2>&1
 PY=$HOME/tc_env/torchenv/bin/python
+export PYTHONPATH=$R/python:$R/compiler/python:$R/tools/asm
 RTL=$R/rtl
 RTLY="-y $RTL/common -y $RTL/core -y $RTL/gen -y $RTL/nuca -y $RTL/noc -y $RTL/tile -y $RTL/fpga -y $RTL -I $RTL/noc"
 mkdir -p sim/build

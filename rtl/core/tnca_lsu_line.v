@@ -10,7 +10,11 @@ module tnca_lsu_line #(
     parameter [63:0] TMU_BASE=64'h7fff0000,
     // R42 clk (CLKFIX[0]): 1 registers the completion pick, a +1 cycle on every completion (the rotating pick over the done slots, 12+ LUT levels,
     // no longer sits in front of the landing-RAM read, the shift and the lane extract); 0 = the shipped RTL
-    parameter PICK_REG=0
+    parameter PICK_REG=0,
+    // R42 clk (CLKFIX[22], REQ_LOAD): the request register (address, store, byte enables, write data, tag, hint) loads whenever it is free or draining, with q_valid still set
+    // only by an admitted command, instead of under `admit` (port-delay screen: command_reg -> eligibility, free slot, port ready -> admit -> the write data register's
+    // enable and reset, 14 levels, 290 endpoints at -0.27 ns). The register's contents while q_valid is 0 are never used. 0 cycles.
+    parameter REQ_LOAD=0
 )(
     input wire clk, rst_n,
     input wire req_valid,
@@ -152,6 +156,12 @@ module tnca_lsu_line #(
             perf_accepted<=0;perf_completed<=0;perf_request_stall<=0;perf_slot_stall<=0;perf_peak<=0;
             mem_req_addr<=0;mem_req_we<=0;mem_req_be<=0;mem_req_wdata<=0;mem_req_tag<=0;mem_req_hint<=0;
         end else begin
+            if(REQ_LOAD!=0 && (!q_valid || mem_req_ready)) begin
+                mem_req_addr<={address[63:6],6'd0};mem_req_we<=req_store;
+                mem_req_be<=packed_mask<<address[5:0];
+                mem_req_wdata<=req_store ? packed_data<<(address[5:0]*8) : 512'd0;
+                mem_req_tag<=free_tag;mem_req_hint<=req_hint;
+            end
             if(q_valid && mem_req_ready) begin q_valid<=0;issued[mem_req_tag]<=1;end
             if(admit) begin
                 valid[free_tag]<=1;done[free_tag]<=req_mask==0;issued[free_tag]<=0;
@@ -160,10 +170,13 @@ module tnca_lsu_line #(
                 mask[free_tag]<=req_mask;rctx[free_tag]<=req_rctx;
                 dst_class[free_tag]<=req_dst_class;dst_idx[free_tag]<=req_dst_idx;
                 if(req_mask!=0) begin
-                    q_valid<=1;mem_req_addr<={address[63:6],6'd0};mem_req_we<=req_store;
-                    mem_req_be<=packed_mask<<address[5:0];
-                    mem_req_wdata<=req_store ? packed_data<<(address[5:0]*8) : 512'd0;
-                    mem_req_tag<=free_tag;mem_req_hint<=req_hint;
+                    q_valid<=1;
+                    if(REQ_LOAD==0) begin
+                        mem_req_addr<={address[63:6],6'd0};mem_req_we<=req_store;
+                        mem_req_be<=packed_mask<<address[5:0];
+                        mem_req_wdata<=req_store ? packed_data<<(address[5:0]*8) : 512'd0;
+                        mem_req_tag<=free_tag;mem_req_hint<=req_hint;
+                    end
                 end
                 perf_accepted<=perf_accepted+1;
             end

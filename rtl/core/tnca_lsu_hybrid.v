@@ -15,6 +15,7 @@ module tnca_lsu_hybrid #(
     parameter SLOW_UNITS = 2,         // R41 G4: units of the word (slow) path; the core passes LSU_INFLIGHT
     parameter PICK_REG = 0,           // R42 clk: registered completion pick in the line path (tnca_lsu_line PICK_REG; +1 cycle on a fast-path completion)
     parameter FREE_LOAD = 0,          // R42 clk: tnca_lsu FREE_LOAD of the word path's units (no cycle effect)
+    parameter REQ_LOAD = 0,           // R42 clk (CLKFIX[22]): tnca_lsu_line REQ_LOAD
     parameter SLOW_DIRECT = 0,        // R42 clk (CLKFIX[19]): the word path is admitted from its own readiness terms (cycle-exact, see slow_admit)
     parameter MEM_OREG = 0            // R42 clk (CLKFIX[14]): tnca_word_line_adapter MEM_OREG, a register stage on the word path's memory request after the word shift (+1 cycle per word request)
 ) (
@@ -133,7 +134,7 @@ module tnca_lsu_hybrid #(
     assign mem_req_amo=!fmv && samo;
     assign mem_req_aop=fmv ? 4'd0 : sop;
     assign mem_req_cmp=fmv ? 64'd0 : scmp;
-    tnca_lsu_line #(.SLOTS(1<<NT),.TAG_W(NT),.RCTX_W(RCTX_W),.PICK_REG(PICK_REG)) fast(
+    tnca_lsu_line #(.SLOTS(1<<NT),.TAG_W(NT),.RCTX_W(RCTX_W),.PICK_REG(PICK_REG),.REQ_LOAD(REQ_LOAD)) fast(
         .clk(clk),.rst_n(rst_n),.req_valid(fast_present),.req_eligible(fast_eligible),.req_ready(fast_ready),.quiescent(fast_quiet),
         .req_store(req_store),.req_vector(req_vector),.req_indexed(req_indexed),.req_amo(req_amo),
         .req_size(req_size),.req_signed(req_signed),.req_hint(req_hint),.req_base(req_base),.req_offset(req_offset),

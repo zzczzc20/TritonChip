@@ -175,6 +175,7 @@ module tnca_home_pipe #(
     localparam CF_ARB     = (CLKFIX >> 5) & 1;  // R42 clk bit 5
     localparam CF_AMOP    = (CLKFIX >> 9) & 1;  // R42 clk bit 9
     localparam CF_BYP     = (CLKFIX >> 10) & 1; // R42 clk bit 10
+    localparam CF_MSOH    = (CLKFIX >> 21) & 1; // R42 clk bit 21: first-free MSHR / target pick and the MSHR read pick as prefix one-hots (cycle-exact)
     localparam CF_MEMREG  = (CLKFIX >> 18) & 1; // R42 clk bit 18: one register stage on the memory request (+1 cycle per memory request)
     localparam CF_OH      = (CLKFIX >> 17) & 1; // R42 clk bit 17: the tag read set comes from the arbiter's one-hot choice (no encoded index, no priority chain), cycle-exact
 
@@ -331,6 +332,41 @@ module tnca_home_pipe #(
         for (i = TARGET_N-1; i >= 0; i = i - 1)
             if (!tg_v[i]) begin tg_free_idx = i[TARGET_W-1:0]; tg_has_free = 1'b1; end
     end
+
+    // MSOH (bit 21): the same picks, lowest index first, as an explicit prefix (an entry is picked when it is free and no lower entry is) with the binary index an OR-encode of
+    // the one-hot, instead of 64- and 128-deep "last assignment wins" chains (port-delay screen: ms_state -> first-free pick -> ms_state/d_bits/v_bits enables, 18-20 levels).
+    reg [MSHR_N-1:0]   msp_free_oh;
+    reg [MSHR_W-1:0]   msp_free_idx;
+    reg                msp_has_free;
+    reg [TARGET_N-1:0] tgp_free_oh;
+    reg [TARGET_W-1:0] tgp_free_idx;
+    reg                tgp_has_free;
+    reg [MSHR_N-1:0]   msp_fv;
+    reg [TARGET_N-1:0] tgp_fv;
+    integer pk, pb;
+    always @(*) begin
+        for (pk = 0; pk < MSHR_N; pk = pk + 1) msp_fv[pk] = (ms_state[pk] == MS_FREE);
+        for (pk = 0; pk < MSHR_N; pk = pk + 1)
+            msp_free_oh[pk] = msp_fv[pk] && ((msp_fv & ({MSHR_N{1'b1}} >> (MSHR_N - pk))) == {MSHR_N{1'b0}});
+        msp_has_free = |msp_fv;
+        msp_free_idx = 0;
+        for (pb = 0; pb < MSHR_W; pb = pb + 1)
+            for (pk = 0; pk < MSHR_N; pk = pk + 1)
+                if ((pk >> pb) & 1) msp_free_idx[pb] = msp_free_idx[pb] | msp_free_oh[pk];
+        for (pk = 0; pk < TARGET_N; pk = pk + 1) tgp_fv[pk] = !tg_v[pk];
+        for (pk = 0; pk < TARGET_N; pk = pk + 1)
+            tgp_free_oh[pk] = tgp_fv[pk] && ((tgp_fv & ({TARGET_N{1'b1}} >> (TARGET_N - pk))) == {TARGET_N{1'b0}});
+        tgp_has_free = |tgp_fv;
+        tgp_free_idx = 0;
+        for (pb = 0; pb < TARGET_W; pb = pb + 1)
+            for (pk = 0; pk < TARGET_N; pk = pk + 1)
+                if ((pk >> pb) & 1) tgp_free_idx[pb] = tgp_free_idx[pb] | tgp_free_oh[pk];
+    end
+    wire [MSHR_W-1:0]   ms_free_idx_s = CF_MSOH ? msp_free_idx : ms_free_idx;
+    wire                ms_has_free_s = CF_MSOH ? msp_has_free : ms_has_free;
+    wire [MSHR_N-1:0]   ms_free_oh_s  = CF_MSOH ? msp_free_oh  : ms_free_oh;
+    wire [TARGET_W-1:0] tg_free_idx_s = CF_MSOH ? tgp_free_idx : tg_free_idx;
+    wire                tg_has_free_s = CF_MSOH ? tgp_has_free : tg_has_free;
 
     reg [WBQ_N-1:0]      wbq_v;
     reg [ADDR_W-1:0]     wbq_addr [0:WBQ_N-1];
@@ -634,14 +670,41 @@ module tnca_home_pipe #(
                 if (!rd_blocked_by_wb) begin rd_found = 1'b1; rd_pick = k[MSHR_W-1:0]; end
             end
     end
+    // MSOH (bit 21): the same read pick as a prefix one-hot (lowest eligible MSHR), its address as an AND-OR and its index as an OR-encode
+    reg [MSHR_N-1:0]   rdp_elig, rdp_oh;
+    reg                rdp_blk;
+    reg [MSHR_W-1:0]   rdp_idx;
+    reg [ADDR_W-1:0]   rdp_addr;
+    reg                rdp_found;
+    integer rk, rj, rb;
+    always @(*) begin
+        for (rk = 0; rk < MSHR_N; rk = rk + 1) begin
+            rdp_blk = 1'b0;
+            for (rj = 0; rj < WBQ_N; rj = rj + 1)
+                if (wbq_v[rj] && wbq_addr[rj][ADDR_W-1:OFF_W] == ms_addr[rk][ADDR_W-1:OFF_W]) rdp_blk = 1'b1;
+            if (s3_v && s3_wb && s3_wb_addr[ADDR_W-1:OFF_W] == ms_addr[rk][ADDR_W-1:OFF_W]) rdp_blk = 1'b1;
+            rdp_elig[rk] = (ms_state[rk] == MS_REQ) && !rdp_blk;
+        end
+        for (rk = 0; rk < MSHR_N; rk = rk + 1)
+            rdp_oh[rk] = rdp_elig[rk] && ((rdp_elig & ({MSHR_N{1'b1}} >> (MSHR_N - rk))) == {MSHR_N{1'b0}});
+        rdp_found = |rdp_elig;
+        rdp_idx = 0; rdp_addr = {ADDR_W{1'b0}};
+        for (rk = 0; rk < MSHR_N; rk = rk + 1) begin
+            if (rdp_oh[rk]) rdp_addr = rdp_addr | ms_addr[rk];
+            for (rb = 0; rb < MSHR_W; rb = rb + 1)
+                if ((rk >> rb) & 1) rdp_idx[rb] = rdp_idx[rb] | rdp_oh[rk];
+        end
+    end
+    wire               rd_found_s = CF_MSOH ? rdp_found : rd_found;
+    wire [MSHR_W-1:0]  rd_pick_s  = CF_MSOH ? rdp_idx   : rd_pick;
     // A presented request that memory did not take stays presented, unchanged
     // (the outlet samples it later): the choice is locked until accepted.
     reg ml_v, ml_wb; reg [MSHR_W-1:0] ml_ms;
     wire wb_issue = ml_v ? ml_wb : (wbq_cnt != 0);
-    wire [MSHR_W-1:0] rd_issue = ml_v ? ml_ms : rd_pick;
-    wire                  mq_valid = ml_v || wbq_cnt != 0 || rd_found;
+    wire [MSHR_W-1:0] rd_issue = ml_v ? ml_ms : rd_pick_s;
+    wire                  mq_valid = ml_v || wbq_cnt != 0 || rd_found_s;
     wire                  mq_we    = wb_issue;
-    wire [ADDR_W-1:0]     mq_addr  = wb_issue ? wbq_addr[wbq_rd] : ms_addr[rd_issue];
+    wire [ADDR_W-1:0]     mq_addr  = wb_issue ? wbq_addr[wbq_rd] : (CF_MSOH ? (ml_v ? ms_addr[ml_ms] : rdp_addr) : ms_addr[rd_issue]);
     wire [LINE_BITS-1:0]  mq_wdata = wb_issue ? wbq_data[wbq_rd] : {LINE_BITS{1'b0}};
     wire [MSHR_W-1:0]     mq_tag   = wb_issue ? {MSHR_W{1'b0}} : rd_issue;
     wire                  mq_ready;
@@ -726,7 +789,7 @@ module tnca_home_pipe #(
                 s2_act = 1'b1;
             end else begin
                 s2_kind_alloc = 1'b1;
-                if (!ms_has_free || !tg_has_free) s2_block = 1'b1;
+                if (!ms_has_free_s || !tg_has_free_s) s2_block = 1'b1;
                 else s2_act = 1'b1;
             end
         end
@@ -815,6 +878,8 @@ module tnca_home_pipe #(
                     wbq_v[wbq_rd] <= 1'b0;
                     wbq_rd <= (wbq_rd == WBQ_N-1) ? 0 : wbq_rd + 1'b1;
                     perf_wb <= perf_wb + 1;
+                end else if (CF_MSOH) begin
+                    for (i = 0; i < MSHR_N; i = i + 1) if (ml_v ? (ml_ms == i[MSHR_W-1:0]) : rdp_oh[i]) ms_state[i] <= MS_WAIT;
                 end else ms_state[rd_issue] <= MS_WAIT;
             end else if (mq_valid) begin
                 ml_v <= 1'b1; ml_wb <= wb_issue; ml_ms <= rd_issue;
@@ -855,7 +920,7 @@ module tnca_home_pipe #(
             // ---- FREE_WR: the first free MSHR takes S1's line address every cycle (never read while free) ----
             if (CF_FREEWR != 0) begin
                 for (i = 0; i < MSHR_N; i = i + 1)
-                    if (ms_free_oh[i]) ms_addr[i] <= {b_addr[ADDR_W-1:OFF_W], {OFF_W{1'b0}}};
+                    if (ms_free_oh_s[i]) ms_addr[i] <= {b_addr[ADDR_W-1:OFF_W], {OFF_W{1'b0}}};
             end
 
             // ---- S2 ----
@@ -863,8 +928,8 @@ module tnca_home_pipe #(
                 rq_busy[b_rq] <= 1'b0;
             end else if (s2_block) begin
                 rq_busy[b_rq] <= 1'b0; rq_blocked[b_rq] <= 1'b1;
-                if (s2_kind_alloc && !ms_has_free) perf_mshr_full <= perf_mshr_full + 1;
-                if (!tg_has_free) perf_target_full <= perf_target_full + 1;
+                if (s2_kind_alloc && !ms_has_free_s) perf_mshr_full <= perf_mshr_full + 1;
+                if (!tg_has_free_s) perf_target_full <= perf_target_full + 1;
             end else if (s2_act) begin
                 rq_v[b_rq] <= 1'b0; rq_busy[b_rq] <= 1'b0;
                 s3_src <= s2_src; s3_tag <= s2_tag; s3_be <= s2_be; s3_wdata <= s2_wdata;
@@ -873,12 +938,12 @@ module tnca_home_pipe #(
                     s3_kind <= (s2_we && !s2_amo) ? K_MMIO_WR : K_MMIO_RD;
                 end else if (s2_kind_merge) begin
                     perf_merge <= perf_merge + 1;
-                    tg_v[tg_free_idx] <= 1'b1; tg_src[tg_free_idx] <= s2_src; tg_tag[tg_free_idx] <= s2_tag;
-                    tg_we[tg_free_idx] <= s2_we; tg_amo[tg_free_idx] <= s2_amo; tg_aop[tg_free_idx] <= s2_aop;
-                    tg_cmp[tg_free_idx] <= s2_cmp[63:0]; tg_be[tg_free_idx] <= s2_be;
-                    if (AUX_RAM == 0) tg_wdata[tg_free_idx] <= s2_wdata; else tgw_we = 1;
-                    tg_next[ms_tail[s2_ms_id]] <= tg_free_idx;
-                    ms_tail[s2_ms_id] <= tg_free_idx;
+                    tg_v[tg_free_idx_s] <= 1'b1; tg_src[tg_free_idx_s] <= s2_src; tg_tag[tg_free_idx_s] <= s2_tag;
+                    tg_we[tg_free_idx_s] <= s2_we; tg_amo[tg_free_idx_s] <= s2_amo; tg_aop[tg_free_idx_s] <= s2_aop;
+                    tg_cmp[tg_free_idx_s] <= s2_cmp[63:0]; tg_be[tg_free_idx_s] <= s2_be;
+                    if (AUX_RAM == 0) tg_wdata[tg_free_idx_s] <= s2_wdata; else tgw_we = 1;
+                    tg_next[ms_tail[s2_ms_id]] <= tg_free_idx_s;
+                    ms_tail[s2_ms_id] <= tg_free_idx_s;
                 end else if (s2_kind_hit) begin
                     perf_hit <= perf_hit + 1;
                     s3_index <= s2_hit_index;
@@ -897,14 +962,16 @@ module tnca_home_pipe #(
                         s3_kind <= K_ALLOC;
                         v_bits[s2_vic_index] <= 1'b0; d_bits[s2_vic_index] <= 1'b0;
                         cl_bits[s2_vic_index] <= 1'b1;
-                        ms_state[ms_free_idx] <= MS_REQ;
-                        if (!CF_FREEWR) ms_addr[ms_free_idx] <= {b_addr[ADDR_W-1:OFF_W], {OFF_W{1'b0}}};
-                        ms_set[ms_free_idx] <= s2_set; ms_way[ms_free_idx] <= s2_vic_way;
-                        ms_head[ms_free_idx] <= tg_free_idx; ms_tail[ms_free_idx] <= tg_free_idx;
-                        tg_v[tg_free_idx] <= 1'b1; tg_src[tg_free_idx] <= s2_src; tg_tag[tg_free_idx] <= s2_tag;
-                        tg_we[tg_free_idx] <= s2_we; tg_amo[tg_free_idx] <= s2_amo; tg_aop[tg_free_idx] <= s2_aop;
-                        tg_cmp[tg_free_idx] <= s2_cmp[63:0]; tg_be[tg_free_idx] <= s2_be;
-                        if (AUX_RAM == 0) tg_wdata[tg_free_idx] <= s2_wdata; else tgw_we = 1;
+                        if (CF_MSOH) begin
+                            for (i = 0; i < MSHR_N; i = i + 1) if (ms_free_oh_s[i]) ms_state[i] <= MS_REQ;
+                        end else ms_state[ms_free_idx] <= MS_REQ;
+                        if (!CF_FREEWR) ms_addr[ms_free_idx_s] <= {b_addr[ADDR_W-1:OFF_W], {OFF_W{1'b0}}};
+                        ms_set[ms_free_idx_s] <= s2_set; ms_way[ms_free_idx_s] <= s2_vic_way;
+                        ms_head[ms_free_idx_s] <= tg_free_idx_s; ms_tail[ms_free_idx_s] <= tg_free_idx_s;
+                        tg_v[tg_free_idx_s] <= 1'b1; tg_src[tg_free_idx_s] <= s2_src; tg_tag[tg_free_idx_s] <= s2_tag;
+                        tg_we[tg_free_idx_s] <= s2_we; tg_amo[tg_free_idx_s] <= s2_amo; tg_aop[tg_free_idx_s] <= s2_aop;
+                        tg_cmp[tg_free_idx_s] <= s2_cmp[63:0]; tg_be[tg_free_idx_s] <= s2_be;
+                        if (AUX_RAM == 0) tg_wdata[tg_free_idx_s] <= s2_wdata; else tgw_we = 1;
                     end
                 end
             end
@@ -1009,8 +1076,8 @@ module tnca_home_pipe #(
             end
             // ---- AUX_RAM 1/2: the target write data array has one write port (a merge and an allocation never coincide) ----
             if (tgw_we) begin
-                if (AUX_RAM == 1) tg_wdata_blk[tg_free_idx]  <= s2_wdata;
-                else              tg_wdata_uram[tg_free_idx] <= s2_wdata;
+                if (AUX_RAM == 1) tg_wdata_blk[tg_free_idx_s]  <= s2_wdata;
+                else              tg_wdata_uram[tg_free_idx_s] <= s2_wdata;
             end
             // ---- DATA_RAM 1/2: the write of this cycle, kept for the line the RAM read returns at the same edge ----
             if (DATA_RAM != 0 && dr_en) begin

@@ -1828,7 +1828,7 @@ module tnca_core #(
         .cmd_sf_en((x_major == `TNCA_MAJ_MATRIX) && x_is_mma_any
                    && x_mod[4]),
         .cmd_sf_bar(sb2_raw[BAR_W-1:0] | x_bar_sl),
-        .cmd_rowop(mtx_rowop), .cmd_row(sa_data[ACC_ROW_W-1:0]),
+        .cmd_rowop(mtx_rowop), .cmd_row(sa_ctl[ACC_ROW_W-1:0]),
         .cmd_vdata(vb_data), .cmd_scale(mtx_scale), .cmd_mask(lane_mask),
         .cmd_tag(x_rctx),
         .busy(mtx_busy),
@@ -1839,7 +1839,7 @@ module tnca_core #(
         .ret_v(mtxp_ret_v), .ret_tag(mtxp_ret_tag),
         .vrf_addr(mtx_vrf_addr), .vrf_data(mtx_vrf_data),
         .vrf_req(mtx_vrf_req), .vrf_valid(mtx_vrf_valid),
-        .ard_slot(x_ra_idx[ACC_W-1:0]), .ard_row(sb_data[ACC_ROW_W-1:0]),
+        .ard_slot(x_ra_idx[ACC_W-1:0]), .ard_row(sb_m[ACC_ROW_W-1:0]),
         .ard_data(acc_rd_data),
         .done(mtx_done), .done_slot(mtx_done_slot),
         .done_bar_en(mtx_done_bar_en), .done_bar(mtx_done_bar),
@@ -1986,7 +1986,7 @@ module tnca_core #(
         // R41 G4: LSU_INFLIGHT 1 builds one word-path unit (every hybrid
         // build so far uses 2, the multicore default)
         .SLOW_UNITS(LSU_INFLIGHT >= 2 ? 2 : 1),
-        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1)
+        .PICK_REG(CLKFIX & 1), .FREE_LOAD((CLKFIX >> 6) & 1), .MEM_OREG((CLKFIX >> 14) & 1), .SLOW_DIRECT((CLKFIX >> 19) & 1)
     ) u_lsu (
         .req_ready_load(hybrid_ready_load),
         .clk(clk), .rst_n(rst_lsu_n),

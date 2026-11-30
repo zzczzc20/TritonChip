@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
     uint64_t N = argc > 1 ? strtoull(argv[1], 0, 0) : 5000000ull;
     s = argc > 2 ? strtoull(argv[2], 0, 0) : 88172645463325252ull;
     Vvfpu_miter m;
-    uint64_t fails = 0, n = 0;
+    uint64_t fails = 0, n = 0; uint32_t enh = 0;   // enh: history of m.en, bit i = en at the edge i cycles ago
     auto tick = [&]() { m.clk = 0; m.eval(); m.clk = 1; m.eval(); };
     m.rst_n = 0; m.en = 1; m.start = 0; m.mask = 0xffff;
     for (int i = 0; i < 16; ++i) { m.pa[i] = m.pb[i] = m.pc[i] = 0; }
@@ -62,8 +62,12 @@ int main(int argc, char** argv) {
         if (rnd() % 4 == 0) f = rnd() & 0xf;
         m.r_fpctl = f;
         m.en = (rnd() % 8) != 0;
+        enh = (enh << 1) | m.en;
         m.mask = (rnd() % 4 == 0) ? (rnd() & 0xffff) : 0xffff;
         m.start = (rnd() % 16) == 0;
+        // the instruction loaded by the edge `en` was set (bit 0 after this tick) is in X during the next cycle; its result is in vres two cycles later: the sample after the
+        // tick at which enh bit 2 (en two edges ago) says the slot is valid
+        m.cmp_vres = (enh >> 2) & 1;
         tick();
         if (c < 16) continue;
         ++n;

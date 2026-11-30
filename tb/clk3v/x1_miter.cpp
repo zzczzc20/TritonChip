@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
     uint64_t N = argc > 1 ? strtoull(argv[1], 0, 0) : 20000000ull;
     s = argc > 2 ? strtoull(argv[2], 0, 0) : 88172645463325252ull;
     Vx1_miter m;
-    uint64_t fails = 0, ya = 0, n = 0;
+    uint64_t fails = 0, ya = 0, n = 0; uint32_t enh = 0;   // enh bit i: ctl_en at the tick i cycles ago
     auto tick = [&]() { m.clk = 0; m.eval(); m.clk = 1; m.eval(); };
     m.rst_n = 0; m.a_pre = m.b_pre = m.c_pre = 0; m.ctl_pre = 0; m.ctl_en = 1; m.acc_a = m.acc_c = 0; m.red = 0; m.ftz = 0;
     for (int i = 0; i < 4; ++i) tick();
@@ -57,22 +57,25 @@ int main(int argc, char** argv) {
         }
         m.ctl_pre = (mo << 3) | (sub << 2) | (mul << 1) | add;
         m.ctl_en = (rnd() % 8) != 0;
+        enh = (enh << 1) | m.ctl_en;
         m.acc_a = gen(be); m.acc_c = gen(be);
         m.red = (rnd() % 5) == 0;
         m.ftz = rnd() & 1;
         tick();
         if (c < 8) continue;
+        // the lane's control copies follow R every cycle while x_fpctl holds when !ctl_en: the stage word is compared after an enabled tick only, the result when the
+        // operands entered X at an enabled tick two ticks ago (a stalled cycle's slot is a bubble)
         // compare after the clock edge: the stage word of the NEW operand registers is valid in the cycle that follows the edge
         m.clk = 0; m.eval();
         ++n;
-        if (m.al_ref[0] != m.al_new[0] || m.al_ref[1] != m.al_new[1] || m.al_ref[2] != m.al_new[2] || m.al_ref[3] != m.al_new[3] || m.al_ref[4] != m.al_new[4]) {
+        if ((enh & 1) && (m.al_ref[0] != m.al_new[0] || m.al_ref[1] != m.al_new[1] || m.al_ref[2] != m.al_new[2] || m.al_ref[3] != m.al_new[3] || m.al_ref[4] != m.al_new[4])) {
             if (fails++ < 10) {
                 printf("MISMATCH stage word @%llu a %08x b %08x c %08x ctl %x acc %08x %08x red %d ftz %d\n", (unsigned long long)c, (unsigned)m.a_pre, (unsigned)m.b_pre, (unsigned)m.c_pre,
                        (unsigned)m.ctl_pre, (unsigned)m.acc_a, (unsigned)m.acc_c, m.red, m.ftz);
                 for (int w = 4; w >= 0; --w) printf(" ref[%d] %08x new[%d] %08x\n", w, (unsigned)m.al_ref[w], w, (unsigned)m.al_new[w]);
             }
         }
-        if (m.y_ref != m.y_new) ++ya;
+        if (((enh >> 2) & 1) && m.y_ref != m.y_new) ++ya;
     }
     printf("x1_miter: %llu cycles, %llu stage-word mismatches, %llu result mismatches\n%s\n", (unsigned long long)n, (unsigned long long)fails, (unsigned long long)ya, (fails || ya) ? "FAIL" : "PASS");
     return (fails || ya) ? 1 : 0;

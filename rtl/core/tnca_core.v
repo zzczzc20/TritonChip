@@ -132,6 +132,8 @@ module tnca_core #(
     //            needs bit 9 (CVT2) and the banked register file
     //     bit 18 vector FPU (R42 clk3v, with bit 16: tnca_fmax_x1 X1K): the multiplier path's exponent sum is registered in R and the unit-product path's exponent difference needs
     //            no constants, shortening the exponent chain by an adder; 0 cycles
+    //     bit 21 vector FPU (R42 clk3v, with bit 20: tnca_vector_fpu CVTB): the float-to-float converters are tnca_cvt2b_xls, the same function and latency with the register
+    //            boundary moved (6 and 7 logic levels per stage and 604 LUT in a wrapper synthesis, against 12 and 22 levels and 1046 LUT); 0 cycles
     //     bit 17 banked register file (R42 clk3v SELREP): every vector lane of the operand mux (of_v0/1/2) has its own copy of the response select (dont_touch, tnca_selcopy); 0 cycles
     //     bit 14 transfer engine: the request stage has a skid entry (tnca_tensor TREQ2; needs bit 12; 0 cycles over bit 12)
     //     bit 12 transfer engine: register stage at the memory request port (tnca_tensor TREQ_REG; +1 cycle of request latency, no throughput loss)
@@ -1703,7 +1705,7 @@ module tnca_core #(
         (r_func == `TNCA_VF_ADD) || (r_func == `TNCA_VF_SUB)};
     reg  [4:0] x_fpctl;
 
-    tnca_vector_fpu #(.VLEN(VLEN), .ELEN(ELEN), .LW(LW), .FP_LAT(FP_LAT_X), .FMA_IMPL(FMA_IMPL), .FCUTS(VF_FCUTS), .FOREG(CLKFIX2[5]), .CVTP(CLKFIX2[3] && CLKFIX2[4] && CLKFIX2[5]), .SFUX(CLKFIX2[7]), .UNITP(CLKFIX2[8]), .CVT2(CLKFIX2[9]), .X1R(CLKFIX2[16] ? (CLKFIX2[18] ? 2 : 1) : 0), .CVTL(CLKFIX2[20]),
+    tnca_vector_fpu #(.VLEN(VLEN), .ELEN(ELEN), .LW(LW), .FP_LAT(FP_LAT_X), .FMA_IMPL(FMA_IMPL), .FCUTS(VF_FCUTS), .FOREG(CLKFIX2[5]), .CVTP(CLKFIX2[3] && CLKFIX2[4] && CLKFIX2[5]), .SFUX(CLKFIX2[7]), .UNITP(CLKFIX2[8]), .CVT2(CLKFIX2[9]), .X1R(CLKFIX2[16] ? (CLKFIX2[18] ? 2 : 1) : 0), .CVTL(CLKFIX2[20]), .CVTB(CLKFIX2[20] && CLKFIX2[21]),
                       .SFU_LAT(SFU_LAT), .SFU_LANES(SFU_LANES), .HAS_SFU(HAS_SFU)) u_vfpu (
         .clk(clk), .rst_n(rst_n),
         .major(x_major), .func(x_func), .mod(x_mod), .mask(lane_mask),

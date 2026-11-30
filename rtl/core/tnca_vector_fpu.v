@@ -76,7 +76,10 @@ module tnca_vector_fpu #(
     //               instead of x_va_f / x_mod (47 loads, a 1.7 ns net to the converter in the tile screen), and their output goes into a register of their own
     //               (cvt_q) instead of through the delay line's select into dly_v[1]; the result select behind the registers picks cvt_q in the cycle the
     //               delay line would have been read (cvt_fmt_p[0]). Zero cycles; needs CVT2 1, CVTP 0, FP_LAT 2
-    parameter       CVTL  = 0
+    parameter       CVTL  = 0,
+    //   CVTB 1      (with CVTL) the float-to-float converters are tnca_cvt2b_xls: the same function, stages and latency as tnca_cvt2_xls with the register boundary moved
+    //               (CLKFIX2 bit 21); zero cycles
+    parameter       CVTB  = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -107,8 +110,8 @@ module tnca_vector_fpu #(
     input  wire [VLEN*ELEN-1:0]     pb,
     input  wire [VLEN*ELEN-1:0]     pc,
     input  wire [4:0]               pfpctl,
-    input  wire [5:0]               pmod,           // r_mod[5:0] (CVTL), loaded with pctl_en like x_mod
-    input  wire [7:0]               pfunc,          // r_func (CVTL), loaded with pctl_en like x_func
+    input  wire [5:0]               pmod,           // r_mod[5:0] (CVTL), copied every cycle (see cvt_ml)
+    input  wire [7:0]               pfunc,          // r_func (CVTL), copied every cycle (see cvt_fl)
     input  wire                     pctl_en,
 
     // multi-cycle control (reductions only)
@@ -285,8 +288,8 @@ module tnca_vector_fpu #(
     reg  [7:0]     cvt_fn;
     reg            cvt_int;       // delay stage 0 holds an int <-> f32 vf.cvt
     reg  [ELEN-1:0] cvt_l [0:VLEN-1];   // computed below, after cvt_int_f
-    // R42 clk3v CVTL: private operand / mode registers of the float-to-float converters (loaded exactly like x_va_f and x_mod: operands every cycle, the mode
-    // with the load enable of the X stage) and the converters' own output register
+    // R42 clk3v CVTL: private operand / mode / function registers of the converters, all loaded every cycle from the R stage's values (x_mod and x_func hold in a stalled
+    // cycle, the copies follow R: only the bubble's conversion differs, never used; no extra load on the stall decision's net) and the converters' own output register
     (* dont_touch = "true" *) reg [ELEN-1:0] cvt_xl [0:VLEN-1];
     (* dont_touch = "true" *) reg [5:0]      cvt_ml [0:VLEN-1];
     (* dont_touch = "true" *) reg [7:0]      cvt_fl [0:VLEN-1];
@@ -296,6 +299,12 @@ module tnca_vector_fpu #(
             if (CVTL != 0) begin : g_l
                 if (FP_LAT != 2 || CVTP != 0 || CVT2 == 0) begin : g_bad
                     tnca_cvt2_xls u_bad (.CVTL_needs_FP_LAT_2_and_CVT2_without_CVTP(1'b1));
+                end else if (CVTB != 0) begin : g_ok
+                    tnca_cvt2b_xls u_cvt (
+                        .clk(clk), .rst(!rst_n),
+                        .src(cvt_ml[g][2:0]), .dst(cvt_ml[g][5:3]), .x(cvt_xl[g]),
+                        .out(fcvt[g])
+                    );
                 end else begin : g_ok
                     tnca_cvt2_xls u_cvt (
                         .clk(clk), .rst(!rst_n),
@@ -544,17 +553,17 @@ module tnca_vector_fpu #(
     always @(posedge clk) begin
         for (cq = 0; cq < VLEN; cq = cq + 1) begin
             cvt_xl[cq] <= pa[cq*ELEN +: ELEN];
-            if (pctl_en) begin cvt_ml[cq] <= pmod; cvt_fl[cq] <= pfunc; end
+            cvt_ml[cq] <= pmod; cvt_fl[cq] <= pfunc;
             cvt_q[cq]  <= fcvt[cq];
         end
     end
 `ifndef SYNTHESIS
-    // CVTL: the private registers hold what x_va_f and x_mod hold (not checked in the two cycles after a reset)
-    reg cvt_arm1, cvt_arm2;
+    // CVTL: the private registers hold what x_va_f, x_mod and x_func hold in every cycle an instruction entered X (not checked in the two cycles after a reset)
+    reg cvt_arm1, cvt_arm2, cvt_en_q;
     integer cc;
     always @(posedge clk) begin
-        cvt_arm1 <= rst_n; cvt_arm2 <= cvt_arm1;
-        if (CVTL != 0 && cvt_arm2 && rst_n)
+        cvt_arm1 <= rst_n; cvt_arm2 <= cvt_arm1; cvt_en_q <= pctl_en;
+        if (CVTL != 0 && cvt_arm2 && rst_n && cvt_en_q)
             for (cc = 0; cc < VLEN; cc = cc + 1) begin
                 if (cvt_xl[cc] !== a[cc]) $display("FAIL tnca_vector_fpu assert @%0t: converter operand copy lane %0d %h differs from the operand register %h", $time, cc, cvt_xl[cc], a[cc]);
                 if (cvt_ml[cc] !== mod[5:0]) $display("FAIL tnca_vector_fpu assert @%0t: converter mode copy lane %0d %h differs from x_mod %h", $time, cc, cvt_ml[cc], mod[5:0]);
@@ -807,7 +816,7 @@ module tnca_vector_fpu #(
         for (ci = 0; ci < VLEN; ci = ci + 1)
             cvt_ref_q[ci*ELEN +: ELEN] <= cvt[ci];
         for (ci = 0; ci < VLEN; ci = ci + 1)
-            if (rst_n && CVTP == 0 && cvt_int && (cvt_l[ci] !== cvt_ref_q[ci*ELEN +: ELEN]))
+            if (rst_n && CVTP == 0 && CVTL == 0 && cvt_int && (cvt_l[ci] !== cvt_ref_q[ci*ELEN +: ELEN]))   // CVTL: the private mode copies follow R in a stalled cycle, so the bubble's conversion differs
                 $display("FAIL tnca_vector_fpu assert @%0t: stage-1 conversion lane %0d %h, stage 0 had %h",
                          $time, ci, cvt_l[ci], cvt_ref_q[ci*ELEN +: ELEN]);
     end

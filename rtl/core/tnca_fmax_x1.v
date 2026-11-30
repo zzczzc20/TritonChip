@@ -70,15 +70,17 @@ module tnca_fmax_x1 #(
     always @(posedge clk) begin a_c <= a_pre; b_c <= b_pre; c_c <= c_pre; end
     reg [8:0] kab_m_q;                            // X1K: e_a + e_b of the multiplier path
     always @(posedge clk) kab_m_q <= {1'b0, pa_e} + {1'b0, pb_e};
-    reg add_q, mul_q, sub_q, monly_q;             // copies of x_fpctl[0], [1], [2], [3]
+    // copies of x_fpctl[0], [1], [2], [3], loaded every cycle without the load enable (the enable is the stall decision: 64 more loads on its net). They equal x_fpctl in
+    // every cycle an instruction enters X; in a stalled cycle x_fpctl holds and the copies follow R, which only changes what the stage computes for the bubble in X (never used)
+    reg add_q, mul_q, sub_q, monly_q;
     always @(posedge clk)
-        if (ctl_en) {monly_q, sub_q, mul_q, add_q} <= ctl_pre;
+        {monly_q, sub_q, mul_q, add_q} <= ctl_pre;
 
 `ifndef SYNTHESIS
     // the registers above hold what the operand registers hold (same D input, same enable); not checked in the two cycles after a reset
-    reg arm1, arm2;
+    reg arm1, arm2, en_q;
     always @(posedge clk) begin
-        arm1 <= rst_n; arm2 <= arm1;
+        arm1 <= rst_n; arm2 <= arm1; en_q <= ctl_en;
         if (arm2 && rst_n) begin
             if ({a_c, b_c, c_c} !== {a_l, b_l, c_l})
                 $display("FAIL tnca_fmax_x1 assert @%0t: the private operand copies differ from the operand registers", $time);
@@ -88,7 +90,7 @@ module tnca_fmax_x1 #(
                 {(a_l[30:23] == 8'd0), (a_l[22:0] == 23'd0), (a_l[30:23] == 8'hff), (b_l[30:23] == 8'd0), (b_l[22:0] == 23'd0), (b_l[30:23] == 8'hff),
                  (c_l[30:23] == 8'd0), (c_l[22:0] == 23'd0), (c_l[30:23] == 8'hff)})
                 $display("FAIL tnca_fmax_x1 assert @%0t: the operand flag registers differ from the operand registers (a %h b %h c %h)", $time, a_l, b_l, c_l);
-            if ({monly_q, sub_q, mul_q, add_q} !== ctl_chk)
+            if (en_q && {monly_q, sub_q, mul_q, add_q} !== ctl_chk)
                 $display("FAIL tnca_fmax_x1 assert @%0t: the control copies differ from x_fpctl (%b against %b)", $time, {monly_q, sub_q, mul_q, add_q}, ctl_chk);
         end
     end
@@ -171,7 +173,16 @@ module tnca_fmax_x1 #(
     // the small operand), which is what a shift by exactly 80 gives in the clamped form of tnca_fmax_alignp
     wire sat   = d_neg ? (d2[8:0] > 9'd80) : (d1[8:0] > 9'd80);
     wire [6:0] shamt = d_neg ? d2[6:0] : d1[6:0];
-    wire shift_c = c_zero ? 1'b1 : (p_zero ? 1'b0 : ~d_neg);
+    // shift_c (which operand is the small one) selects 96 data bits and the exponent field: with the sign of the exponent difference folded into every consumer
+    // that net was 234 loads, 1.6-1.8 ns in the tile screen. Five private copies (dont_touch), four for twelve data bits each, one for the exponent / sign fields
+    wire [4:0] sc_g;
+    genvar gi;
+    generate
+        for (gi = 0; gi < 5; gi = gi + 1) begin : g_sc
+            (* dont_touch = "true" *) tnca_x1_shc u_sc (.d_neg(d_neg), .c_zero(c_zero), .p_zero(p_zero), .sc(sc_g[gi]));
+        end
+    endgenerate
+    wire shift_c = sc_g[4];
 
     wire [11:0] xc = {4'b0, ec} - 12'd127;
     wire [11:0] exp_common = shift_c ? xp : xc;
@@ -184,29 +195,32 @@ module tnca_fmax_x1 #(
 
     // ---- the multiplier (operands are the registers above) and the four-way select of the product mantissa
     wire [47:0] raw = ma_r * mb_r;
+    wire [49:0] raw_x = {raw, 2'b00};              // raw_x[i + 2] = raw[i]; indexes below 0 read zero
     wire [47:0] c48 = {1'b0, mc, 23'd0};
     // small operand = shift_c ? c48 : pm,  big operand = shift_c ? pm : c48,  pm = sel_u ? pu : (p_zero ? 0 : raw << m_dbl)
     wire pm_early  = sel_u | p_zero;
-    wire [1:0] sm_code = (shift_c | pm_early) ? 2'd3 : m_dbl;
-    wire [1:0] bg_code = (~shift_c | pm_early) ? 2'd3 : m_dbl;
-    wire [47:0] sm_early = shift_c ? c48 : (sel_u ? pu : 48'd0);
-    wire [47:0] bg_early = shift_c ? (sel_u ? pu : 48'd0) : c48;
-    wire [49:0] raw_x = {raw, 2'b00};              // raw_x[i + 2] = raw[i]; indexes below 0 read zero
+    wire [47:0] pu_g  = sel_u ? pu : 48'd0;
     reg  [47:0] small48, big_hi;
     integer k;
     always @(*) begin
-        for (k = 0; k < 48; k = k + 1) begin
-            case (sm_code)
+        for (k = 0; k < 48; k = k + 1) begin : l_k
+            reg scg; reg [1:0] smc, bgc; reg sm_e, bg_e;
+            scg = sc_g[k / 12];
+            smc = (scg | pm_early) ? 2'd3 : m_dbl;
+            bgc = (~scg | pm_early) ? 2'd3 : m_dbl;
+            sm_e = scg ? c48[k] : pu_g[k];
+            bg_e = scg ? pu_g[k] : c48[k];
+            case (smc)
             2'd0: small48[k] = raw_x[k + 2];
             2'd1: small48[k] = raw_x[k + 1];
             2'd2: small48[k] = raw_x[k];
-            default: small48[k] = sm_early[k];
+            default: small48[k] = sm_e;
             endcase
-            case (bg_code)
+            case (bgc)
             2'd0: big_hi[k] = raw_x[k + 2];
             2'd1: big_hi[k] = raw_x[k + 1];
             2'd2: big_hi[k] = raw_x[k];
-            default: big_hi[k] = bg_early[k];
+            default: big_hi[k] = bg_e;
             endcase
         end
     end
@@ -232,5 +246,19 @@ module tnca_fmax_x1 #(
 
     assign out = {small_sh, big_hi, sticky_al, s_big, s_small, sp, sc, exp_common,
                   nan_res, inf_res, inf_sign, f_mul, ftz};
+endmodule
+`default_nettype wire
+
+//==============================================================================
+// tnca_x1_shc -- one private copy of tnca_fmax_x1's swap select (R42 clk3v), instantiated with dont_touch
+//==============================================================================
+`default_nettype none
+module tnca_x1_shc (
+    input  wire d_neg,
+    input  wire c_zero,
+    input  wire p_zero,
+    output wire sc
+);
+    assign sc = c_zero ? 1'b1 : (p_zero ? 1'b0 : ~d_neg);
 endmodule
 `default_nettype wire

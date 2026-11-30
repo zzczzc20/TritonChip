@@ -232,7 +232,7 @@ module tnca_top #(
              always @(posedge clk)begin lk_q<=rst_n;end
              assign rst_lk_n=lk_q;
             end else begin:g_rst_loc0 assign rst_lk_n=rst_n; end
-            tnca_line_link #(.SRC_W(MEM_SRC_W),.TAG_W(MSHR_W),.STAGES(MEM_HOME_STAGES)) link(
+            tnca_line_link #(.SRC_W(MEM_SRC_W),.TAG_W(MSHR_W),.STAGES(MEM_HOME_STAGES),.RSTD(CLKFIX2[30])) link(
                 .clk(clk),.rst_n(rst_lk_n),.idle(home_link_idle[h]),
                 .s_req_valid(m_req_valid[h]),.s_req_ready(m_req_ready[h]),.s_req_addr(m_req_addr[h*64+:64]),
                 .s_req_we(m_req_we[h]),.s_req_wdata(m_req_wdata[h*LINE_BITS+:LINE_BITS]),.s_req_src(HOME_SRC),.s_req_tag(m_req_tag[h*MSHR_W+:MSHR_W]),
@@ -262,14 +262,14 @@ module tnca_top #(
             .memory_drained(cache_maint_memory_drained && (&home_link_idle)),
             .done(cache_maint_done),.busy(maintenance_busy));
         for(genvar h=0;h<N;h=h+1)begin:g_home_link
-            tnca_elastic_link #(.W(128),.STAGES(MEM_HOME_STAGES)) command(
+            tnca_elastic_link #(.W(128),.STAGES(MEM_HOME_STAGES),.RSTD(CLKFIX2[30])) command(
                 .clk(clk),.rst_n(rst_n),.in_valid(maintenance_valid[h]),.in_ready(maintenance_ready[h]),
                 .in_data({maintenance_base,maintenance_size}),
                 .out_valid(home_maintenance_valid[h]),.out_ready(home_maintenance_ready[h]),
                 .out_data(home_maintenance_range[h*128+:128]),.empty());
             // One outstanding handoff per home; its response path is empty
             // before the next request, and the receiver always consumes it.
-            tnca_elastic_link #(.W(1),.STAGES(MEM_HOME_STAGES)) response(
+            tnca_elastic_link #(.W(1),.STAGES(MEM_HOME_STAGES),.RSTD(CLKFIX2[30])) response(
                 .clk(clk),.rst_n(rst_n),.in_valid(home_maintenance_done[h]),.in_ready(),.in_data(1'b1),
                 .out_valid(maintenance_done[h]),.out_ready(1'b1),.out_data(),.empty());
         end
@@ -338,7 +338,7 @@ module tnca_top #(
         for(genvar c=0;c<N;c=c+1)begin:g_command_link
             wire cv,cr;
             wire [COMMAND_W-1:0] payload;
-            tnca_elastic_link #(.W(COMMAND_W),.STAGES(DISPATCH_STAGES)) commands(
+            tnca_elastic_link #(.W(COMMAND_W),.STAGES(DISPATCH_STAGES),.RSTD(CLKFIX2[30])) commands(
                 .clk(clk),.rst_n(rst_n),.in_valid(command_valid[c]),.in_ready(command_ready[c]),
                 .in_data({dispatch_pc,dispatch_args[c*64+:64],dispatch_x[c*32+:32],dispatch_y[c*32+:32],dispatch_z[c*32+:32],dispatch_nx,dispatch_ny,dispatch_nz,tile_roles,tile_slice,tile_vbase}),
                 .out_valid(cv),.out_ready(cr),.out_data(payload),.empty());
@@ -359,7 +359,7 @@ module tnca_top #(
                         if(started && tile_idle[c] && ready)started<=0;
                     end
                 end
-                tnca_elastic_link #(.W(4),.STAGES(DISPATCH_STAGES)) completions(
+                tnca_elastic_link #(.W(4),.STAGES(DISPATCH_STAGES),.RSTD(CLKFIX2[30])) completions(
                     .clk(clk),.rst_n(rst_n),.in_valid(started && tile_idle[c]),.in_ready(ready),.in_data(status[c*4+:4]),
                     .out_valid(completion_valid[c]),.out_ready(1'b1),.out_data(completion_status[c*4+:4]),.empty());
                 assign completion_abort[c]=completion_valid[c] && completion_status[c*4+:4]!=0;
@@ -602,7 +602,7 @@ module tnca_top #(
     tnca_mesh #(
         .NX(NX), .NY(NY), .XW(XW), .YW(YW),
         .PAYLOAD_W(NOC_PAYLOAD_W), .NV(NV),
-        .DEPTH(NOC_DEPTH), .AW(NOC_AW),.LINK_STAGES(NOC_LINK_STAGES),.RST_LOC((CLKFIX>>11)&1),.ROUTER_FAST(CLKFIX2[11])
+        .DEPTH(NOC_DEPTH), .AW(NOC_AW),.LINK_STAGES(NOC_LINK_STAGES),.RST_LOC((CLKFIX>>11)&1),.ROUTER_FAST(CLKFIX2[11]),.RST_LINK(CLKFIX2[29]),.RSTD(CLKFIX2[30])
     ) u_mesh (
         .clk(clk), .rst_n(rst_n),
         .l_in_valid(li_valid), .l_in_ready(li_ready), .l_in_flit(li_flit),

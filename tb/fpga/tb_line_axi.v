@@ -6,6 +6,9 @@ module tb_line_axi;
  // instance with registers (the delivered build) runs in lockstep on the same
  // inputs; every output must match on every cycle (WDATA while WVALID).
  parameter LINE_LUTRAM=0;
+ // R42 clk3t: tnca_line_axi FREE_WR (CLKFIX2 bit 28) on the DUT; the twin is the delivered build (FREE_WR 0, LINE_LUTRAM 0), and the outputs must match on every cycle
+ // (the AXI address only while its valid is high: a free slot's array content is not zeroed on every cycle with FREE_WR; the reply datum / source / tag only while rsp_valid is high).
+ parameter FREE_WR=0;
  reg tb_done=0;
  localparam ID_W=(OUT_N>1?$clog2(OUT_N):1),BEATS=512/DATA_W;
  reg clk=0,rst_n=0;always #5 clk=~clk;
@@ -31,7 +34,7 @@ module tb_line_axi;
  .s_rsp_valid(rsp_valid),.s_rsp_rdata(rsp_rdata),.s_rsp_src(rsp_src),.s_rsp_tag(rsp_tag),
  .m_req_valid(qv),.m_req_ready(qr),.m_req_addr(qa),.m_req_we(qwe),.m_req_wdata(qd),.m_req_src(qs),.m_req_tag(qt),
  .m_rsp_valid(rv),.m_rsp_rdata(rd),.m_rsp_src(rs),.m_rsp_tag(rt));
- tnca_line_axi #(.LINE_LUTRAM(LINE_LUTRAM),.PIPELINED_ISSUE(PIPELINED_ISSUE),.WRITE_RESPONSES(WRITE_ACK),.SRC_W(3),.TAG_W(5),.OUT_N(OUT_N),.DATA_W(DATA_W),.DYNAMIC_LIMIT(RUNTIME_LIMIT!=0),.REQ_REG(REQ_REG)) dut(
+ tnca_line_axi #(.LINE_LUTRAM(LINE_LUTRAM),.PIPELINED_ISSUE(PIPELINED_ISSUE),.WRITE_RESPONSES(WRITE_ACK),.SRC_W(3),.TAG_W(5),.OUT_N(OUT_N),.DATA_W(DATA_W),.DYNAMIC_LIMIT(RUNTIME_LIMIT!=0),.REQ_REG(REQ_REG),.FREE_WR(FREE_WR)) dut(
   .clk(clk),.rst_n(rst_n),.req_valid(qv),.req_ready(qr),
   .req_addr(qa),.req_we(qwe),.req_wdata(qd),.req_src(qs),.req_tag(qt),
   .rsp_valid(rv),.rsp_rdata(rd),.rsp_src(rs),.rsp_tag(rt),
@@ -44,14 +47,14 @@ module tb_line_axi;
   .m_arvalid(m_arvalid),.m_arready(m_arready),.m_araddr(m_araddr),.m_arid(m_arid),
   .m_arlen(m_arlen),.m_arsize(m_arsize),.m_arburst(m_arburst),
   .m_rvalid(m_rvalid),.m_rready(m_rready),.m_rdata(m_rdata),.m_rid(m_rid),.m_rresp(m_rresp),.m_rlast(m_rlast));
- generate if(LINE_LUTRAM)begin:g_lockstep
+ generate if(LINE_LUTRAM || FREE_WR)begin:g_lockstep
   wire r_rsp_valid,r_fault,r_idle,r_req_ready;wire [511:0] r_rsp_rdata;wire [4:0] r_rsp_tag;wire [2:0] r_rsp_src;
   wire [63:0] r_rl,r_wl,r_rb,r_wb;
   wire r_awvalid,r_wvalid,r_arvalid,r_wlast,r_rready,r_bready;
   wire [63:0] r_awaddr,r_araddr;wire [ID_W-1:0] r_awid,r_arid;
   wire [7:0] r_awlen,r_arlen;wire [2:0] r_awsize,r_arsize;wire [1:0] r_awburst,r_arburst;
   wire [DATA_W-1:0] r_wdata;wire [DATA_W/8-1:0] r_wstrb;
-  tnca_line_axi #(.LINE_LUTRAM(0),.PIPELINED_ISSUE(PIPELINED_ISSUE),.WRITE_RESPONSES(WRITE_ACK),.SRC_W(3),.TAG_W(5),.OUT_N(OUT_N),.DATA_W(DATA_W),.DYNAMIC_LIMIT(RUNTIME_LIMIT!=0),.REQ_REG(REQ_REG)) twin(
+  tnca_line_axi #(.LINE_LUTRAM(0),.PIPELINED_ISSUE(PIPELINED_ISSUE),.WRITE_RESPONSES(WRITE_ACK),.SRC_W(3),.TAG_W(5),.OUT_N(OUT_N),.DATA_W(DATA_W),.DYNAMIC_LIMIT(RUNTIME_LIMIT!=0),.REQ_REG(REQ_REG),.FREE_WR(0)) twin(
    .clk(clk),.rst_n(rst_n),.req_valid(qv),.req_ready(r_req_ready),
    .req_addr(qa),.req_we(qwe),.req_wdata(qd),.req_src(qs),.req_tag(qt),
    .rsp_valid(r_rsp_valid),.rsp_rdata(r_rsp_rdata),.rsp_src(r_rsp_src),.rsp_tag(r_rsp_tag),
@@ -67,13 +70,13 @@ module tb_line_axi;
   integer lockstep_cycles=0,w_compared=0;
   always @(negedge clk)if(rst_n)begin
    lockstep_cycles=lockstep_cycles+1;
-   if({r_req_ready,r_rsp_valid,r_rsp_rdata,r_rsp_src,r_rsp_tag,r_fault,r_idle,r_rl,r_wl,r_rb,r_wb,
-       r_awvalid,r_awaddr,r_awid,r_awlen,r_awsize,r_awburst,r_wvalid,r_wstrb,r_wlast,r_rready,r_bready,
-       r_arvalid,r_araddr,r_arid,r_arlen,r_arsize,r_arburst}
-     !=={qr,rv,rd,rs,rt,fault,idle,read_lines,write_lines,read_beats,write_beats,
-       m_awvalid,m_awaddr,m_awid,m_awlen,m_awsize,m_awburst,m_wvalid,m_wstrb,m_wlast,m_rready,m_bready,
-       m_arvalid,m_araddr,m_arid,m_arlen,m_arsize,m_arburst})
-    $fatal(1,"LINE_LUTRAM lockstep: outputs differ at cycle %0d",lockstep_cycles);
+   if({r_req_ready,r_rsp_valid,(r_rsp_valid?r_rsp_rdata:512'd0),(r_rsp_valid?r_rsp_src:3'd0),(r_rsp_valid?r_rsp_tag:5'd0),r_fault,r_idle,r_rl,r_wl,r_rb,r_wb,
+       r_awvalid,(r_awvalid?r_awaddr:64'd0),r_awid,r_awlen,r_awsize,r_awburst,r_wvalid,r_wstrb,r_wlast,r_rready,r_bready,
+       r_arvalid,(r_arvalid?r_araddr:64'd0),r_arid,r_arlen,r_arsize,r_arburst}
+     !=={qr,rv,(rv?rd:512'd0),(rv?rs:3'd0),(rv?rt:5'd0),fault,idle,read_lines,write_lines,read_beats,write_beats,
+       m_awvalid,(m_awvalid?m_awaddr:64'd0),m_awid,m_awlen,m_awsize,m_awburst,m_wvalid,m_wstrb,m_wlast,m_rready,m_bready,
+       m_arvalid,(m_arvalid?m_araddr:64'd0),m_arid,m_arlen,m_arsize,m_arburst})
+    $fatal(1,"lockstep (LINE_LUTRAM / FREE_WR): outputs differ at cycle %0d",lockstep_cycles);
    if(m_wvalid)begin
     w_compared=w_compared+1;
     if(r_wdata!==m_wdata)$fatal(1,"LINE_LUTRAM lockstep: WDATA differs at cycle %0d",lockstep_cycles);

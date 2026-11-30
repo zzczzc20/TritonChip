@@ -1,0 +1,28 @@
+#!/bin/bash
+# txf_mutants.sh TREE OUTDIR  (thor) -- one-change mutants of the three TXF bits of rtl/core/tnca_tensor.v; the lockstep bench tb_txf_clk3t (TXF=7) must FAIL on every one.
+T=$1; O=$2; mkdir -p $O; cd $T || exit 2
+source ~/tc_env/env.sh >/dev/null 2>&1
+mut() { # name old new
+  python3 - "$2" "$3" "$O/m_$1.v" <<'PY'
+import sys
+old,new,out=sys.argv[1:4]
+s=open('rtl/core/tnca_tensor.v').read()
+assert s.count(old)==1, ('pattern not unique', old, s.count(old))
+open(out,'w').write(s.replace(old,new,1))
+PY
+  [ $? -eq 0 ] || { echo "MUTANT-SETUP-FAIL $1"; return; }
+  iverilog -g2012 -Irtl/common -s tb_txf_clk3t -Ptb_txf_clk3t.LINE=0 -Ptb_txf_clk3t.TXF=7 -Ptb_txf_clk3t.NCMD=150 -o $O/m_$1.vvp tb/core/tb_txf_clk3t.v $O/m_$1.v sim_ref_tmp/tnca_tensor_ref.v > $O/m_$1.build 2>&1 || { echo "MUTANT-BUILD-FAIL $1"; return; }
+  out=$(nice -n 19 timeout 1200 vvp $O/m_$1.vvp 2>&1 | grep -E "TXF LOCK PASS|LOCK:|FATAL|differ|timeout" | head -2)
+  case "$out" in *"TXF LOCK PASS"*) echo "SURVIVED $1 (the bench missed it): $out";; *) echo "KILLED $1: $out";; esac
+}
+mut lanemask      "x_lmask_q <= (x_b ? (t_b3[4] ? 4'b1100 : t_b3[3] ? 4'b1110 : 4'b1111)" "x_lmask_q <= (x_b ? (t_b3[4] ? 4'b1100 : t_b3[3] ? 4'b1100 : 4'b1111)"
+mut lgd           "x_lgd_q   <= (x_b ? 3'd0 : 3'd1) +" "x_lgd_q   <= (x_b ? 3'd1 : 3'd1) +"
+mut idxwidth      "wire [11:0] x_idx   = x_b ? {t_unit[8:0], x_qe[2:0]}" "wire [11:0] x_idx   = x_b ? {t_unit[8:0], x_qe[1:0], 1'b0}"
+mut vreg          "(t_wbase + x_dd[11:4]) : (t_wbase + x_ddst_m[13:6])" "(t_wbase + x_dd[10:3]) : (t_wbase + x_ddst_m[13:6])"
+mut boxf9         "x = p * f[8:0];" "x = p * f[7:0];"
+mut boxsat        "if (f[20])                box_mul2 = (p != 21'd0) ? 21'h100000 : 21'd0;" "if (f[20])                box_mul2 = 21'h100000;"
+mut boxsel        "bf_q <= box_factor((st == S_LDFOLD) ? (dl_word[2:0] + 3'd1)" "bf_q <= box_factor((st == S_LDFOLD) ? (dl_word[2:0] + 3'd0)"
+mut boxsel2       ": (dl_word[2:0] - 3'd6));" ": (dl_word[2:0] - 3'd5));"
+mut mulnext       "(st == S_TMUL && t_mp < 3'd4) ? (t_mp + 3'd1) : t_mp);" "(st == S_TMUL && t_mp < 3'd4) ? (t_mp + 3'd2) : t_mp);"
+mut mulinit       "(st == S_TCHK) ? (3'd5 - t_rank[2:0])" "(st == S_TCHK) ? (3'd4 - t_rank[2:0])"
+echo MUTANTS_DONE

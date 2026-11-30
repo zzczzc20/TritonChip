@@ -65,7 +65,9 @@ module tnca_mesh #(
     parameter AW        = 2,
     parameter LINK_STAGES = 0,
     parameter RST_LOC = 0,        // R42 clk (RSTTREE): 1 = one registered reset copy per router (the elastic links keep the root reset)
-    parameter ROUTER_FAST = 0     // R42 clk2 (CLKFIX2 bit 11): tnca_router_fast, same cycles
+    parameter ROUTER_FAST = 0,    // R42 clk2 (CLKFIX2 bit 11): tnca_router_fast, same cycles
+    parameter RST_LINK = 0,       // R42 clk3t (CLKFIX2 bit 29, with RST_LOC): the elastic links hang off their router's reset copy, not the root (3,818 loads of the root reset in link 1c)
+    parameter RSTD = 0            // R42 clk3t (CLKFIX2 bit 30): the links' payload memories ignore the reset
 ) (
     input  wire                                  clk,
     input  wire                                  rst_n,
@@ -145,8 +147,8 @@ module tnca_mesh #(
                     if (x + 1 < NX) begin : g_e
                         localparam integer PEER = y*NX + (x+1);
                         localparam integer PW_ = PEER*NC + P_WEST*NV + v;
-                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES)) link(
-                            .clk(clk),.rst_n(rst_n),
+                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES),.RSTD(RSTD)) link(
+                            .clk(clk),.rst_n(RST_LINK != 0 ? rst_r_n : rst_n),
                             .in_valid(r_out_valid[EC]),.in_ready(r_out_ready[EC]),.in_data(r_out_flit[EC*FW+:FW]),
                             .out_valid(r_in_valid[PW_]),.out_ready(r_in_ready[PW_]),.out_data(r_in_flit[PW_*FW+:FW]),.empty());
                     end else begin : g_e_edge
@@ -162,8 +164,8 @@ module tnca_mesh #(
                     end else begin : g_w
                         localparam integer PEER = y*NX + (x-1);
                         localparam integer PE_ = PEER*NC + P_EAST*NV + v;
-                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES)) link(
-                            .clk(clk),.rst_n(rst_n),
+                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES),.RSTD(RSTD)) link(
+                            .clk(clk),.rst_n(RST_LINK != 0 ? rst_r_n : rst_n),
                             .in_valid(r_out_valid[WC]),.in_ready(r_out_ready[WC]),.in_data(r_out_flit[WC*FW+:FW]),
                             .out_valid(r_in_valid[PE_]),.out_ready(r_in_ready[PE_]),.out_data(r_in_flit[PE_*FW+:FW]),.empty());
                     end
@@ -172,8 +174,8 @@ module tnca_mesh #(
                     if (y + 1 < NY) begin : g_n
                         localparam integer PEER = (y+1)*NX + x;
                         localparam integer PS_ = PEER*NC + P_SOUTH*NV + v;
-                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES)) link(
-                            .clk(clk),.rst_n(rst_n),
+                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES),.RSTD(RSTD)) link(
+                            .clk(clk),.rst_n(RST_LINK != 0 ? rst_r_n : rst_n),
                             .in_valid(r_out_valid[NC_]),.in_ready(r_out_ready[NC_]),.in_data(r_out_flit[NC_*FW+:FW]),
                             .out_valid(r_in_valid[PS_]),.out_ready(r_in_ready[PS_]),.out_data(r_in_flit[PS_*FW+:FW]),.empty());
                     end else begin : g_n_edge
@@ -189,8 +191,8 @@ module tnca_mesh #(
                     end else begin : g_s
                         localparam integer PEER = (y-1)*NX + x;
                         localparam integer PN_ = PEER*NC + P_NORTH*NV + v;
-                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES)) link(
-                            .clk(clk),.rst_n(rst_n),
+                        tnca_elastic_link #(.W(FW),.STAGES(LINK_STAGES),.RSTD(RSTD)) link(
+                            .clk(clk),.rst_n(RST_LINK != 0 ? rst_r_n : rst_n),
                             .in_valid(r_out_valid[SC]),.in_ready(r_out_ready[SC]),.in_data(r_out_flit[SC*FW+:FW]),
                             .out_valid(r_in_valid[PN_]),.out_ready(r_in_ready[PN_]),.out_data(r_in_flit[PN_*FW+:FW]),.empty());
                     end

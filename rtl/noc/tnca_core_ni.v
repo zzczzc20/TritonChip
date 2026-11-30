@@ -41,7 +41,10 @@ module tnca_core_ni #(
     parameter TAG_W   = 5,
     parameter SRC_W   = 4,
     parameter MY_ID   = 0,
-    parameter LINE_SH = 6            // log2(line bytes)
+    parameter LINE_SH = 6,           // log2(line bytes)
+    // R42 clk3t (CLKFIX2 bit 30, RSTDATA): the response tag and data registers follow the network every cycle, reset or not (they are read only with rsp_valid, which is reset),
+    // so the reset is not their clock enable (287 loads per tile on the root reset in link 1c)
+    parameter RSTD    = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -128,15 +131,23 @@ module tnca_core_ni #(
     // from deadlock rests on.
     assign net_out_ready_rsp = 1'b1;
 
-    always @(posedge clk) begin
-        if (!rst_n) begin
-            rsp_valid <= 1'b0;
-        end else begin
-            rsp_valid <= net_out_valid_rsp;
+    generate if (RSTD != 0) begin : g_rstd
+        always @(posedge clk) begin
+            rsp_valid <= rst_n && net_out_valid_rsp;
             rsp_tag   <= net_out_flit_rsp[DATA_W+:TAG_W];
             rsp_rdata <= net_out_flit_rsp[0+:DATA_W];
         end
-    end
+    end else begin : g_std
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                rsp_valid <= 1'b0;
+            end else begin
+                rsp_valid <= net_out_valid_rsp;
+                rsp_tag   <= net_out_flit_rsp[DATA_W+:TAG_W];
+                rsp_rdata <= net_out_flit_rsp[0+:DATA_W];
+            end
+        end
+    end endgenerate
 
     wire _unused = &{1'b0, net_out_valid_req, net_out_flit_req, 1'b0};
 

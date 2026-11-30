@@ -231,16 +231,28 @@ module tnca_tile #(
     wire [LSU_TAG_W-1:0] c_rsp_tag;
     wire [CORE_DW-1:0] c_rsp_rdata;
 
+    // R42 clk3t (CLKFIX2 bit 29, RSTTREE2): the second tier. Every unit of the tile (the copies below, the network interfaces, the launch gating) hangs off ONE register that is a
+    // copy of the root reset, instead of each taking the root across the SLR boundary (link 1c: the root reset drove 5,367 endpoints, up to 7.4 ns of net, most of them in the tiles and
+    // the mesh). The tile's units see reset one register later than before (assert and release), all of them in the same cycle; the launch is gated by the same copy.
+    wire rst_i;
+    generate if (CLKFIX2[29]) begin : g_rst_t2
+        (* max_fanout = 400 *) reg rt_q;
+        always @(posedge clk) rt_q <= rst_n;
+        assign rst_i = rt_q;
+    end else begin : g_rst_t20
+        assign rst_i = rst_n;
+    end endgenerate
+
     // R42 clk (CLKFIX[11], RSTTREE): one registered copy of the reset for the whole core (`max_fanout` so it is replicated by ~800 endpoints). The units inside the core that
     // have their own copies (LSU, matrix) now hang off this one, a register deeper than the home pipe's copy; the core's own registers and the transfer engine, which took the
     // tile's root reset directly (port-delay screen: rst_n -> u_txf 217 and core own 201 endpoints at -0.55 / -0.46 ns), are one register deep.
     wire rst_core_n;
     generate if (((CLKFIX >> 11) & 1) != 0) begin : g_rst_core
         (* max_fanout = 800 *) reg rc_q;
-        always @(posedge clk) rc_q <= rst_n;
+        always @(posedge clk) rc_q <= rst_i;
         assign rst_core_n = rc_q;
     end else begin : g_rst_core0
-        assign rst_core_n = rst_n;
+        assign rst_core_n = rst_i;
     end endgenerate
 
     // R42 clk (CLKFIX[15], LREG): the launch is registered inside the tile before it reaches the core. `launch_valid` was one shell flop fanning out into the enables
@@ -262,7 +274,7 @@ module tnca_tile #(
     wire [31:0] l_npid_y = GLOBAL_GRID ? grid_npid_y : 32'd1;
     wire [31:0] l_npid_z = GLOBAL_GRID ? grid_npid_z : 32'd1;
     always @(posedge clk) begin
-        launch_valid_r <= rst_n && launch_valid;
+        launch_valid_r <= rst_i && launch_valid;
         launch_pc_r <= launch_pc; launch_arg_base_r <= launch_arg_base; launch_role_mask_r <= launch_role_mask; launch_slice_r <= l_slice;
         launch_pid_x_r <= l_pid_x; launch_pid_y_r <= l_pid_y; launch_pid_z_r <= l_pid_z;
         launch_npid_x_r <= l_npid_x; launch_npid_y_r <= l_npid_y; launch_npid_z_r <= l_npid_z; launch_vbase_r <= launch_vbase;
@@ -341,9 +353,9 @@ module tnca_tile #(
         // permission is constant while a host access is pending; the grant
         // flop is the only consumer.
         reg host_allow_q;
-        always @(posedge clk) host_allow_q <= rst_n && host_allow;
+        always @(posedge clk) host_allow_q <= rst_i && host_allow;
         tnca_idle_host_mux #(.TAG_W(LSU_TAG_W),.DATA_W(CORE_DW)) u_host (
-            .clk(clk),.rst_n(rst_n),.host_allow(host_allow_q),
+            .clk(clk),.rst_n(rst_i),.host_allow(host_allow_q),
             .c_valid(c_req_valid),.c_ready(c_req_ready),.c_addr(c_req_addr),.c_wdata(c_req_wdata),
             .c_cmp(c_req_cmp[63:0]),.c_we(c_req_we),.c_amo(c_req_amo),.c_be(c_req_be),.c_aop(c_req_aop),.c_tag(c_req_tag),
             .c_rsp_valid(c_rsp_valid),.c_rsp_tag(c_rsp_tag),.c_rsp_data(c_rsp_rdata),
@@ -364,9 +376,9 @@ module tnca_tile #(
     tnca_core_ni #(
         .DATA_W(CORE_DW),.PAYLOAD_W(NOC_PAYLOAD_W),
         .NX(NX), .NY(NY), .XW(XW), .YW(YW), .TAG_W(LSU_TAG_W), .SRC_W(SLICE_SRC_W),
-        .MY_ID(TILE_ID), .LINE_SH(6)
+        .MY_ID(TILE_ID), .LINE_SH(6), .RSTD(CLKFIX2[30])
     ) u_cni (
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_i),
         .req_valid(n_req_valid), .req_ready(n_req_ready),
         .req_addr(n_req_addr), .req_we(n_req_we), .req_be(n_req_be),
         .req_wdata(n_req_wdata), .req_tag(n_req_tag),
@@ -403,7 +415,7 @@ module tnca_tile #(
         .DATA_W(CORE_DW),.PAYLOAD_W(NOC_PAYLOAD_W),
         .NX(NX), .NY(NY), .XW(XW), .YW(YW), .TAG_W(S_TAG_W), .WTAG_W(LSU_TAG_W), .SRC_W(SLICE_SRC_W)
     ) u_sni (
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_i),
         .req_valid(s_req_valid), .req_ready(s_req_ready),
         .req_addr(s_req_addr), .req_we(s_req_we), .req_be(s_req_be),
         .req_wdata(s_req_wdata), .req_src(s_req_src), .req_tag(s_req_tag),
@@ -470,7 +482,7 @@ module tnca_tile #(
     wire tmu_wr_ready_l;
     generate if(CLKFIX2[13])begin:g_wr_late
      (* dont_touch="true" *) reg wr_q;
-     always @(posedge clk)begin if(!rst_n)wr_q<=1'b0; else wr_q<=tmu_wr_ready;end
+     always @(posedge clk)begin if(!rst_i)wr_q<=1'b0; else wr_q<=tmu_wr_ready;end
      assign tmu_wr_ready_l=wr_q;
     end else begin:g_wr_direct assign tmu_wr_ready_l=tmu_wr_ready; end endgenerate
     wire [11:0] hs_tmu_wr_off, hp_tmu_wr_off;
@@ -502,7 +514,7 @@ module tnca_tile #(
         .DCO_T(DCO_T), .DCO_DEAD(DCO_DEAD), .DCO_ID_W(DCO_ID_W),
         .TMU_BASE(TMU_BASE)
     ) u_slice (
-        .clk(clk), .rst_n(rst_n),
+        .clk(clk), .rst_n(rst_i),
         .maint_valid(cache_maint_valid && !HOME_PIPE_ON),.maint_base(sl_maint_base),.maint_size(sl_maint_size),
         .maint_ready(hs_maint_ready),.maint_done(hs_maint_done),.maint_busy(),
         .req_ready(hs_req_ready), .req_valid(s_req_valid && !HOME_PIPE_ON),
@@ -553,9 +565,9 @@ module tnca_tile #(
     wire rst_hp_n;
     if(((CLKFIX>>11)&1)!=0)begin:g_rst_loc
      (* max_fanout = 1500 *) reg hp_q;   // the home pipe's whole control block is a synchronous reset (~10k endpoints): synthesis may replicate this copy (max_fanout), dont_touch could not
-     always @(posedge clk)begin hp_q<=rst_n;end
+     always @(posedge clk)begin hp_q<=rst_i;end
      assign rst_hp_n=hp_q;
-    end else begin:g_rst_loc0 assign rst_hp_n=rst_n; end
+    end else begin:g_rst_loc0 assign rst_hp_n=rst_i; end
     (* KEEP_HIERARCHY = "yes" *) tnca_home_pipe #(
         .MAINTENANCE(CACHE_MAINTENANCE), .FULL_LINE_TAG(!(NX==2 && NY==2)),
         .ADDR_W(SA_W), .LINE_BYTES(LINE_BYTES), .LINE_BITS(LINE_BITS),

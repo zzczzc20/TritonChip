@@ -4,7 +4,8 @@
 // carries no SLR assumptions. idle includes buffered requests and replies.
 `default_nettype none
 module tnca_line_link #(
- parameter SRC_W=2,TAG_W=3,STAGES=2
+ parameter SRC_W=2,TAG_W=3,STAGES=2,
+ parameter RSTD=0   // R42 clk3t (CLKFIX2 bit 30): the request queues' payload memories and the reply data registers are not reset (only the valid flags and pointers are); a reply datum is read only with its valid
 )(
  input wire clk,rst_n,
  input wire s_req_valid,output wire s_req_ready,input wire [63:0] s_req_addr,
@@ -34,13 +35,22 @@ module tnca_line_link #(
  assign occupied[STAGES]=m_rsp_valid;assign idle=!(|occupied);
  generate for(genvar s=0;s<STAGES;s=s+1)begin:g_stage
   wire [1:0] count;
-  tnca_fifo #(.W(QW),.DEPTH(2),.AW(1)) request(
+  tnca_fifo #(.W(QW),.DEPTH(2),.AW(1),.RSTD(RSTD)) request(
    .clk(clk),.rst_n(rst_n),.in_valid(valid[s]),.in_ready(ready[s]),.in_data(payload[s*QW+:QW]),
    .out_valid(valid[s+1]),.out_ready(ready[s+1]),.out_data(payload[(s+1)*QW+:QW]),.count(count));
   reg rv;reg [RW-1:0] rd;
-  always @(posedge clk)begin
-   if(!rst_n)begin rv<=0;rd<=0;end
-   else begin rv<=reply_valid[s+1];if(reply_valid[s+1])rd<=reply[(s+1)*RW+:RW];end
+  if(RSTD!=0)begin:g_rstd
+   // R42 clk3t RSTDATA: the datum register follows its valid only (no reset: 522 reset / enable loads a stage); zero at configuration, as the reset left it
+   initial rd={RW{1'b0}};
+   always @(posedge clk)begin
+    if(!rst_n)rv<=0;else rv<=reply_valid[s+1];
+    if(reply_valid[s+1])rd<=reply[(s+1)*RW+:RW];
+   end
+  end else begin:g_rst
+   always @(posedge clk)begin
+    if(!rst_n)begin rv<=0;rd<=0;end
+    else begin rv<=reply_valid[s+1];if(reply_valid[s+1])rd<=reply[(s+1)*RW+:RW];end
+   end
   end
   assign reply_valid[s]=rv;assign reply[s*RW+:RW]=rd;
   assign occupied[s]=(|count) || rv;

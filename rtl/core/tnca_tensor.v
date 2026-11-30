@@ -128,7 +128,23 @@ module tnca_tensor #(
     parameter TREQ_REG  = 0,
     // R42 clk2 (CLKFIX2 bit 14): the request stage with a skid entry (two entries; the walk's ready is a register, not the port's ready). Needs TREQ_REG. Same latency
     // and throughput as the one-entry stage; the port's ready no longer reaches the walk's enables (l_in_ready -> sr_data / sr_next: 348 endpoints at -0.54 ns in cand_Z).
-    parameter TREQ2     = 0
+    parameter TREQ2     = 0,
+    // R42 clk3t (CLKFIX2 bit 24, TXF_MULOP): the starting-address multiplier takes its operands from registers (c[p], s[p] for the position about to be
+    // multiplied, loaded a cycle ahead from the next value of t_mp), not through the position mux. The 64 x 64 product maps to a cascade of DSP
+    // blocks without internal registers; the mux (two LUT levels, 65 loads on t_mp) and the cascade (A -> M -> ALU x 3-4) were one path (link 1c:
+    // `t_mp_reg -> mul_q_reg`, DSP cell delay 3.82 ns). The registers are the DSP's A/B input registers. Cycle-exact: the operand register holds
+    // the same pair the mux would have shown in every S_TMUL cycle (S_TCHK loads the first position's pair).
+    parameter TXF_MULOP = 0,
+    // R42 clk3t (CLKFIX2 bit 25, TXF_BOXEL): the box element count's fold (S_DWAIT words 14-18, S_LDFOLD) multiplies by a registered factor (box_factor of the
+    // next step, computed a cycle ahead; the first step of a fold still reads dl_buf directly) and the product is a 21 x 9 multiply (a factor is 1..256 or the
+    // saturation value 2^20, so the wide product reduces to one DSP and a flag): link 1c `dl_word_reg -> dl_boxel_reg / box_mul_return2` 17-18 levels.
+    // Same dl_boxel value in every step (checked by tools/r42/clk3t/box_mul_check.py over the whole domain); no cycles.
+    parameter TXF_BOXEL = 0,
+    // R42 clk3t (CLKFIX2 bit 26, TXF_XLANE): the transposed write's destination row (register index and lane enables) from shifts and a masked compare, not
+    // a 32 x 32 multiply and 32-bit compares: a destination row is 4, 8 or 16 bytes (1-byte elements) or 8, 16, 32 bytes (16-bit), the geometry S_TCHK enforces
+    // (xrow_ok), so the row offset is the row index shifted by a per-transfer constant and the lane enables are a block compare. link 1c `x_q_reg / x_held_reg ->
+    // vw_lane_en_reg` 19 levels with a DSP multiply. Same values in every reachable state; no cycles.
+    parameter TXF_XLANE = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -769,9 +785,22 @@ module tnca_tensor #(
     wire        x_b = X8 && (t_esz == 3'd0);
     wire [3:0]  x_per_unit   = x_b ? 4'd8 : 4'd4;
     wire [31:0] x_drow_bytes = x_b ? t_b3 : (t_b3 << 1);
-    wire [31:0] x_ddst  = ((x_b ? (t_unit << 3) : (t_unit << 2)) + {28'd0, x_qe}) * x_drow_bytes;
-    wire [7:0]  x_vreg  = t_wbase + x_ddst[13:6];
-    wire [3:0]  x_lane0 = x_ddst[5:2];
+    wire [31:0] x_ddst_m  = ((x_b ? (t_unit << 3) : (t_unit << 2)) + {28'd0, x_qe}) * x_drow_bytes;
+    // R42 clk3t TXF_XLANE: S_TCHK has refused every transposed transfer whose destination row is not 4, 8 or 16 bytes (1-byte elements) or 8, 16, 32 bytes
+    // (16-bit elements), so x_drow_bytes is 2^x_lgd_q (x_lgd_q = 2..5, registered from t_b3 and the element size, constant from S_TMUL on) and x_qe is below
+    // x_per_unit (8 or 4) in every cycle that presents a write: the destination row's byte offset is the row index {unit, qe} shifted by x_lgd_q, and the
+    // lane enables are the lanes of its row: lane0 is a multiple of the lane count, so a lane is enabled when its index agrees with lane0 above the count.
+    reg  [2:0] x_lgd_q;
+    reg  [3:0] x_lmask_q;
+    always @(posedge clk) begin
+        x_lgd_q   <= (x_b ? 3'd0 : 3'd1) + (t_b3[4] ? 3'd4 : t_b3[3] ? 3'd3 : 3'd2);
+        x_lmask_q <= (x_b ? (t_b3[4] ? 4'b1100 : t_b3[3] ? 4'b1110 : 4'b1111)
+                          : (t_b3[4] ? 4'b1000 : t_b3[3] ? 4'b1100 : 4'b1110));
+    end
+    wire [11:0] x_idx   = x_b ? {t_unit[8:0], x_qe[2:0]} : {t_unit[9:0], x_qe[1:0]};
+    wire [11:0] x_dd    = x_idx << (x_lgd_q - 3'd2);     // bits 13:2 of the destination row's byte offset
+    wire [7:0]  x_vreg  = (TXF_XLANE != 0) ? (t_wbase + x_dd[11:4]) : (t_wbase + x_ddst_m[13:6]);
+    wire [3:0]  x_lane0 = (TXF_XLANE != 0) ? x_dd[3:0] : x_ddst_m[5:2];
     wire        xrow_ok = ((t_esz == 3'd1) || x_b) &&
                           ((t_b3 == 32'd4) || (t_b3 == 32'd8) || (t_b3 == 32'd16));
     reg  [VLEN-1:0]      x_lanes;
@@ -780,7 +809,9 @@ module tnca_tensor #(
     always @(*) begin
         x_lanes = {VLEN{1'b0}};
         for (xl = 0; xl < VLEN; xl = xl + 1)
-            if ((xl >= x_lane0) && (xl < x_lane0 + (x_drow_bytes >> 2)))
+            if (TXF_XLANE != 0) begin
+                if (((xl ^ {28'd0, x_lane0}) & {28'd0, x_lmask_q}) == 32'd0) x_lanes[xl] = 1'b1;
+            end else if ((xl >= x_lane0) && (xl < x_lane0 + (x_drow_bytes >> 2)))
                 x_lanes[xl] = 1'b1;
         x_data = {(VLEN*ELEN){1'b0}};
         if (HAS_XPOSE != 0) begin
@@ -1107,6 +1138,25 @@ module tnca_tensor #(
         end
     endfunction
 
+    // R42 clk3t TXF_BOXEL: box_mul for the factors box_factor returns (1..256, or 2^20 for an oversize block, or 0 for a zero block): p * f is a 21 x 9 product
+    // unless f is the saturation value, where the product is 0 for p = 0 and over 2^20 otherwise. Equal to box_mul on that domain.
+    function [20:0] box_mul2;
+        input [20:0] p;
+        input [20:0] f;
+        reg   [29:0] x;
+        begin
+            x = p * f[8:0];
+            if (f[20])                box_mul2 = (p != 21'd0) ? 21'h100000 : 21'd0;
+            else if (|x[29:20])       box_mul2 = 21'h100000;
+            else                      box_mul2 = {1'b0, x[19:0]};
+        end
+    endfunction
+    // The factor of the next fold step, registered: S_LDFOLD steps dl_word every cycle (next index dl_word + 1); S_DWAIT folds when a word's response arrives,
+    // and dl_word has been stable since the previous response (at least the S_DLOAD cycle between), its factor index being dl_word - 6 (words 14..18).
+    reg [20:0] bf_q;
+    always @(posedge clk)
+        bf_q <= box_factor((st == S_LDFOLD) ? (dl_word[2:0] + 3'd1) : (dl_word[2:0] - 3'd6));
+
     //==========================================================================
     // Geometry, on the normalised copy
     //==========================================================================
@@ -1181,7 +1231,19 @@ module tnca_tensor #(
         default: begin mul_c = t_c3; mul_s = t_s3; end
         endcase
     end
-    wire [63:0] mul_p = mul_c * mul_s;
+    // R42 clk3t TXF_MULOP: t_mp_d is the value t_mp takes at the next edge (S_TCHK loads the first position, S_TMUL steps it up to 4); the operand
+    // registers capture the pair of that position, so in every cycle they show the pair of the current t_mp.
+    wire [2:0] t_mp_d = (st == S_TCHK) ? (3'd5 - t_rank[2:0]) : ((st == S_TMUL && t_mp < 3'd4) ? (t_mp + 3'd1) : t_mp);
+    reg  [63:0] mo_c, mo_s;
+    always @(posedge clk) begin
+        case (t_mp_d)
+        3'd0: begin mo_c <= t_c0; mo_s <= t_s0; end
+        3'd1: begin mo_c <= t_c1; mo_s <= t_s1; end
+        3'd2: begin mo_c <= t_c2; mo_s <= t_s2; end
+        default: begin mo_c <= t_c3; mo_s <= t_s3; end
+        endcase
+    end
+    wire [63:0] mul_p = (TXF_MULOP != 0) ? (mo_c * mo_s) : (mul_c * mul_s);
     // R41 T2: the product is registered before it is added (t_mp -> t_acc
     // was the engine's deepest path after the xbuf family: mux, 64x64
     // multiply and 64-bit add in one cycle). One more S_TMUL cycle per
@@ -1437,6 +1499,7 @@ module tnca_tensor #(
                     // word 14 arrives: fold one dimension per word after that.
                     if (dl_word >= 5'd14 && dl_word <= 5'd18)
                         dl_boxel <= (dl_word == 5'd14) ? box_factor(3'd0)
+                                  : (TXF_BOXEL != 0) ? box_mul2(dl_boxel, bf_q)
                                                        : box_mul(dl_boxel, box_factor(dl_word[2:0] - 3'd6));
                     if (dl_word == 5'd31) st <= S_DPARSE;
                     else begin
@@ -1904,6 +1967,7 @@ module tnca_tensor #(
             // arrive: one dimension a step, from the words already in dl_buf.
             S_LDFOLD: begin
                 dl_boxel <= (dl_word == 5'd0) ? box_factor(3'd0)
+                          : (TXF_BOXEL != 0) ? box_mul2(dl_boxel, bf_q)
                                               : box_mul(dl_boxel, box_factor(dl_word[2:0]));
                 if (dl_word == 5'd4) st <= S_DPARSE;
                 else dl_word <= dl_word + 5'd1;

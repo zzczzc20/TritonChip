@@ -281,7 +281,7 @@ initial begin
         end
         wlen = 16 + rnd(17);
         // ---- an illegal geometry in one case of eight ----
-        cor = (rnd(8) == 0) ? 1 + rnd(10) : 0;
+        cor = (rnd(8) == 0) ? 1 + rnd(11) : 0;
         case (cor)
         1: bb[rnd(rank)] = (rnd(3) == 0) ? 0 : (rnd(2)) ? 257 + rnd(100) : 255 + rnd(3);       // 0, 257..356, 255 / 256 / 257
         2: begin for (j = 0; j < 5; j = j + 1) bb[j] = (rnd(3) == 0) ? 0 : (rnd(3) == 0) ? 65536 : (rnd(2) ? 256 : 1 + rnd(300)); end
@@ -292,6 +292,7 @@ initial begin
         7: begin bb[rnd(rank)] = 32'h40000000; end
         8: begin if (xp) bb[0] = 1 + rnd(20); else bb[rank-1] = bb[rank-1] + 1; end
         9: begin for (j = 0; j < rank; j = j + 1) bb[j] = (rnd(2) == 0) ? 256 : (rnd(2) ? 128 : 16 << rnd(4)); end     // several large legal block extents: the element count saturates at 2^20
+        11: begin if (rank >= 2) begin bb[0] = 0; bb[1 + rnd(rank - 1)] = (rnd(2)) ? 300 : 65536; end else bb[0] = 0; end     // a zero block followed by an oversize one: the element count stays 0 (saturation flag with p = 0)
         10: begin bb[rnd(rank)] = 256; end                                                                          // a block of exactly 256 (the largest legal one: factor 256)
         default: ;
         endcase

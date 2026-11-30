@@ -1,0 +1,112 @@
+kernel paths 72967 max slack captured 1.665
+
+slack < 1.0: 15319 endpoints; reset-rooted (<=1 level) 3888; >=3 logic levels 11367; 0-2 levels non-reset 64
+
+slack < 1.5: 52256 endpoints; reset-rooted (<=1 level) 7730; >=3 logic levels 38621; 0-2 levels non-reset 5905
+
+logic levels of kernel endpoints with slack < 1.0: {0: 1488, 1: 2439, 2: 25, 3: 115, 4: 249, 5: 130, 6: 606, 7: 122, 8: 786, 9: 1895, 10: 654, 11: 963, 12: 1546, 13: 1146, 14: 855, 15: 549, 16: 129, 17: 1151, 18: 296, 19: 143, 20: 16, 21: 12, 22: 4}
+
+logic-limited (>=3 levels) endpoints by endpoint block, slack < 1.0
+  u_core/u_txf                                                           n=  1488 worst=0.275 maxlvl=21 maxdpd=7.59
+  outside-tile:device/system/g_outlet[*].adapter/bus_address_reg[*][*]   n=  1265 worst=0.134 maxlvl= 9 maxdpd=7.79
+  u_core/u_vfpu                                                          n=  1094 worst=0.213 maxlvl=22 maxdpd=7.62
+  u_core/sb_s_reg[*]                                                     n=   636 worst=0.145 maxlvl=15 maxdpd=7.74
+  u_core/w_vdata_reg[*]                                                  n=   542 worst=0.226 maxlvl=16 maxdpd=7.55
+  u_core/sb_v_reg[*]                                                     n=   473 worst=0.216 maxlvl=16 maxdpd=7.57
+  u_core/g_lsu_hybrid.u_lsu                                              n=   428 worst=0.197 maxlvl=19 maxdpd=7.78
+  u_core/pc_reg[*][*]                                                    n=   382 worst=0.477 maxlvl=18 maxdpd=7.32
+  g_home_pipe.u_home_pipe/s3_wdata_reg[*]                                n=   279 worst=0.560 maxlvl= 8 maxdpd=6.97
+  outside-tile:device/system/g_outlet[*].adapter/address_reg[*][*]       n=   195 worst=0.773 maxlvl= 9 maxdpd=7.20
+  g_home_pipe.u_home_pipe/v_bits_reg[*]                                  n=   140 worst=0.309 maxlvl=12 maxdpd=7.19
+  g_home_pipe.u_home_pipe/d_bits_reg[*]                                  n=   138 worst=0.196 maxlvl=13 maxdpd=7.30
+  outside-tile:device/system/g_outlet[*].adapter/tag_reg[*][*]           n=   133 worst=0.134 maxlvl= 9 maxdpd=7.79
+  u_core/g_vrf_banked.u_vrf                                              n=   130 worst=0.402 maxlvl=19 maxdpd=7.43
+  g_home_pipe.u_home_pipe/ms_state_reg[*][*]                             n=   128 worst=0.208 maxlvl=15 maxdpd=7.67
+  u_core/sb_p_reg[*]                                                     n=   123 worst=0.334 maxlvl=14 maxdpd=7.47
+  g_home_pipe.u_home_pipe/wbq_addr_reg[*][*]                             n=   116 worst=0.421 maxlvl=11 maxdpd=7.17
+  u_core/u_mtx                                                           n=   102 worst=0.383 maxlvl=11 maxdpd=7.52
+  u_core/x_pc_reg[*]                                                     n=    97 worst=0.612 maxlvl=17 maxdpd=7.15
+  u_core/u_bar                                                           n=    82 worst=0.605 maxlvl=13 maxdpd=7.22
+  outside-tile:inst/device/control/cache_maint_size_reg[*]               n=    60 worst=0.574 maxlvl= 4 maxdpd=7.12
+  outside-tile:device/system/g_outlet[*].adapter/bound_q_reg[*]          n=    60 worst=0.815 maxlvl= 8 maxdpd=7.08
+  g_home_pipe.u_home_pipe/g_mreg.o_addr_reg[*]                           n=    58 worst=0.152 maxlvl=15 maxdpd=7.83
+  outside-tile:inst/device/control/cache_maint_base_reg[*]               n=    58 worst=0.575 maxlvl= 4 maxdpd=7.12
+  g_home_pipe.u_home_pipe/wbq_data_reg_0_3_406_419                       n=    51 worst=0.429 maxlvl=11 maxdpd=6.99
+  g_home_pipe.u_home_pipe/wbq_data_reg_0_3_322_335                       n=    51 worst=0.531 maxlvl=11 maxdpd=6.87
+  g_home_pipe.u_home_pipe/wbq_data_reg_0_3_434_447                       n=    50 worst=0.529 maxlvl=11 maxdpd=6.85
+  g_home_pipe.u_home_pipe/wbq_data_reg_0_3_420_433                       n=    50 worst=0.598 maxlvl=11 maxdpd=7.08
+  g_home_pipe.u_home_pipe/wbq_data_reg_0_3_336_349                       n=    49 worst=0.484 maxlvl=11 maxdpd=6.93
+  g_home_pipe.u_home_pipe/wbq_data_reg_0_3_364_377                       n=    48 worst=0.398 maxlvl=11 maxdpd=7.04
+
+logic-limited (>=3 levels) endpoints by endpoint block, slack < 1.5
+  u_core/u_txf                                                           n=  5848 worst=0.275 maxlvl=23 maxdpd=7.59
+  u_core/u_vfpu                                                          n=  3572 worst=0.213 maxlvl=23 maxdpd=7.62
+  outside-tile:device/system/g_outlet[*].adapter/bus_address_reg[*][*]   n=  3438 worst=0.134 maxlvl= 9 maxdpd=7.79
+  u_core/g_lsu_hybrid.u_lsu                                              n=  1551 worst=0.197 maxlvl=19 maxdpd=7.78
+  u_core/w_vdata_reg[*]                                                  n=  1426 worst=0.226 maxlvl=16 maxdpd=7.55
+  outside-tile:device/system/g_outlet[*].adapter/address_reg[*][*]       n=  1347 worst=0.773 maxlvl= 9 maxdpd=7.20
+  u_core/g_vrf_banked.u_vrf                                              n=  1225 worst=0.402 maxlvl=19 maxdpd=7.43
+  u_core/u_mtx                                                           n=  1011 worst=0.383 maxlvl=20 maxdpd=7.52
+  u_core/g_lsu_hybrid.command_reg[*]                                     n=   895 worst=1.393 maxlvl= 5 maxdpd=6.39
+  g_home_pipe.u_home_pipe/s3_wdata_reg[*]                                n=   790 worst=0.560 maxlvl= 9 maxdpd=6.97
+  u_core/sb_s_reg[*]                                                     n=   764 worst=0.145 maxlvl=15 maxdpd=7.74
+  u_core/sb_v_reg[*]                                                     n=   743 worst=0.216 maxlvl=16 maxdpd=7.57
+  u_core/pc_reg[*][*]                                                    n=   724 worst=0.477 maxlvl=18 maxdpd=7.32
+  g_home_pipe.u_home_pipe/ms_state_reg[*][*]                             n=   523 worst=0.208 maxlvl=15 maxdpd=7.67
+  g_home_pipe.u_home_pipe/same_reg[*][*]                                 n=   480 worst=0.849 maxlvl= 8 maxdpd=7.22
+  g_home_pipe.u_home_pipe/d_bits_reg[*]                                  n=   437 worst=0.196 maxlvl=13 maxdpd=7.30
+  u_core/u_bar                                                           n=   401 worst=0.605 maxlvl=13 maxdpd=7.22
+  outside-tile:device/system/g_outlet[*].adapter/q_wdata_reg[*]          n=   324 worst=0.920 maxlvl= 8 maxdpd=6.78
+  outside-tile:device/system/g_outlet[*].adapter/tag_reg[*][*]           n=   320 worst=0.134 maxlvl= 9 maxdpd=7.79
+  outside-tile:device/system/g_outlet[*].adapter/rsp_rdata_reg[*]        n=   230 worst=0.807 maxlvl= 7 maxdpd=6.65
+  g_home_pipe.u_home_pipe/v_bits_reg[*]                                  n=   206 worst=0.309 maxlvl=12 maxdpd=7.19
+  u_core/sb_p_reg[*]                                                     n=   191 worst=0.334 maxlvl=14 maxdpd=7.47
+  outside-tile:device/system/g_outlet[*].adapter/bound_q_reg[*]          n=   129 worst=0.815 maxlvl= 8 maxdpd=7.08
+  g_home_pipe.u_home_pipe/s3_cmp_reg[*]                                  n=   128 worst=0.713 maxlvl= 9 maxdpd=6.85
+  u_core/x_pc_reg[*]                                                     n=   127 worst=0.612 maxlvl=17 maxdpd=7.15
+  u_core/d_insn_reg[*]                                                   n=   127 worst=0.831 maxlvl=17 maxdpd=6.96
+  u_core/d_pc_reg[*]                                                     n=   126 worst=0.804 maxlvl=17 maxdpd=7.01
+  g_home_pipe.u_home_pipe/wbq_addr_reg[*][*]                             n=   124 worst=0.421 maxlvl=11 maxdpd=7.17
+  outside-tile:u_system/g_local_tmu.u_tmu/g_replica[*].local_tmu/tb_reg[ n=   121 worst=1.058 maxlvl=11 maxdpd=6.75
+  u_core/r_pc_reg[*]                                                     n=   114 worst=0.706 maxlvl=17 maxdpd=7.11
+
+<=1-level endpoints with slack<1.5 by startpoint cell:
+    5367 level0_i/ulp/tnca_u50_1/inst/reset_sync_reg[*]
+    1097 1/inst/device/system/shell/u_system/g_home_link[*].g_pipeline.g_rst_loc.lk_q_reg
+     277 _1/inst/device/system/shell/u_system/g_tile[*].u_tile/g_rst_core.rc_q_reg_rep__4
+     200 1/inst/device/system/shell/u_system/g_tile[*].u_tile/g_rst_core.rc_q_reg_rep__14
+     168 level0_i/ulp/tnca_u50_1/inst/device/system/g_outlet[*].g_rst_loc.ad_q_reg
+     154 _1/inst/device/system/shell/u_system/g_tile[*].u_tile/g_rst_core.rc_q_reg_rep__9
+     125 _1/inst/device/system/shell/u_system/g_tile[*].u_tile/g_rst_core.rc_q_reg_rep__5
+     105 /device/system/shell/u_system/g_tile[*].u_tile/u_core/u_mtx/g_wreg.direct_w2_reg
+     102 _1/inst/device/system/shell/u_system/g_tile[*].u_tile/g_rst_core.rc_q_reg_rep__8
+      84 1/inst/device/system/shell/u_system/g_tile[*].u_tile/g_rst_core.rc_q_reg_rep__39
+      68 nst/device/system/shell/u_system/g_tile[*].u_tile/g_home_pipe.g_rst_loc.hp_q_reg
+      66 1/inst/device/system/shell/u_system/g_tile[*].u_tile/g_rst_core.rc_q_reg_rep__17
+
+25 worst paths with >= 4 logic levels:
+  slack 0.134 lvl  9 dpd 7.79 logic 0.94 net 6.85  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> t/device/system/g_outlet[1].adapter/bus_address_reg[28][54]/CE
+  slack 0.134 lvl  9 dpd 7.79 logic 0.94 net 6.85  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> u50_1/inst/device/system/g_outlet[1].adapter/tag_reg[28][0]/CE
+  slack 0.145 lvl 14 dpd 7.74 logic 1.41 net 6.33  /shell/u_system/g_tile[2].u_tile/u_core/x_rctx_reg[1]_rep__4/C -> e/system/shell/u_system/g_tile[2].u_tile/u_core/sb_s_reg[18]/D
+  slack 0.151 lvl 14 dpd 7.64 logic 1.41 net 6.22  /shell/u_system/g_tile[2].u_tile/u_core/x_rctx_reg[1]_rep__4/C -> /system/shell/u_system/g_tile[2].u_tile/u_core/sb_s_reg[190]/D
+  slack 0.152 lvl 15 dpd 7.83 logic 1.49 net 6.34  g_tile[0].u_tile/g_home_pipe.u_home_pipe/wbq_addr_reg[3][21]/C -> tile[0].u_tile/g_home_pipe.u_home_pipe/g_mreg.o_addr_reg[11]/D
+  slack 0.173 lvl  9 dpd 7.73 logic 0.94 net 6.79  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> t/device/system/g_outlet[1].adapter/bus_address_reg[28][61]/CE
+  slack 0.196 lvl 12 dpd 7.30 logic 1.05 net 6.25  _system/g_tile[1].u_tile/g_home_pipe.u_home_pipe/a_rq_reg[3]/C -> tem/g_tile[1].u_tile/g_home_pipe.u_home_pipe/d_bits_reg[149]/D
+  slack 0.197 lvl  6 dpd 7.78 logic 0.82 net 6.96  /shell/u_system/g_tile[1].u_tile/u_cni/rsp_tag_reg[1]_rep__0/C -> re/g_lsu_hybrid.u_lsu/slow/g_unit[0].u/lane_rdata_reg[0][55]/D
+  slack 0.208 lvl 15 dpd 7.67 logic 1.57 net 6.11  g_tile[0].u_tile/g_home_pipe.u_home_pipe/wbq_addr_reg[3][21]/C -> _tile[0].u_tile/g_home_pipe.u_home_pipe/ms_state_reg[41][0]/CE
+  slack 0.208 lvl 15 dpd 7.67 logic 1.57 net 6.11  g_tile[0].u_tile/g_home_pipe.u_home_pipe/wbq_addr_reg[3][21]/C -> _tile[0].u_tile/g_home_pipe.u_home_pipe/ms_state_reg[41][1]/CE
+  slack 0.213 lvl 17 dpd 7.62 logic 3.15 net 4.47  _system/g_tile[1].u_tile/u_core/g_vrf_banked.x_vb_f_reg[312]/C -> ile/u_core/u_vfpu/g_fma[9].g_fx.g_ok.u_fma_x/g_c1.q_reg[134]/D
+  slack 0.216 lvl 15 dpd 7.57 logic 1.26 net 6.30  /system/shell/u_system/g_tile[1].u_tile/u_core/x_sa_fw_c_reg/C -> e/system/shell/u_system/g_tile[1].u_tile/u_core/sb_v_reg[69]/D
+  slack 0.221 lvl 17 dpd 7.62 logic 3.04 net 4.58  _system/g_tile[1].u_tile/u_core/g_vrf_banked.x_vb_f_reg[312]/C -> tile/u_core/u_vfpu/g_fma[9].g_fx.g_ok.u_fma_x/g_c1.q_reg[85]/D
+  slack 0.223 lvl 12 dpd 7.27 logic 1.00 net 6.27  _system/g_tile[1].u_tile/g_home_pipe.u_home_pipe/a_rq_reg[3]/C -> tem/g_tile[1].u_tile/g_home_pipe.u_home_pipe/d_bits_reg[158]/D
+  slack 0.225 lvl  9 dpd 7.69 logic 1.01 net 6.68  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> t/device/system/g_outlet[1].adapter/bus_address_reg[29][54]/CE
+  slack 0.226 lvl  9 dpd 7.55 logic 0.96 net 6.59  stem/shell/u_system/g_tile[1].u_tile/u_core/x_imm_reg[2]_rep/C -> stem/shell/u_system/g_tile[1].u_tile/u_core/w_vdata_reg[261]/D
+  slack 0.236 lvl  9 dpd 7.68 logic 0.98 net 6.70  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> t/device/system/g_outlet[1].adapter/bus_address_reg[20][54]/CE
+  slack 0.240 lvl 15 dpd 7.54 logic 1.26 net 6.28  /system/shell/u_system/g_tile[1].u_tile/u_core/x_sa_fw_c_reg/C -> e/system/shell/u_system/g_tile[1].u_tile/u_core/sb_v_reg[70]/D
+  slack 0.245 lvl  9 dpd 7.69 logic 0.98 net 6.70  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> t/device/system/g_outlet[1].adapter/bus_address_reg[20][55]/CE
+  slack 0.246 lvl  9 dpd 7.68 logic 1.00 net 6.68  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> t/device/system/g_outlet[1].adapter/bus_address_reg[27][54]/CE
+  slack 0.247 lvl 15 dpd 7.54 logic 1.21 net 6.32  /system/shell/u_system/g_tile[1].u_tile/u_core/x_sa_fw_c_reg/C -> /system/shell/u_system/g_tile[1].u_tile/u_core/sb_v_reg[160]/D
+  slack 0.251 lvl 14 dpd 7.62 logic 1.38 net 6.24  /shell/u_system/g_tile[2].u_tile/u_core/x_rctx_reg[1]_rep__4/C -> e/system/shell/u_system/g_tile[2].u_tile/u_core/sb_s_reg[22]/D
+  slack 0.257 lvl 15 dpd 7.53 logic 1.22 net 6.31  /system/shell/u_system/g_tile[1].u_tile/u_core/x_sa_fw_c_reg/C -> e/system/shell/u_system/g_tile[1].u_tile/u_core/sb_v_reg[71]/D
+  slack 0.258 lvl  9 dpd 7.68 logic 0.98 net 6.70  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> u50_1/inst/device/system/g_outlet[1].adapter/tag_reg[20][0]/CE
+  slack 0.259 lvl  9 dpd 7.67 logic 0.93 net 6.74  _u50_1/inst/device/system/g_outlet[1].adapter/q_addr_reg[19]/C -> u50_1/inst/device/system/g_outlet[1].adapter/tag_reg[24][0]/CE

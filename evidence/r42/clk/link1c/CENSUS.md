@@ -1,0 +1,12 @@
+# Link 1c census (routed full-device checkpoint, 125 MHz request, WNS +0.016 ns)
+
+Domain: routed Vivado (post-route timing of the real three-core image; not board data). `census.tcl` lists, per endpoint, the worst setup path with slack < 2.5 ns (250,000 paths, the 250k worst of the whole device; 72,967 are in the kernel clock `clk_kernel_00_unbuffered_net`, the rest in DMA / HBM / GT clocks of the shell; the kernel-domain list is complete down to slack 1.665 ns). The raw `paths.csv` (89 MB) stays on the x86 host (`~/r42clk/link1c_125/census/paths.csv`); the scripts `census_an*.py` produce the four summaries here.
+
+Reading rules. The tool stopped optimizing at WNS >= 0 (v++ `Skipping all physical synthesis optimizations`), so the placement is relaxed: on the worst paths cell (logic) delay is only 1.0-1.5 ns and net delay 6-7 ns. Path counts at a smaller period therefore overstate what a tighter target breaks. Cell delay cannot be relaxed away: summary 3 gives the placement-independent view (cell delay + (levels + 1) x 0.12 / 0.20 ns of net).
+
+Findings.
+1. 48,880 of 72,967 near-critical kernel endpoints are inside a tile, 17,519 outside (shell/NI/system: HBM outlet adapter, device control, TMU, dispatch, links), 5,611 in the mesh; only 33 cross tiles (SLR crossings are not the limiter).
+2. Kernel-domain endpoints below slack d (would fail at period 8.0 - d): 1,252 (7.5 ns), 5,735 (7.25), 15,319 (7.0 ns, 143 MHz), 29,859 (6.75), 52,256 (6.5 ns, 154 MHz). Of the 15,319 at 7.0: 3,888 are reset-rooted (<= 1 level, mostly `reset_sync_reg` fan-out, 5.4k endpoints below 1.5 ns), 11,367 have >= 3 logic levels, spread over the transfer engine, vector FPU, LSU, scoreboard (`sb_s/sb_v`), home pipe, VRF and the HBM outlet adapter (`bus_address_reg` CE).
+3. Placement-independent floor: no path has more than 3.82 ns of cell delay; 3,270 endpoints have >= 3.0 ns. With 0.12 ns per net nothing exceeds 6.5 ns; with 0.20 ns per net 803 endpoints exceed 7.0 ns (143 MHz) and 3,505 exceed 6.5 ns (154 MHz), all in two cones:
+   - vector FPU multiplier stage `u_core/g_vrf_banked.x_vb_f_reg -> u_vfpu/g_fma[*].g_fx.g_ok.u_fma_x/g_c1.q_reg` (2,877 endpoints, 17 levels, cell <= 3.51 ns, floor <= 7.11) and the XLS float converter `u_cvt/p0_* -> u_vfpu/dly_v_reg` (about 110 endpoints, 21-23 levels, floor <= 7.33);
+   - transfer engine `u_txf`: `t_mp_reg -> mul_q_reg DSP` (cell 3.82 ns, DSP without internal pipeline registers), `dl_word_reg -> dl_boxel_reg / box_mul_return2 DSP B`, `x_q_reg / x_held_reg -> vw_lane_en_reg` (18-19 levels, floor <= 7.56).

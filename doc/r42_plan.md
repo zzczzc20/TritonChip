@@ -665,7 +665,7 @@ point that passed is never replaced; the replaced failure stays in the output): 
 | `clk_kernel_00` (125 MHz, 8.000 ns) | WNS +0.060 ns, 1,023,138 endpoints, 0 failing |
 | CLB LUT / reg / BRAM / URAM / DSP (whole device, shell included) | 916,582 (70.3 %) / 462,104 (17.7 %) / 417 (20.7 %) / 72 (7.5 %) / 818 (9.1 %) |
 | SLR crossings | SLR1<->SLR2 9,831 of 23,040 (42.7 %), SLR0<->SLR1 15,798 of 23,040 (68.6 %) |
-| wall time | 8.0 h, 2026-11-30 09:24 UTC to 17:24 UTC (x86 shared with a foreign Vivado job; the earlier links took about 3 h 40 min) |
+| wall time | 8.0 h, 2026-11-30 09:24 UTC to 17:24 UTC (the earlier links took about 3 h 40 min; synthesis 2 h 07 min, implementation 5 h 49 min; the longer implementation is not analyzed) |
 
 Reading. (1) The clk / clk2 fixes work at the image level: run-3 closed at 100 MHz, this image closes at 125 MHz with the tool stopping at zero slack (`Skipping all physical synthesis optimizations` at WNS >= 0), so the true floor is below 8.0 ns and is unknown from this run. The tile OOC screen (about 6.0 ns) times a derate of 1.375-1.5 gave 8.4-9.0 ns; the image beat that prediction. (2) On the TLM (S145 2.448 at 125 MHz for the shipped RTL, memory time fixed in ns) this image's own model value is about 2.6x over R41 once LF (1.065) is counted. Board data is the only basis; this is a model number. (3) 3.5x still needs about 150-155 MHz plus the area bundle: this run does not say whether the tool could close 150 MHz; the per-endpoint census below does.
 

@@ -1,0 +1,11 @@
+u_core/u_txf/box_mul22 AREG=1 BREG=0 MREG=0 PREG=0
+u_core/u_txf/pp_hl0 AREG=1 BREG=1 MREG=0 PREG=1
+u_core/u_txf/pp_hl0__0 AREG=0 BREG=1 MREG=0 PREG=0
+u_core/u_txf/pp_hl_reg AREG=0 BREG=1 MREG=0 PREG=1
+u_core/u_txf/pp_lh0 AREG=1 BREG=1 MREG=0 PREG=1
+u_core/u_txf/pp_lh0__0 AREG=1 BREG=1 MREG=0 PREG=0
+u_core/u_txf/pp_lh_reg AREG=1 BREG=1 MREG=0 PREG=1
+u_core/u_txf/pp_ll0 AREG=1 BREG=1 MREG=0 PREG=0
+u_core/u_txf/pp_ll0__0 AREG=1 BREG=1 MREG=0 PREG=0
+u_core/u_txf/pp_ll_reg AREG=1 BREG=1 MREG=0 PREG=1
+u_core/u_txf/pp_ll_reg__0 AREG=1 BREG=1 MREG=0 PREG=1

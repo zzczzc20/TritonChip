@@ -33,10 +33,9 @@ foreach spec $specs {
         }
     }
 }
-puts $fh "\n== the 25 nets with the most loads"
-set nets [get_nets -hier -filter {TYPE == SIGNAL}]
+puts $fh "\n== the 25 nets with the most loads (nets with more than 300 pins)"
 set lst {}
-foreach n $nets { lappend lst [list [llength [get_pins -quiet -leaf -of_objects $n -filter {DIRECTION == IN}]] $n] }
+foreach n [get_nets -hier -filter {TYPE == SIGNAL && FLAT_PIN_COUNT > 300}] { lappend lst [list [get_property FLAT_PIN_COUNT $n] $n] }
 foreach e [lrange [lsort -integer -decreasing -index 0 $lst] 0 24] { puts $fh "  [lindex $e 0] [lindex $e 1]" }
 close $fh
 puts DONE

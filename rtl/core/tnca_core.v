@@ -135,7 +135,7 @@ module tnca_core #(
     //     bit 26 transfer engine: the transposed write's destination row from shifts and a masked compare, no multiplier (tnca_tensor TXF_XLANE)
     //     bit 27 transfer engine: the starting-address product kept as three 32 x 32 partial products (tnca_tensor TXF_MULSPLIT; needs bit 24)
     //     bit 28 (tnca_multicore_axi) HBM outlet adapter: the slot arrays load into the first free slot every cycle (tnca_line_axi FREE_WR)
-    //     bit 29 (tnca_tile, tnca_mesh, tnca_multicore_axi) second reset tier: one copy of the root reset per tile, the mesh links on their router's copy, one per outlet link
+    //     bit 29 (tnca_tile, tnca_mesh, tnca_multicore_axi) second reset tier: one copy of the root reset per tile, one per mesh node for its links, one per outlet link
     //     bit 30 (links, tile NI) RSTDATA: payload memories and data registers of the link queues / network-interface response registers carry no reset enable
     parameter CLKFIX2        = 0,
     //   LSU_INFLIGHT (R39-08) 2: two load/store units behind the one port

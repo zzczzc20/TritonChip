@@ -15,6 +15,18 @@ Domains used in every number: **sim** = iverilog on thor (`tb/core/tb_txf_clk3t.
 
 Bit 27 `TXF_MULSPLIT` (needs bit 24): the product register of that multiplier holds the three partial products of the low 64 bits (a_l b_l, and the low 32 bits of a_l b_h and a_h b_l; each a 32 x 32 multiply that maps to a two-block DSP cascade where the 64 x 64 product was a cascade of four blocks) and the S_TMUL add takes them in one three-operand add; same stage, same cycles (algebraic identity, checked on 2 x 10^6 random and corner operand pairs and by the lockstep bench). The odometer / store-prefetch cones of clk2's section 8 are not built (not in the census list). Parameters threaded: `tnca_core` -> `tnca_tensor` (`TXF_MULOP`, `TXF_BOXEL`, `TXF_XLANE`, `TXF_MULSPLIT`), `tnca_multicore_axi` -> `tnca_line_axi` (`FREE_WR`), `tnca_top` -> `tnca_mesh` (`RST_LINK`, `RSTD`), the links and the tile (`CLKFIX2[29]`, `CLKFIX2[30]` read directly).
 
+## 1. Diagnosis of the transfer-engine cones (OOC routed checkpoint of R42-clk's U21 screen: final mask, 5.6 ns, 2.5 ns port delays; `evidence/r42/clk3t/diag_u21_p56/`)
+
+`report_timing` between the census' register families on `~/r42_clk_out/tscr_u21_p56/routed.dcp` (the tile of the shipped final candidate), worst path of each:
+
+| cone | start -> end | levels | cell / net (ns) | path (ns) | slack at 5.6 |
+|---|---|--:|---|--:|--:|
+| (a) address multiplier | `t_mp_reg[0]` (fanout 65) -> LUT6 + LUT3 (position mux, 1.0 + 0.8 ns of net) -> `mul_p__4` DSP A input -> DSP_A_B_DATA, PREADD, MULT, M_DATA, ALU, OUTPUT -> `mul_p__5` ALU/OUTPUT (PCIN) -> `mul_p__6` ALU/OUTPUT -> `mul_q_reg[10]__4` | 12 | 3.23 / 2.57 | 5.80 | -0.223 |
+| (b) box element count | `dl_word_reg[0]` -> 5 LUT levels (`dl_word - 6`, factor select from `dl_buf` words 11-13, `j >= rank`, `b > 256`) -> `box_mul_return2__1` DSP -> `__2` DSP (21 x 21 product in two blocks, no input / M register) -> 4 LUT levels (saturate compare, mux) -> `dl_boxel_reg[9]` | 17 | 3.10 / 2.76 | 5.86 | -0.276 (the same factor mux into the DSP B inputs: 18 levels, -0.295) |
+| (c) transposed lane enables | `x_q_reg[2]` -> `x_qe` -> `(t_unit << 2/3) + x_qe` -> 32 x 32 DSP multiply by `x_drow_bytes` (`x_ddst`) -> 4 CARRY8 (the 32-bit `x_lane0 + (x_drow_bytes >> 2)`) -> LUT levels -> `vw_lane_en_reg[10]` | 21 | 3.39 / 2.26 | 5.65 | -0.067 |
+
+The 64 x 64 product maps to a cascade of four DSP48E2 blocks with no A / B / M register: the position mux and the cascade (A -> M -> ALU, then three ALU stages through PCIN) were one cycle. Other `u_txf` families in the same screen with a path above 5.15 ns (all 2,504 endpoints, `txf_families_u21_p56.txt`): `vw_rctx_reg -> vw_data_reg` 731 endpoints (the VRF write-port arbitration `vw_ready` -> `vw_hold`, 7 levels, 0.79 ns cell, 4.97 ns of net; the engine's own next-state registers `t_i*`, `t_P*`, `ls_*`, `cm_cnt` hang off the same signal), `l_in_ready -> sr_data` 391 (clk2 bit 14, not in the mask), `t_unit -> st_prev` 112. Those are not the census' cell-delay cones (their floor is below 6.5 ns) and are not touched here.
+
 ## 5. The reset protocol with bits 29 and 30 (what is assumed, what was checked)
 
 Structure. `tnca_multicore_hbm_xo`: `ap_rst_n` -> `reset_sync[1:0]` (asserts asynchronously, releases two clocks after `ap_rst_n`) = `rst_n`, the root. Every reset in the design is synchronous (`if (!rst_n)`), so a registered copy of the root is a pure delay: any leaf sees the same pulse the root saw, `d` clocks later, whatever its length (one clock is enough; `tb_rstd_lock` drives 1-6 clock pulses mid-traffic).

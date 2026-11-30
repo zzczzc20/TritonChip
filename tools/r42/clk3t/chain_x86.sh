@@ -2,6 +2,7 @@
 # chain_x86.sh  (x86 host, tree ~/r42_clk3t) -- my Vivado jobs one after the other (never two at a time), each started only when MemAvailable >= 12 GB:
 #   0. wait for the reference screen tscr_base_p52 to end (it was started by hand: the shipped final candidate's tile at 5.2 ns, 2.5 ns port delays)
 #   1. t1_syn   tile synthesis, CLKFIX 268435455 / CLKFIX2 = 16327 + bits 24-26            (queue_t1_syn.txt)
+#   1b. synth_cones.tcl on t1_syn (post-synthesis levels / DSP flags of the three cones)
 #   2. tscr_t1_p52  tile screen of t1_syn at 5.2 ns with port delays
 #   3. t2_syn   tile synthesis with bits 24-26 + 29 + 30 (synth only: the netlist fan-out of the tile's reset)    (queue_t2_syn.txt)
 #   4. mesh_c3_base / mesh_c3_new  synthesis of the mesh wrapper (root reset fan-out)     (queue_mesh.txt)
@@ -38,6 +39,9 @@ fanout() { # NAME SPEC...   (the netlist is $OUT/NAME/synth.dcp, or an absolute 
 while ! grep -q "end tscr_base_p52" $OUT/run.log; do sleep 30; done
 echo "$(date -u +%T) base screen ended, chain starts" >> $OUT/chain.log
 job queue_t1_syn.txt 1
+guard; echo "$(date -u +%T) start synth_cones t1_syn" >> $OUT/chain.log
+( cd $OUT && nice -n 5 vivado -mode batch -nojournal -nolog -source $C2ROOT/tools/r42/clk3t/ooc/synth_cones.tcl -tclargs $OUT/t1_syn/synth.dcp $OUT/cones_t1_syn > $OUT/cones_t1_syn.log 2>&1 )
+echo "$(date -u +%T) end synth_cones t1_syn" >> $OUT/chain.log
 guard; echo "$(date -u +%T) start tscr_t1_p52" >> $OUT/chain.log
 bash tools/r42/clk2/c2_tilejob.sh tscr_t1_p52 "PERIOD=5.2" $OUT/t1_syn/synth.dcp 0
 echo "$(date -u +%T) end tscr_t1_p52" >> $OUT/chain.log

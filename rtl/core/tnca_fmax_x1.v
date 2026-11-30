@@ -26,7 +26,10 @@
 module tnca_fmax_x1 #(
     // X1K 1 (CLKFIX2 bit 18): the multiplier path's exponent sum e_a + e_b is also registered in R (kab_m_q) and the unit-product path takes e_a + 127 - (e_c + 127) = e_a - e_c
     // (the constants cancel), so the exponent chain starts from one operand mux and one carry chain instead of a mux, an adder and a three-operand carry chain
-    parameter X1K = 0
+    parameter X1K = 0,
+    // X1F 1 (CLKFIX2 bit 19): the multiplier operand registers are plain fabric flip-flops (dont_touch, no DSP48E2 A / B register), so that placement can put them between the VRF's
+    // block RAMs and the DSP columns instead of at the DSP: the hidden-bit decode in R and the DSP path in X share the long wire
+    parameter X1F = 0
 ) (
     input  wire         clk,
     input  wire         rst_n,
@@ -51,15 +54,22 @@ module tnca_fmax_x1 #(
     // ---- R-stage decode (registered every cycle, like the operand registers)
     wire [7:0]  pa_e = a_pre[30:23], pb_e = b_pre[30:23], pc_e = c_pre[30:23];
     wire [22:0] pa_f = a_pre[22:0],  pb_f = b_pre[22:0],  pc_f = c_pre[22:0];
-    reg  [23:0] ma_r, mb_r;                       // multiplier operands {~e0, fraction}
+    wire [23:0] ma_r, mb_r;                       // multiplier operands {~e0, fraction}
+    generate
+        if (X1F != 0) begin : g_mf
+            (* dont_touch = "true" *) reg [23:0] ma_f, mb_f;
+            always @(posedge clk) begin ma_f <= {(pa_e != 8'd0), pa_f}; mb_f <= {(pb_e != 8'd0), pb_f}; end
+            assign ma_r = ma_f; assign mb_r = mb_f;
+        end else begin : g_md
+            reg [23:0] ma_d, mb_d;                // synchronous reset: no merge with x_va_f / x_vb_f, absorbed as the DSP48E2 A / B registers
+            always @(posedge clk)
+                if (!rst_n) begin ma_d <= 24'd0; mb_d <= 24'd0; end
+                else begin ma_d <= {(pa_e != 8'd0), pa_f}; mb_d <= {(pb_e != 8'd0), pb_f}; end
+            assign ma_r = ma_d; assign mb_r = mb_d;
+        end
+    endgenerate
     reg         a_e0_q, a_fz_q, a_ff_q, b_e0_q, b_fz_q, b_ff_q, c_e0_q, c_fz_q, c_ff_q;
     always @(posedge clk) begin
-        if (!rst_n) begin
-            ma_r <= 24'd0; mb_r <= 24'd0;
-        end else begin
-            ma_r <= {(pa_e != 8'd0), pa_f};
-            mb_r <= {(pb_e != 8'd0), pb_f};
-        end
         a_e0_q <= (pa_e == 8'd0); a_fz_q <= (pa_f == 23'd0); a_ff_q <= (pa_e == 8'hff);
         b_e0_q <= (pb_e == 8'd0); b_fz_q <= (pb_f == 23'd0); b_ff_q <= (pb_e == 8'hff);
         c_e0_q <= (pc_e == 8'd0); c_fz_q <= (pc_f == 23'd0); c_ff_q <= (pc_e == 8'hff);

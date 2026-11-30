@@ -72,6 +72,7 @@ module tnca_vector_fpu #(
     //               pfpctl (R stage), and the stage's logic is restructured (parallel exponent chain, one four-way select behind the multiplier). Zero cycles,
     //               the same FmaAligned word bit for bit; needs UNITP 1 and the area FMA stages with separate multiply and align (FMA_IMPL / 16 % 16 >= 8)
     parameter       X1R   = 0,
+    parameter       X1F   = 0,    // CLKFIX2 bit 19 (with X1R): multiplier operand registers as fabric flip-flops (tnca_fmax_x1 X1F)
     //   CVTL 1      the float-to-float converters (tnca_cvt2_xls, as with CVT2) take private operand and mode registers loaded from the R stage's values (pa, pmod)
     //               instead of x_va_f / x_mod (47 loads, a 1.7 ns net to the converter in the tile screen), and their output goes into a register of their own
     //               (cvt_q) instead of through the delay line's select into dly_v[1]; the result select behind the registers picks cvt_q in the cycle the
@@ -358,7 +359,7 @@ module tnca_vector_fpu #(
                     tnca_fmax_fma u_bad (.FCUTS_needs_the_area_fma_stages(1'b1));
                 end else begin : g_ok
                     tnca_fmax_fma #(.CUTS(FCUTS), .SHIFT(((((FMA_IMPL / 16) % 16)) / 4) % 2),
-                                    .XLS_ALIGN((((((FMA_IMPL / 16) % 16)) / 8) % 2) ? 0 : 1), .UNITP(UNITP), .X1R(X1R)) u_fma_x (
+                                    .XLS_ALIGN((((((FMA_IMPL / 16) % 16)) / 8) % 2) ? 0 : 1), .UNITP(UNITP), .X1R(X1R), .X1F(X1F)) u_fma_x (
                         .clk(clk), .rst_n(rst_n),
                         .a((UNITP != 0) ? a[g] : fa[g]), .b((UNITP != 0) ? b[g] : fb[g]), .c(fc[g]),
                         .sub_c(f_sub), .mul_only(f_mul), .ftz(ftz),

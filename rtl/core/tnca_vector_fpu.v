@@ -65,7 +65,13 @@ module tnca_vector_fpu #(
     //   CVT2 1      the converters run in two stages from the instruction's own operands (tnca_cvt2_xls, tnca_cvt_int_p): two cycles of
     //               logic inside FP_LAT 2 instead of one behind a register (zero cycles; FP_LAT 2 only)
     parameter       UNITP = 0,
-    parameter       CVT2  = 0
+    parameter       CVT2  = 0,
+    // R42 clk3v (CLKFIX2 bit 16; 0 = as it was):
+    //   X1R 1       the first FMA stage (multiplier, product select, alignment) is tnca_fmax_x1: the operand decode (hidden bit, zero / all-ones flags, multiplier
+    //               operand registers for the DSP48E2, copies of x_fpctl) is registered in front of the operand registers from their D inputs pa / pb / pc /
+    //               pfpctl (R stage), and the stage's logic is restructured (parallel exponent chain, one four-way select behind the multiplier). Zero cycles,
+    //               the same FmaAligned word bit for bit; needs UNITP 1 and the area FMA stages with separate multiply and align (FMA_IMPL / 16 % 16 >= 8)
+    parameter       X1R   = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -90,6 +96,13 @@ module tnca_vector_fpu #(
     //   [3] vf.mul                       (ignore the addend)
     //   [4] an FP reduction (is_red_mc); not read since R41 (red_active)
     input  wire [4:0]               fpctl,
+
+    // X1R: the operand registers' D inputs (the R stage's operand values), r_fpctl and its load enable (!stall_front); not read with X1R 0
+    input  wire [VLEN*ELEN-1:0]     pa,
+    input  wire [VLEN*ELEN-1:0]     pb,
+    input  wire [VLEN*ELEN-1:0]     pc,
+    input  wire [4:0]               pfpctl,
+    input  wire                     pctl_en,
 
     // multi-cycle control (reductions only)
     output wire                     is_multicycle,
@@ -296,6 +309,12 @@ module tnca_vector_fpu #(
         end
     endgenerate
 
+    generate
+        if (X1R != 0 && (FCUTS == 4'b0000 || UNITP == 0)) begin : g_x1r_bad
+            tnca_fmax_x1 u_bad (.X1R_needs_FCUTS_and_UNITP(1'b1));
+        end
+    endgenerate
+
     wire [ELEN-1:0] fma_y [0:VLEN-1];
     wire [ELEN-1:0] fma_yo [0:VLEN-1];   // R42 clk2 FOREG: fma_y through one more register (FP_LAT counts it)
     generate
@@ -307,11 +326,14 @@ module tnca_vector_fpu #(
                     tnca_fmax_fma u_bad (.FCUTS_needs_the_area_fma_stages(1'b1));
                 end else begin : g_ok
                     tnca_fmax_fma #(.CUTS(FCUTS), .SHIFT(((((FMA_IMPL / 16) % 16)) / 4) % 2),
-                                    .XLS_ALIGN((((((FMA_IMPL / 16) % 16)) / 8) % 2) ? 0 : 1), .UNITP(UNITP)) u_fma_x (
+                                    .XLS_ALIGN((((((FMA_IMPL / 16) % 16)) / 8) % 2) ? 0 : 1), .UNITP(UNITP), .X1R(X1R)) u_fma_x (
                         .clk(clk), .rst_n(rst_n),
                         .a((UNITP != 0) ? a[g] : fa[g]), .b((UNITP != 0) ? b[g] : fb[g]), .c(fc[g]),
                         .sub_c(f_sub), .mul_only(f_mul), .ftz(ftz),
-                        .a_u(fa[g]), .sel_u(red_active || fpctl[0]), .y(fma_y[g]));
+                        .a_u(fa[g]), .sel_u(red_active || fpctl[0]),
+                        .a_pre(pa[g*ELEN +: ELEN]), .b_pre(pb[g*ELEN +: ELEN]), .c_pre(pc[g*ELEN +: ELEN]), .ctl_pre(pfpctl[3:0]), .ctl_en(pctl_en),
+                        .ctl_chk(fpctl[3:0]), .c_l(c[g]), .acc_a(acc[(2*g) % VLEN]), .acc_c(acc[(2*g+1) % VLEN]), .red(red_active),
+                        .y(fma_y[g]));
                 end
             end else begin : g_fl
                 tnca_fp32_fma #(.LAT(FL), .IMPL(FMA_IMPL)) u_fma (

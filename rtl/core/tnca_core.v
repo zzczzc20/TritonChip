@@ -124,6 +124,10 @@ module tnca_core #(
     //     bit 7  vector FPU: SFU operand select registered (tnca_sfu XREG; +1 cycle per SFU pass)
     //     bit 8  vector FPU: the multiplier takes the operand registers as they are, vf.add/sub/reduction products from tnca_fmax_unitp (UNITP; 0 cycles; area FMA stages)
     //     bit 9  vector FPU: the converters in two stages from the instruction's own operands (CVT2; 0 cycles; FP latency 2 only)
+    //     bit 16 vector FPU (R42 clk3v, tnca_vector_fpu X1R, tnca_fmax_x1): the first FMA stage with the operand decode registered in front of the operand registers
+    //            (hidden bit and zero / all-ones flags, DSP operand registers, x_fpctl copies) and a restructured exponent chain and product select; 0 cycles;
+    //            needs bit 8 (UNITP), the banked register file and the area FMA stages with separate multiply / align (FMA_IMPL / 16 % 16 >= 8)
+    //     bit 17 banked register file (R42 clk3v SELREP): every vector lane of the operand mux (of_v0/1/2) has its own copy of the response select (dont_touch, tnca_selcopy); 0 cycles
     //     bit 14 transfer engine: the request stage has a skid entry (tnca_tensor TREQ2; needs bit 12; 0 cycles over bit 12)
     //     bit 12 transfer engine: register stage at the memory request port (tnca_tensor TREQ_REG; +1 cycle of request latency, no throughput loss)
     //     bit 10 (tnca_top, no effect inside the core) TMU: per-slice input registers in front of the write arbiter (+1 cycle per MMIO register write)
@@ -665,6 +669,7 @@ module tnca_core #(
     wire [63:0]          sb3_raw, sb4_raw, sb5_raw;
     wire [VLEN*ELEN-1:0] va_data, vb_data, vc_data;
     wire [VLEN*ELEN-1:0] fpu_va, fpu_vb, fpu_vc;   // R41 T2: the FPU's copy (banked file)
+    wire [VLEN*ELEN-1:0] fpu_pa, fpu_pb, fpu_pc;   // R42 clk3v: the D inputs of the operand registers (the R stage's operand values; CLKFIX2[16], banked file)
 
     // Declared here rather than beside the units that drive them. A
     // forward-referenced net inside a generate block becomes an implicit
@@ -953,6 +958,9 @@ module tnca_core #(
         assign fpu_va = va_data;   // R41 T2: no separate copy here
         assign fpu_vb = vb_data;
         assign fpu_vc = vc_data;
+        assign fpu_pa = {VLEN*ELEN{1'b0}};   // R42 clk3v: X1R needs the banked file (the operands are read in R)
+        assign fpu_pb = {VLEN*ELEN{1'b0}};
+        assign fpu_pc = {VLEN*ELEN{1'b0}};
     end else begin : g_vrf_banked
 
         //----------------------------------------------------------------
@@ -1026,9 +1034,31 @@ module tnca_core #(
         // A forwarded source is used in the cycle it is forwarded and is not held: if the instruction cannot leave R
         // that cycle the source is read from the bank in the next one (its producer has written by then), so the
         // holding registers of_d* keep their single input, the bank response.
-        wire [VW-1:0] of_v0 = of_fwd[0] ? w_vdata : (of_arrive_rsp[0] ? vrf_rsp_data[0*VW +: VW] : of_d0);
-        wire [VW-1:0] of_v1 = of_fwd[1] ? w_vdata : (of_arrive_rsp[1] ? vrf_rsp_data[1*VW +: VW] : of_d1);
-        wire [VW-1:0] of_v2 = of_fwd[2] ? w_vdata : (of_arrive_rsp[2] ? vrf_rsp_data[2*VW +: VW] : of_d2);
+        // R42 clk3v (CLKFIX2[17] SELREP): the response select of each source (of_arrive_rsp, three flops through one LUT) drives 1026 loads (the 512 mux bits
+        // of the operand register and the holding register's enable) with a 4.4 ns net in the tile screen; with SELREP every vector lane of the operand mux has its own
+        // copy of the select (dont_touch, one LUT3 each from the same three flops). The mux then reads the same value, only the net is short: 0 cycles.
+        wire [VLEN*3-1:0] of_sel_l;
+        genvar sl, sk, nl, ol;
+            if (CLKFIX2[17] != 0) begin : g_selrep
+                for (sl = 0; sl < VLEN; sl = sl + 1) begin : g_l
+                    for (sk = 0; sk < 3; sk = sk + 1) begin : g_k
+                        (* dont_touch = "true" *) tnca_selcopy u_sel (.a(of_acc_q[sk]), .b(pf_tag[sk]), .c(adv_q), .o(of_sel_l[sl*3+sk]));
+                    end
+                end
+            end else begin : g_nosel
+                for (nl = 0; nl < VLEN; nl = nl + 1) begin : g_l
+                    assign of_sel_l[nl*3 +: 3] = of_arrive_rsp;
+                end
+            end
+        wire [VW-1:0] of_v0, of_v1, of_v2;
+            for (ol = 0; ol < VLEN; ol = ol + 1) begin : g_ofv
+                assign of_v0[ol*ELEN +: ELEN] = of_fwd[0] ? w_vdata[ol*ELEN +: ELEN] : (of_sel_l[ol*3+0] ? vrf_rsp_data[0*VW + ol*ELEN +: ELEN] : of_d0[ol*ELEN +: ELEN]);
+                assign of_v1[ol*ELEN +: ELEN] = of_fwd[1] ? w_vdata[ol*ELEN +: ELEN] : (of_sel_l[ol*3+1] ? vrf_rsp_data[1*VW + ol*ELEN +: ELEN] : of_d1[ol*ELEN +: ELEN]);
+                assign of_v2[ol*ELEN +: ELEN] = of_fwd[2] ? w_vdata[ol*ELEN +: ELEN] : (of_sel_l[ol*3+2] ? vrf_rsp_data[2*VW + ol*ELEN +: ELEN] : of_d2[ol*ELEN +: ELEN]);
+            end
+        assign fpu_pa = of_v0;
+        assign fpu_pb = of_v1;
+        assign fpu_pc = of_v2;
 
         always @(posedge clk) begin
             if (!rst_n) begin
@@ -1668,11 +1698,12 @@ module tnca_core #(
         (r_func == `TNCA_VF_ADD) || (r_func == `TNCA_VF_SUB)};
     reg  [4:0] x_fpctl;
 
-    tnca_vector_fpu #(.VLEN(VLEN), .ELEN(ELEN), .LW(LW), .FP_LAT(FP_LAT_X), .FMA_IMPL(FMA_IMPL), .FCUTS(VF_FCUTS), .FOREG(CLKFIX2[5]), .CVTP(CLKFIX2[3] && CLKFIX2[4] && CLKFIX2[5]), .SFUX(CLKFIX2[7]), .UNITP(CLKFIX2[8]), .CVT2(CLKFIX2[9]),
+    tnca_vector_fpu #(.VLEN(VLEN), .ELEN(ELEN), .LW(LW), .FP_LAT(FP_LAT_X), .FMA_IMPL(FMA_IMPL), .FCUTS(VF_FCUTS), .FOREG(CLKFIX2[5]), .CVTP(CLKFIX2[3] && CLKFIX2[4] && CLKFIX2[5]), .SFUX(CLKFIX2[7]), .UNITP(CLKFIX2[8]), .CVT2(CLKFIX2[9]), .X1R(CLKFIX2[16]),
                       .SFU_LAT(SFU_LAT), .SFU_LANES(SFU_LANES), .HAS_SFU(HAS_SFU)) u_vfpu (
         .clk(clk), .rst_n(rst_n),
         .major(x_major), .func(x_func), .mod(x_mod), .mask(lane_mask),
         .va(fpu_va), .vb(fpu_vb), .vc(fpu_vc), .fpctl(x_fpctl),
+        .pa(fpu_pa), .pb(fpu_pb), .pc(fpu_pc), .pfpctl(r_fpctl), .pctl_en(!stall_front),
         .is_multicycle(fpu_multicycle),
         .start(x_is_fp && fpu_multicycle && !x_kill),
         .busy(fpu_busy), .red_busy_o(fpu_red_busy), .done(fpu_done),

@@ -1,0 +1,212 @@
+//==============================================================================
+// tnca_fmax_x1 -- stage A + B of the binary32 FMA with the operand decode moved in front of the operand register (R42 clk3v, CLKFIX2 bit 16)
+//
+// The function is tnca_fmax_alignp(p_d, c, sub_c, mul_only, ftz), p_d = sel_u ? tnca_fmax_unitp(a_u, ftz) : tnca_fmax_mul(a, b, ftz), with
+// the operand selects of tnca_vector_fpu (UNITP 1) inside: bit for bit the same 150-bit FmaAligned word. Zero cycles: the registers added here
+// load, every cycle and from the same value, exactly what the operand registers x_va_f / x_vb_f / x_vc_f load (the R stage's `of_v*`), so
+// what they hold is a function of those registers' contents (checked in simulation by tnca_vector_fpu).
+//
+// Why: the vector FPU's first stage was the longest path of the tile screen (17 logic levels, 5.98 ns at a 5.6 ns target, the
+// "multiplier stage"). Its worst paths ran operand exponent -> zero detect -> hidden bit -> the two DSP48E2 -> product select / shift ->
+// unit-product select -> swap select -> staged right shifter, and operand exponent -> three carry chains -> shift amount -> shifter.
+//   1. The decode of each lane operand (exponent zero, fraction zero, exponent all ones: 9 bits per lane) and the multiplier operand
+//      registers {hidden bit, fraction} are registered in R (`*_pre` is the operand register's D input); the registers of the multiplier
+//      operands sit in this module with the multiplier so that the DSP48E2 can take them as its A and B registers. They have a
+//      synchronous reset so that synthesis cannot merge them with x_va_f / x_vb_f (which feed other logic).
+//   2. The lane controls (vf.add select, vf.mul select, subtract, mul-only) are private copies of x_fpctl (same load enable).
+//   3. The exponent chain is computed in parallel instead of in series: the two signed differences from one three-operand sum each, the
+//      shift amount clamped on both and selected by the sign; shift select and exponent field early, from the flags.
+//   4. After the DSP the product mantissa passes ONE four-way select (product << 0, << 1, << 2 or the "early" operand) instead of the zero /
+//      double-shift select, the unit-product select and the swap select in series: the select code and the early operand (c, or the unit
+//      product, or zero) do not depend on the product.
+// A reduction level takes its operands from the accumulator (acc_a, acc_c) through the same selects as before; their flags are decoded
+// combinationally here.
+//==============================================================================
+`default_nettype none
+module tnca_fmax_x1 (
+    input  wire         clk,
+    input  wire         rst_n,
+    // the operand registers' D inputs (R stage) and the load enable of x_fpctl
+    input  wire [31:0]  a_pre,
+    input  wire [31:0]  b_pre,
+    input  wire [31:0]  c_pre,
+    input  wire [3:0]   ctl_pre,        // r_fpctl[3:0] = {vf.mul (ignore the addend), subtract the addend, vf.mul (addend zero), vf.add / vf.sub}
+    input  wire         ctl_en,         // !stall_front
+    input  wire [3:0]   ctl_chk,        // x_fpctl[3:0], read by the simulation check only
+    // the operand registers' contents (lane slices of x_va_f, x_vb_f, x_vc_f)
+    input  wire [31:0]  a_l,
+    input  wire [31:0]  b_l,
+    input  wire [31:0]  c_l,
+    // reduction operands (acc[2i], acc[2i+1]) and the reduction select
+    input  wire [31:0]  acc_a,
+    input  wire [31:0]  acc_c,
+    input  wire         red,
+    input  wire         ftz,
+    output wire [149:0] out
+);
+    // ---- R-stage decode (registered every cycle, like the operand registers)
+    wire [7:0]  pa_e = a_pre[30:23], pb_e = b_pre[30:23], pc_e = c_pre[30:23];
+    wire [22:0] pa_f = a_pre[22:0],  pb_f = b_pre[22:0],  pc_f = c_pre[22:0];
+    reg  [23:0] ma_r, mb_r;                       // multiplier operands {~e0, fraction}
+    reg         a_e0_q, a_fz_q, a_ff_q, b_e0_q, b_fz_q, b_ff_q, c_e0_q, c_fz_q, c_ff_q;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            ma_r <= 24'd0; mb_r <= 24'd0;
+        end else begin
+            ma_r <= {(pa_e != 8'd0), pa_f};
+            mb_r <= {(pb_e != 8'd0), pb_f};
+        end
+        a_e0_q <= (pa_e == 8'd0); a_fz_q <= (pa_f == 23'd0); a_ff_q <= (pa_e == 8'hff);
+        b_e0_q <= (pb_e == 8'd0); b_fz_q <= (pb_f == 23'd0); b_ff_q <= (pb_e == 8'hff);
+        c_e0_q <= (pc_e == 8'd0); c_fz_q <= (pc_f == 23'd0); c_ff_q <= (pc_e == 8'hff);
+    end
+    reg add_q, mul_q, sub_q, monly_q;             // copies of x_fpctl[0], [1], [2], [3]
+    always @(posedge clk)
+        if (ctl_en) {monly_q, sub_q, mul_q, add_q} <= ctl_pre;
+
+`ifndef SYNTHESIS
+    // the registers above hold what the operand registers hold (same D input, same enable); not checked in the two cycles after a reset
+    reg arm1, arm2;
+    always @(posedge clk) begin
+        arm1 <= rst_n; arm2 <= arm1;
+        if (arm2 && rst_n) begin
+            if ({ma_r, mb_r} !== {(a_l[30:23] != 8'd0), a_l[22:0], (b_l[30:23] != 8'd0), b_l[22:0]})
+                $display("FAIL tnca_fmax_x1 assert @%0t: the multiplier operand registers differ from the operand registers (a %h b %h)", $time, a_l, b_l);
+            if ({a_e0_q, a_fz_q, a_ff_q, b_e0_q, b_fz_q, b_ff_q, c_e0_q, c_fz_q, c_ff_q} !==
+                {(a_l[30:23] == 8'd0), (a_l[22:0] == 23'd0), (a_l[30:23] == 8'hff), (b_l[30:23] == 8'd0), (b_l[22:0] == 23'd0), (b_l[30:23] == 8'hff),
+                 (c_l[30:23] == 8'd0), (c_l[22:0] == 23'd0), (c_l[30:23] == 8'hff)})
+                $display("FAIL tnca_fmax_x1 assert @%0t: the operand flag registers differ from the operand registers (a %h b %h c %h)", $time, a_l, b_l, c_l);
+            if ({monly_q, sub_q, mul_q, add_q} !== ctl_chk)
+                $display("FAIL tnca_fmax_x1 assert @%0t: the control copies differ from x_fpctl (%b against %b)", $time, {monly_q, sub_q, mul_q, add_q}, ctl_chk);
+        end
+    end
+`endif
+
+    wire f_sub  = ~red & sub_q;
+    wire f_mul  = ~red & monly_q;                 // mul_only
+    wire sel_u  = red | add_q;                    // the product is a * 1.0 (vf.add, vf.sub, reduction level)
+
+    // ---- reduction operand flags
+    wire acc_a_e0 = (acc_a[30:23] == 8'd0), acc_a_fz = (acc_a[22:0] == 23'd0), acc_a_ff = (acc_a[30:23] == 8'hff);
+    wire acc_c_e0 = (acc_c[30:23] == 8'd0), acc_c_fz = (acc_c[22:0] == 23'd0), acc_c_ff = (acc_c[30:23] == 8'hff);
+
+    // ---- product class: multiplier path (a_l * b_l) and unit-product path (a_u * 1.0, a_u = red ? acc_a : a_l)
+    wire a_zero  = a_e0_q & (a_fz_q | ftz);
+    wire b_zero  = b_e0_q & (b_fz_q | ftz);
+    wire a_inf   = a_ff_q & a_fz_q,  b_inf = b_ff_q & b_fz_q;
+    wire a_nan   = a_ff_q & ~a_fz_q, b_nan = b_ff_q & ~b_fz_q;
+    wire m_zero  = a_zero | b_zero;
+    wire itz     = (a_inf & b_zero) | (b_inf & a_zero);
+    wire m_inf   = (a_inf | b_inf) & ~itz;
+    wire m_nan   = a_nan | b_nan | itz;
+    wire m_sp    = a_l[31] ^ b_l[31];
+    wire [1:0] m_dbl = {1'b0, a_e0_q} + {1'b0, b_e0_q};
+
+    wire        ua_e0 = red ? acc_a_e0 : a_e0_q;
+    wire        ua_fz = red ? acc_a_fz : a_fz_q;
+    wire        ua_ff = red ? acc_a_ff : a_ff_q;
+    wire        ua_s  = red ? acc_a[31] : a_l[31];
+    wire [7:0]  ua_e  = red ? acc_a[30:23] : a_l[30:23];
+    wire [22:0] ua_f  = red ? acc_a[22:0] : a_l[22:0];
+    wire u_zero  = ua_e0 & (ua_fz | ftz);
+    wire u_inf   = ua_ff & ua_fz;
+    wire u_nan   = ua_ff & ~ua_fz;
+
+    wire p_zero = sel_u ? u_zero : m_zero;
+    wire p_inf  = sel_u ? u_inf  : m_inf;
+    wire p_nan  = sel_u ? u_nan  : m_nan;
+    wire sp     = sel_u ? ua_s   : m_sp;
+    wire [7:0] e1 = ua_e;                          // a's exponent for both paths (the multiplier path has red = 0, so ua_e = a_l's)
+    wire [7:0] e2 = sel_u ? 8'd127 : b_l[30:23];
+
+    // unit product mantissa: a_zero ? 0 : ({1'b0, {~e0, fa, 23'd0}} << e0)
+    wire [46:0] pu_raw = {~ua_e0, ua_f, 23'd0};
+    wire [47:0] pu     = u_zero ? 48'd0 : ({1'b0, pu_raw} << ua_e0);
+
+    // ---- the addend: c = red ? acc_c : add ? b : mul ? 0 : c
+    wire c_b   = ~red & add_q;
+    wire c_0   = ~red & ~add_q & mul_q;
+    wire [31:0] cc = red ? acc_c : (c_b ? b_l : (c_0 ? 32'd0 : c_l));
+    wire c_e0 = red ? acc_c_e0 : (c_b ? b_e0_q : (c_0 ? 1'b1 : c_e0_q));
+    wire c_fz = red ? acc_c_fz : (c_b ? b_fz_q : (c_0 ? 1'b1 : c_fz_q));
+    wire c_ff = red ? acc_c_ff : (c_b ? b_ff_q : (c_0 ? 1'b0 : c_ff_q));
+    wire sc   = cc[31] ^ f_sub;
+    wire [7:0]  ec = cc[30:23];
+    wire [22:0] fc = cc[22:0];
+    wire c_zero = (c_e0 & (c_fz | ftz)) | f_mul;
+    wire c_inf  = c_ff & c_fz & ~f_mul;
+    wire c_nan  = c_ff & ~c_fz & ~f_mul;
+    wire [23:0] mc = c_zero ? 24'd0 : (c_e0 ? {fc, 1'b0} : {1'b1, fc});
+
+    // ---- exponent chain: kab = e1 + e2, kcb = ec + 127, dexp = kab - kcb, d_neg = (kab < kcb), shamt = min(|dexp|, 80)
+    wire [11:0] kab = {4'b0, e1} + {4'b0, e2};
+    wire [11:0] d1  = {4'b0, e1} + {4'b0, e2} + {4'b1111, ~ec} + 12'd3970;      // kab - (ec + 127)     (-(ec+127) = ~ec + 1 - 127)
+    wire [11:0] d2  = {4'b0, ec} + {4'b1111, ~e1} + {4'b1111, ~e2} + 12'd129;    // (ec + 127) - kab     (-e1 = ~e1 + 1, -e2 = ~e2 + 1)
+    wire d_neg = d1[11];
+    wire [7:0] sh1 = (d1[8:0] > 9'd80) ? 8'd80 : d1[7:0];
+    wire [7:0] sh2 = (d2[8:0] > 9'd80) ? 8'd80 : d2[7:0];
+    wire [7:0] shamt = d_neg ? sh2 : sh1;
+    wire shift_c = c_zero ? 1'b1 : (p_zero ? 1'b0 : ~d_neg);
+
+    wire [11:0] xp = kab - 12'd254;
+    wire [11:0] xc = {4'b0, ec} - 12'd127;
+    wire [11:0] exp_common = shift_c ? xp : xc;
+    wire s_big   = shift_c ? sp : sc;
+    wire s_small = shift_c ? sc : sp;
+    wire inf_minus_inf = p_inf & c_inf & (sp != sc);
+    wire nan_res  = p_nan | c_nan | inf_minus_inf;
+    wire inf_res  = p_inf | c_inf;
+    wire inf_sign = p_inf ? sp : sc;
+
+    // ---- the multiplier (operands are the registers above) and the four-way select of the product mantissa
+    wire [47:0] raw = ma_r * mb_r;
+    wire [47:0] c48 = {1'b0, mc, 23'd0};
+    // small operand = shift_c ? c48 : pm,  big operand = shift_c ? pm : c48,  pm = sel_u ? pu : (p_zero ? 0 : raw << m_dbl)
+    wire pm_early  = sel_u | p_zero;
+    wire [1:0] sm_code = (shift_c | pm_early) ? 2'd3 : m_dbl;
+    wire [1:0] bg_code = (~shift_c | pm_early) ? 2'd3 : m_dbl;
+    wire [47:0] sm_early = shift_c ? c48 : (sel_u ? pu : 48'd0);
+    wire [47:0] bg_early = shift_c ? (sel_u ? pu : 48'd0) : c48;
+    wire [49:0] raw_x = {raw, 2'b00};              // raw_x[i + 2] = raw[i]; indexes below 0 read zero
+    reg  [47:0] small48, big_hi;
+    integer k;
+    always @(*) begin
+        for (k = 0; k < 48; k = k + 1) begin
+            case (sm_code)
+            2'd0: small48[k] = raw_x[k + 2];
+            2'd1: small48[k] = raw_x[k + 1];
+            2'd2: small48[k] = raw_x[k];
+            default: small48[k] = sm_early[k];
+            endcase
+            case (bg_code)
+            2'd0: big_hi[k] = raw_x[k + 2];
+            2'd1: big_hi[k] = raw_x[k + 1];
+            2'd2: big_hi[k] = raw_x[k];
+            default: big_hi[k] = bg_early[k];
+            endcase
+        end
+    end
+
+    // staged right shift of {small48, 32'b0} by shamt (0..80), the dropped bits OR-ed into sticky as they go (as tnca_fmax_alignp)
+    wire [79:0] v0 = {small48, 32'd0};
+    wire        l6 = shamt[6] & (|v0[63:0]);
+    wire [79:0] v1 = shamt[6] ? (v0 >> 64) : v0;
+    wire        l5 = shamt[5] & (|v1[31:0]);
+    wire [79:0] v2 = shamt[5] ? (v1 >> 32) : v1;
+    wire        l4 = shamt[4] & (|v2[15:0]);
+    wire [79:0] v3 = shamt[4] ? (v2 >> 16) : v2;
+    wire        l3 = shamt[3] & (|v3[7:0]);
+    wire [79:0] v4 = shamt[3] ? (v3 >> 8) : v3;
+    wire        l2 = shamt[2] & (|v4[3:0]);
+    wire [79:0] v5 = shamt[2] ? (v4 >> 4) : v4;
+    wire        l1 = shamt[1] & (|v5[1:0]);
+    wire [79:0] v6 = shamt[1] ? (v5 >> 2) : v5;
+    wire        l0 = shamt[0] & v6[0];
+    wire [79:0] v7 = shamt[0] ? (v6 >> 1) : v6;
+    wire        sticky_al = l6 | l5 | l4 | l3 | l2 | l1 | l0;
+    wire [79:0] small_sh = v7;
+
+    assign out = {small_sh, big_hi, sticky_al, s_big, s_small, sp, sc, exp_common,
+                  nan_res, inf_res, inf_sign, f_mul, ftz};
+endmodule
+`default_nettype wire

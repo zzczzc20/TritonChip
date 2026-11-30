@@ -1157,9 +1157,14 @@ module tnca_tensor #(
     endfunction
     // The factor of the next fold step, registered: S_LDFOLD steps dl_word every cycle (next index dl_word + 1); S_DWAIT folds when a word's response arrives,
     // and dl_word has been stable since the previous response (at least the S_DLOAD cycle between), its factor index being dl_word - 6 (words 14..18).
+    // ldf_q: the previous cycle was S_LDWAIT or S_LDFOLD, i.e. this cycle is an S_LDFOLD cycle (set from the state a cycle earlier, so the factor select is a flop, not logic on `st`: in the first
+    // routed screen `st -> bf_q` was a 4 ns-of-net path). It is 0 in every word-walk fold cycle (S_DLOAD / S_DWAIT follow S_IDLE or each other).
+    reg        ldf_q;
     reg [20:0] bf_q;
-    always @(posedge clk)
-        bf_q <= box_factor((st == S_LDFOLD) ? (dl_word[2:0] + 3'd1) : (dl_word[2:0] - 3'd6));
+    always @(posedge clk) begin
+        ldf_q <= (st == S_LDWAIT) || (st == S_LDFOLD);
+        bf_q  <= box_factor(ldf_q ? (dl_word[2:0] + 3'd1) : (dl_word[2:0] - 3'd6));
+    end
 
     //==========================================================================
     // Geometry, on the normalised copy
@@ -1235,15 +1240,24 @@ module tnca_tensor #(
         default: begin mul_c = t_c3; mul_s = t_s3; end
         endcase
     end
-    // R42 clk3t TXF_MULOP: t_mp_d is the value t_mp takes at the next edge (S_TCHK loads the first position, S_TMUL steps it up to 4); the operand
-    // registers capture the pair of that position, so in every cycle they show the pair of the current t_mp.
-    wire [2:0] t_mp_d = (st == S_TCHK) ? (3'd5 - t_rank[2:0]) : ((st == S_TMUL && t_mp < 3'd4) ? (t_mp + 3'd1) : t_mp);
+    // R42 clk3t TXF_MULOP: the operand registers capture the pair of the position t_mp will have in the next cycle. The select is a registered one-hot (mps_q), not logic on the
+    // state and `t_mp`: in the first routed screen of this bit `st -> DSP input` (4 levels, 5.1 ns of net) replaced `t_mp -> DSP chain` as the worst path of the cone.
+    // mps_q is loaded in S_TSETUP with the one-hot of the first multiplied position (5 - rank, at most 3: a rank-1 transfer multiplies nothing and shows position 3, as the old mux's default did)
+    // and steps up one position in S_TCHK and in every S_TMUL cycle (stopping at 3): during S_TCHK it selects the first position, during S_TMUL cycle k the position of cycle k + 1,
+    // which is min(t_mp + 1, 4) clamped to the pair of position 3 -- the pair the old mux showed for t_mp = 3 and 4.
+    reg  [3:0]  mps_q;
+    always @(posedge clk) begin
+        if (st == S_TSETUP)
+            mps_q <= (d_rank[t_desc] >= 8'd5) ? 4'b0001 : (d_rank[t_desc] == 8'd4) ? 4'b0010 : (d_rank[t_desc] == 8'd3) ? 4'b0100 : 4'b1000;
+        else if (st == S_TCHK || st == S_TMUL)
+            mps_q <= mps_q[3] ? mps_q : (mps_q << 1);
+    end
     reg  [63:0] mo_c, mo_s;
     always @(posedge clk) begin
-        case (t_mp_d)
-        3'd0: begin mo_c <= t_c0; mo_s <= t_s0; end
-        3'd1: begin mo_c <= t_c1; mo_s <= t_s1; end
-        3'd2: begin mo_c <= t_c2; mo_s <= t_s2; end
+        case (mps_q)
+        4'b0001: begin mo_c <= t_c0; mo_s <= t_s0; end
+        4'b0010: begin mo_c <= t_c1; mo_s <= t_s1; end
+        4'b0100: begin mo_c <= t_c2; mo_s <= t_s2; end
         default: begin mo_c <= t_c3; mo_s <= t_s3; end
         endcase
     end

@@ -1,0 +1,26 @@
+# gates of tnca_router_sel (R42 tnca_mesh.v change), thor, 2026-11-30 (sim)
+mesh (ROUTER_FAST 0) exit 0 3 PASS
+mesh ROUTER_FAST 1:
+PASS tb/noc/tb_mesh.v:257: $finish called at 39436000 (1ps) 
+PASS tb/noc/tb_mesh.v:257: $finish called at 39436000 (1ps) 
+PASS tb/noc/tb_mesh.v:257: $finish called at 40356000 (1ps) 
+CLKFIX=0 CLKFIX2=0 t10_mesh: cycles=18591 PASS 
+CLKFIX=0 CLKFIX2=0 t24_amo_mesh: cycles=1488 PASS 
+CLKFIX=0 CLKFIX2=2048 t10_mesh: cycles=18591 PASS 
+CLKFIX=0 CLKFIX2=2048 t24_amo_mesh: cycles=1488 PASS 
+CLKFIX=0 CLKFIX2=16327 t10_mesh: 
+CLKFIX=0 CLKFIX2=16327 t24_amo_mesh: 
+CLKFIX=268435455 CLKFIX2=0 t10_mesh: cycles=18591 PASS 
+CLKFIX=268435455 CLKFIX2=0 t24_amo_mesh: cycles=1489 PASS 
+CLKFIX=268435455 CLKFIX2=16327 t10_mesh: 
+CLKFIX=268435455 CLKFIX2=16327 t24_amo_mesh: 
+DONE
+
+CLKFIX=0 CLKFIX2=15360 t10_mesh: cycles=18591 PASS 
+CLKFIX=0 CLKFIX2=15360 t24_amo_mesh: cycles=1488 PASS 
+CLKFIX=268435455 CLKFIX2=15360 t10_mesh: cycles=18591 PASS 
+CLKFIX=268435455 CLKFIX2=15360 t24_amo_mesh: cycles=1489 PASS 
+DONE
+
+# elaboration names (x86, synth_design -rtl, tnca_mesh NX=3 NY=1, RST_LOC 1, LINK_STAGES 1): g_y[0].g_x[0..2].u_r and g_y[0].g_x[0].g_v[0].g_e.link/g_stage[0].queue present for ROUTER_FAST 0 and 1
+# placement hook (flow/fpga/place_r40_multicore.tcl, router name tolerated g_rf.u_r) on the synthesized kernel netlist of the failed link1b_118 (CLKFIX2 16327): HOOK_OK, 80 R40_PLACEMENT lines

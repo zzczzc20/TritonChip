@@ -9,6 +9,51 @@
 // any Y hop, and both coordinates are in range by construction.
 //==============================================================================
 
+// tnca_router_sel -- tnca_router (FAST = 0) or tnca_router_fast (FAST = 1) behind one module boundary, so the instance name in the mesh is
+// the same for both (R42 clk2 bit 11 had put the router in generate blocks, which renamed it for every image, FAST = 0 included).
+module tnca_router_sel #(
+    parameter XW        = 2,
+    parameter YW        = 2,
+    parameter PAYLOAD_W = 144,
+    parameter NV        = 2,
+    parameter DEPTH     = 4,
+    parameter AW        = 2,
+    parameter X_HERE    = 0,
+    parameter Y_HERE    = 0,
+    parameter FAST      = 0
+) (
+    input  wire                        clk,
+    input  wire                        rst_n,
+    input  wire [5*NV-1:0]             in_valid,
+    output wire [5*NV-1:0]             in_ready,
+    input  wire [5*NV*(XW+YW+PAYLOAD_W)-1:0] in_flit,
+    output wire [5*NV-1:0]             out_valid,
+    input  wire [5*NV-1:0]             out_ready,
+    output wire [5*NV*(XW+YW+PAYLOAD_W)-1:0] out_flit
+);
+    generate
+        if (FAST != 0) begin : g_f
+            tnca_router_fast #(
+                .XW(XW), .YW(YW), .PAYLOAD_W(PAYLOAD_W), .NV(NV),
+                .DEPTH(DEPTH), .AW(AW), .X_HERE(X_HERE), .Y_HERE(Y_HERE)
+            ) u_core (
+                .clk(clk), .rst_n(rst_n),
+                .in_valid(in_valid), .in_ready(in_ready), .in_flit(in_flit),
+                .out_valid(out_valid), .out_ready(out_ready), .out_flit(out_flit)
+            );
+        end else begin : g_b
+            tnca_router #(
+                .XW(XW), .YW(YW), .PAYLOAD_W(PAYLOAD_W), .NV(NV),
+                .DEPTH(DEPTH), .AW(AW), .X_HERE(X_HERE), .Y_HERE(Y_HERE)
+            ) u_core (
+                .clk(clk), .rst_n(rst_n),
+                .in_valid(in_valid), .in_ready(in_ready), .in_flit(in_flit),
+                .out_valid(out_valid), .out_ready(out_ready), .out_flit(out_flit)
+            );
+        end
+    endgenerate
+endmodule
+
 module tnca_mesh #(
     parameter NX        = 2,
     parameter NY        = 2,
@@ -63,10 +108,13 @@ module tnca_mesh #(
                     assign rst_r_n = rst_n;
                 end
 
-                if (ROUTER_FAST != 0) begin : g_rf
-                tnca_router_fast #(
+                // The router instance keeps the name u_r directly under g_x[]: flow/fpga/place_r40_multicore.tcl
+                // finds it as u_system/u_mesh/g_y[].g_x[].u_r, so the ROUTER_FAST choice sits inside tnca_router_sel
+                // (a generate block around the instance would rename it to g_rb.u_r / g_rf.u_r and the placement
+                // hook would refuse the image).
+                tnca_router_sel #(
                     .XW(XW), .YW(YW), .PAYLOAD_W(PAYLOAD_W), .NV(NV),
-                    .DEPTH(DEPTH), .AW(AW), .X_HERE(x), .Y_HERE(y)
+                    .DEPTH(DEPTH), .AW(AW), .X_HERE(x), .Y_HERE(y), .FAST(ROUTER_FAST)
                 ) u_r (
                     .clk(clk), .rst_n(rst_r_n),
                     .in_valid (r_in_valid [NODE*NC +: NC]),
@@ -76,21 +124,6 @@ module tnca_mesh #(
                     .out_ready(r_out_ready[NODE*NC +: NC]),
                     .out_flit (r_out_flit [NODE*NC*FW +: NC*FW])
                 );
-                end else begin : g_rb
-                tnca_router #(
-                    .XW(XW), .YW(YW), .PAYLOAD_W(PAYLOAD_W), .NV(NV),
-                    .DEPTH(DEPTH), .AW(AW), .X_HERE(x), .Y_HERE(y)
-                ) u_r (
-                    .clk(clk), .rst_n(rst_r_n),
-                    .in_valid (r_in_valid [NODE*NC +: NC]),
-                    .in_ready (r_in_ready [NODE*NC +: NC]),
-                    .in_flit  (r_in_flit  [NODE*NC*FW +: NC*FW]),
-                    .out_valid(r_out_valid[NODE*NC +: NC]),
-                    .out_ready(r_out_ready[NODE*NC +: NC]),
-                    .out_flit (r_out_flit [NODE*NC*FW +: NC*FW])
-                );
-
-                end
 
                 for (v = 0; v < NV; v = v + 1) begin : g_v
                     localparam integer LC = NODE*NC + P_LOCAL*NV + v;

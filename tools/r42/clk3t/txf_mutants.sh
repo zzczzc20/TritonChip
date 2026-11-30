@@ -12,12 +12,12 @@ open(out,'w').write(s.replace(old,new,1))
 PY
   [ $? -eq 0 ] || { echo "MUTANT-SETUP-FAIL $1"; return; }
   res=""
-  for LN in 0 1; do
-    iverilog -g2012 -Irtl/common -s tb_txf_clk3t -Ptb_txf_clk3t.LINE=$LN -Ptb_txf_clk3t.TXF=15 -Ptb_txf_clk3t.NCMD=200 -o $O/m_$1_$LN.vvp tb/core/tb_txf_clk3t.v $O/m_$1.v sim_ref_tmp/tnca_tensor_ref.v > $O/m_$1_$LN.build 2>&1 || { echo "MUTANT-BUILD-FAIL $1"; return; }
-    out=$(nice -n 19 timeout 1200 vvp $O/m_$1_$LN.vvp 2>&1 | grep -E "TXF LOCK PASS|LOCK:|FATAL|differ|timeout" | head -1)
-    case "$out" in *"TXF LOCK PASS"*) res="$res [line=$LN survived]";; *) res="$res [line=$LN killed: $(echo $out | cut -c1-80)]";; esac
-    rm -f $O/m_$1_$LN.vvp
-  done
+  for LN in 0 1; do for SD in 1 2; do
+    iverilog -g2012 -Irtl/common -s tb_txf_clk3t -Ptb_txf_clk3t.LINE=$LN -Ptb_txf_clk3t.TXF=15 -Ptb_txf_clk3t.SEED=$SD -Ptb_txf_clk3t.NCMD=300 -o $O/m_${name}_${LN}$SD.vvp tb/core/tb_txf_clk3t.v $O/m_$name.v sim_ref_tmp/tnca_tensor_ref.v > $O/m_${name}_${LN}$SD.build 2>&1 || { echo "MUTANT-BUILD-FAIL $name"; return; }
+    out=$(nice -n 19 timeout 1800 vvp $O/m_${name}_${LN}$SD.vvp 2>&1 | grep -E "TXF LOCK PASS|LOCK:|FATAL|differ|timeout" | head -1)
+    case "$out" in *"TXF LOCK PASS"*) res="$res [line=$LN seed=$SD survived]";; *) res="$res [line=$LN seed=$SD killed: $(echo $out | cut -c1-70)]"; break 2;; esac
+    rm -f $O/m_${name}_${LN}$SD.vvp
+  done; done
   case "$res" in *killed*) echo "KILLED $1:$res";; *) echo "SURVIVED $1 (the bench missed it):$res";; esac
 }
 mut lanemask      "x_lmask_q <= (x_b ? (t_b3[4] ? 4'b1100 : t_b3[3] ? 4'b1110 : 4'b1111)" "x_lmask_q <= (x_b ? (t_b3[4] ? 4'b1100 : t_b3[3] ? 4'b1100 : 4'b1111)"

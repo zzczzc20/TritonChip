@@ -3,6 +3,7 @@
 T=$1; O=$2; mkdir -p $O; cd $T || exit 2
 source ~/tc_env/env.sh >/dev/null 2>&1
 mut() { # name old new
+  local name=$1
   python3 - "$2" "$3" "$O/m_$1.v" <<'PY'
 import sys
 old,new,out=sys.argv[1:4]

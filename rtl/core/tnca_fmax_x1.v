@@ -23,7 +23,11 @@
 // combinationally here.
 //==============================================================================
 `default_nettype none
-module tnca_fmax_x1 (
+module tnca_fmax_x1 #(
+    // X1K 1 (CLKFIX2 bit 18): the multiplier path's exponent sum e_a + e_b is also registered in R (kab_m_q) and the unit-product path takes e_a + 127 - (e_c + 127) = e_a - e_c
+    // (the constants cancel), so the exponent chain starts from one operand mux and one carry chain instead of a mux, an adder and a three-operand carry chain
+    parameter X1K = 0
+) (
     input  wire         clk,
     input  wire         rst_n,
     // the operand registers' D inputs (R stage) and the load enable of x_fpctl
@@ -64,6 +68,8 @@ module tnca_fmax_x1 (
     // the tile screen); loaded like x_va_f / x_vb_f / x_vc_f (every cycle), dont_touch so that synthesis does not merge them back
     (* dont_touch = "true" *) reg [31:0] a_c, b_c, c_c;
     always @(posedge clk) begin a_c <= a_pre; b_c <= b_pre; c_c <= c_pre; end
+    reg [8:0] kab_m_q;                            // X1K: e_a + e_b of the multiplier path
+    always @(posedge clk) kab_m_q <= {1'b0, pa_e} + {1'b0, pb_e};
     reg add_q, mul_q, sub_q, monly_q;             // copies of x_fpctl[0], [1], [2], [3]
     always @(posedge clk)
         if (ctl_en) {monly_q, sub_q, mul_q, add_q} <= ctl_pre;
@@ -145,9 +151,21 @@ module tnca_fmax_x1 (
     wire [23:0] mc = c_zero ? 24'd0 : (c_e0 ? {fc, 1'b0} : {1'b1, fc});
 
     // ---- exponent chain: kab = e1 + e2, kcb = ec + 127, dexp = kab - kcb, d_neg = (kab < kcb), shamt = min(|dexp|, 80)
-    wire [11:0] kab = {4'b0, e1} + {4'b0, e2};
-    wire [11:0] d1  = {4'b0, e1} + {4'b0, e2} + {4'b1111, ~ec} + 12'd3970;      // kab - (ec + 127)     (-(ec+127) = ~ec + 1 - 127)
-    wire [11:0] d2  = {4'b0, ec} + {4'b1111, ~e1} + {4'b1111, ~e2} + 12'd129;    // (ec + 127) - kab     (-e1 = ~e1 + 1, -e2 = ~e2 + 1)
+    wire [11:0] d1, d2, xp;
+    generate
+        if (X1K != 0) begin : g_k
+            // P1 = e_a + e_b (multiplier path, registered) or e_a (unit path: kab = e_a + 127 and kcb = e_c + 127 differ by e_a - e_c)
+            wire [11:0] p1 = sel_u ? {4'b0, ua_e} : {3'b0, kab_m_q};
+            assign d1 = p1 + {4'b1111, ~ec} + (sel_u ? 12'd1 : 12'd3970);                 // kab - kcb
+            assign d2 = {4'b0, ec} + ~p1 + (sel_u ? 12'd1 : 12'd128);                      // kcb - kab
+            assign xp = p1 + (sel_u ? 12'd3969 : 12'd3842);                                // kab - 254 (-127 or -254)
+        end else begin : g_n
+            wire [11:0] kab = {4'b0, e1} + {4'b0, e2};
+            assign d1 = {4'b0, e1} + {4'b0, e2} + {4'b1111, ~ec} + 12'd3970;      // kab - (ec + 127)     (-(ec+127) = ~ec + 1 - 127)
+            assign d2 = {4'b0, ec} + {4'b1111, ~e1} + {4'b1111, ~e2} + 12'd129;    // (ec + 127) - kab     (-e1 = ~e1 + 1, -e2 = ~e2 + 1)
+            assign xp = kab - 12'd254;
+        end
+    endgenerate
     wire d_neg = d1[11];
     // |dexp| > 80 shifts everything out: the staged shifter runs on the low seven bits unclamped and the result is gated at its end (small_sh 0, sticky = any bit of
     // the small operand), which is what a shift by exactly 80 gives in the clamped form of tnca_fmax_alignp
@@ -155,7 +173,6 @@ module tnca_fmax_x1 (
     wire [6:0] shamt = d_neg ? d2[6:0] : d1[6:0];
     wire shift_c = c_zero ? 1'b1 : (p_zero ? 1'b0 : ~d_neg);
 
-    wire [11:0] xp = kab - 12'd254;
     wire [11:0] xc = {4'b0, ec} - 12'd127;
     wire [11:0] exp_common = shift_c ? xp : xc;
     wire s_big   = shift_c ? sp : sc;

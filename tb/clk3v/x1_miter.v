@@ -2,7 +2,7 @@
 // both UNITP 1, CUTS 4'b1010, driven by the model of the vector FPU's lane: the operand registers load a_pre / b_pre / c_pre every cycle, x_fpctl loads
 // ctl_pre when ctl_en, the old stage takes the operand selects of tnca_vector_fpu (fa / fb / fc, sel_u, f_sub, f_mul). Compares the 150-bit FmaAligned word
 // of the two (stage output, combinational) and the result y (two cycles later) every cycle.
-module x1_miter (
+module x1_miter #(parameter X1RV = 1) (
     input  wire        clk,
     input  wire        rst_n,
     input  wire [31:0] a_pre, b_pre, c_pre,
@@ -29,7 +29,7 @@ module x1_miter (
 
     tnca_fmax_fma #(.CUTS(4'b1010), .SHIFT(1), .XLS_ALIGN(0), .UNITP(1), .X1R(0)) u_old (
         .clk(clk), .rst_n(rst_n), .a(a_l), .b(b_l), .c(fc), .sub_c(f_sub), .mul_only(f_mul), .ftz(ftz), .a_u(fa), .sel_u(sel_u), .y(y_ref));
-    tnca_fmax_fma #(.CUTS(4'b1010), .SHIFT(1), .XLS_ALIGN(0), .UNITP(1), .X1R(1)) u_new (
+    tnca_fmax_fma #(.CUTS(4'b1010), .SHIFT(1), .XLS_ALIGN(0), .UNITP(1), .X1R(X1RV)) u_new (
         .clk(clk), .rst_n(rst_n), .a(a_l), .b(b_l), .c(fc), .sub_c(f_sub), .mul_only(f_mul), .ftz(ftz), .a_u(fa), .sel_u(sel_u),
         .a_pre(a_pre), .b_pre(b_pre), .c_pre(c_pre), .ctl_pre(ctl_pre[3:0]), .ctl_en(ctl_en), .ctl_chk(fpctl[3:0]), .c_l(c_l),
         .acc_a(acc_a), .acc_c(acc_c), .red(red), .y(y_new));

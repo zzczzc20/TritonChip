@@ -30,7 +30,7 @@ module tnca_fmax_fma #(
     // R42 clk3v (tnca_vector_fpu X1R, CLKFIX2 bit 16; 0 = as it was): stages A and B are tnca_fmax_x1 (operand decode registered in front of the operand
     // register, parallel exponent chain, one four-way select behind the multiplier); needs UNITP, XLS_ALIGN 0 and no cut behind A. The extra ports are
     // read only then: the R stage's operand values and x_fpctl's load, the lane's addend operand and the reduction operands, the reduction select.
-    parameter       X1R       = 0
+    parameter       X1R       = 0      // 1 = tnca_fmax_x1, 2 = with X1K (registered exponent sum)
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -66,7 +66,7 @@ module tnca_fmax_fma #(
             if (XLS_ALIGN != 0 || UNITP == 0 || CUTS[0] != 1'b0) begin : g_bad
                 tnca_fmax_x1 u_bad (.X1R_needs_UNITP_and_separate_stages_and_no_cut_behind_A(1'b1));
             end
-            tnca_fmax_x1 u_ab (.clk(clk), .rst_n(rst_n), .a_pre(a_pre), .b_pre(b_pre), .c_pre(c_pre), .ctl_pre(ctl_pre), .ctl_en(ctl_en), .ctl_chk(ctl_chk),
+            tnca_fmax_x1 #(.X1K(X1R == 2 ? 1 : 0)) u_ab (.clk(clk), .rst_n(rst_n), .a_pre(a_pre), .b_pre(b_pre), .c_pre(c_pre), .ctl_pre(ctl_pre), .ctl_en(ctl_en), .ctl_chk(ctl_chk),
                                .a_l(a), .b_l(b), .c_l(c_l), .acc_a(acc_a), .acc_c(acc_c), .red(red), .ftz(ftz), .out(al_d));
             assign p_d = 64'b0; assign p_o = 64'b0; assign c_o = 32'b0; assign sc_o = 1'b0; assign mo_o = 1'b0; assign fz_o = 1'b0;
         end else if (XLS_ALIGN != 0) begin : g_xa

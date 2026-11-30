@@ -67,7 +67,7 @@ module tnca_vector_fpu #(
     parameter       UNITP = 0,
     parameter       CVT2  = 0,
     // R42 clk3v (CLKFIX2 bit 16; 0 = as it was):
-    //   X1R 1       the first FMA stage (multiplier, product select, alignment) is tnca_fmax_x1: the operand decode (hidden bit, zero / all-ones flags, multiplier
+    //   X1R 1 or 2  (2 = X1K, CLKFIX2 bit 18) the first FMA stage (multiplier, product select, alignment) is tnca_fmax_x1: the operand decode (hidden bit, zero / all-ones flags, multiplier
     //               operand registers for the DSP48E2, copies of x_fpctl) is registered in front of the operand registers from their D inputs pa / pb / pc /
     //               pfpctl (R stage), and the stage's logic is restructured (parallel exponent chain, one four-way select behind the multiplier). Zero cycles,
     //               the same FmaAligned word bit for bit; needs UNITP 1 and the area FMA stages with separate multiply and align (FMA_IMPL / 16 % 16 >= 8)

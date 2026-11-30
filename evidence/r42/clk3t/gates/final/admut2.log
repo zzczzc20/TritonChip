@@ -1,0 +1,5 @@
+wrongslot: [512/8/1/1/1: FATAL: tb/fpga/tb_line_axi.v:79: lockstep (LINE_LUTRAM / FREE_WR): outputs diffe] [256/3/0/0/1: FATAL: tb/fpga/tb_line_axi.v:79: lockstep (LINE_LUTRAM / FREE_WR): outputs diffe] [512/8/1/0/0: FATAL: tb/fpga/tb_line_axi.v:79: lockstep (LINE_LUTRAM / FREE_WR): outputs diffe]
+notag: [512/8/1/1/1: FATAL: tb/fpga/tb_line_axi.v:79: lockstep (LINE_LUTRAM / FREE_WR): outputs diffe] [256/3/0/0/1: FATAL: tb/fpga/tb_line_axi.v:79: lockstep (LINE_LUTRAM / FREE_WR): outputs diffe] [512/8/1/0/0: FATAL: tb/fpga/tb_line_axi.v:79: lockstep (LINE_LUTRAM / FREE_WR): outputs diffe]
+lutram: [512/8/1/1/1: FATAL: tb/fpga/tb_line_axi.v:82: LINE_LUTRAM lockstep: WDATA differs at cycle 3] [256/3/0/0/1: LINE_LUTRAM lockstep cycles=2807 wdata_beats_compared=162] [512/8/1/0/0: LINE_LUTRAM lockstep cycles=1122 wdata_beats_compared=85]
+rspdata: [512/8/1/1/1: LINE_LUTRAM lockstep cycles=1111 wdata_beats_compared=84] [256/3/0/0/1: LINE_LUTRAM lockstep cycles=2807 wdata_beats_compared=162] [512/8/1/0/0: LINE_LUTRAM lockstep cycles=1122 wdata_beats_compared=85]
+ADAPTER_MUTANTS_DONE

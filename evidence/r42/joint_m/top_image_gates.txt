@@ -1,0 +1,11 @@
+# 2x2 top bench at the IMAGE parameters (FMA_IMPL 465, MAC_DP 1, MAC_CUTS 29, MAC_F32 1, TENSOR_LINE 1, TENSOR_LINE_HALF 1, DCO_RW 1, DCO_TLWP 2), R42 af72ca31 source, thor, tools/r42/clk2/run_top_img.sh
+# names: ref_img = CLKFIX 0 CLKFIX2 0; img_shrink = + SHRINK 42; full = CLKFIX 268435455 CLKFIX2 16327 + SHRINK 42; full_noshrink = the same masks without SHRINK
+ref_img t10_mesh: cycles=18591 PASS 
+ref_img t24_amo_mesh: cycles=1488 PASS 
+img_shrink t10_mesh: cycles=18591 PASS 
+img_shrink t24_amo_mesh: cycles=1488 PASS 
+full t10_mesh: cycles=18591 PASS 
+full t24_amo_mesh: cycles=1489 PASS 
+full_noshrink t10_mesh: cycles=18591 PASS 
+full_noshrink t24_amo_mesh: cycles=1489 PASS 
+DONE

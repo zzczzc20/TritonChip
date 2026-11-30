@@ -60,6 +60,10 @@ module tnca_fmax_x1 (
         b_e0_q <= (pb_e == 8'd0); b_fz_q <= (pb_f == 23'd0); b_ff_q <= (pb_e == 8'hff);
         c_e0_q <= (pc_e == 8'd0); c_fz_q <= (pc_f == 23'd0); c_ff_q <= (pc_e == 8'hff);
     end
+    // private copies of the lane's operands (the operand registers feed min / max, compare, convert and the SFU as well: 10 to 47 loads, nets of 0.5 to 1.7 ns in
+    // the tile screen); loaded like x_va_f / x_vb_f / x_vc_f (every cycle), dont_touch so that synthesis does not merge them back
+    (* dont_touch = "true" *) reg [31:0] a_c, b_c, c_c;
+    always @(posedge clk) begin a_c <= a_pre; b_c <= b_pre; c_c <= c_pre; end
     reg add_q, mul_q, sub_q, monly_q;             // copies of x_fpctl[0], [1], [2], [3]
     always @(posedge clk)
         if (ctl_en) {monly_q, sub_q, mul_q, add_q} <= ctl_pre;
@@ -70,6 +74,8 @@ module tnca_fmax_x1 (
     always @(posedge clk) begin
         arm1 <= rst_n; arm2 <= arm1;
         if (arm2 && rst_n) begin
+            if ({a_c, b_c, c_c} !== {a_l, b_l, c_l})
+                $display("FAIL tnca_fmax_x1 assert @%0t: the private operand copies differ from the operand registers", $time);
             if ({ma_r, mb_r} !== {(a_l[30:23] != 8'd0), a_l[22:0], (b_l[30:23] != 8'd0), b_l[22:0]})
                 $display("FAIL tnca_fmax_x1 assert @%0t: the multiplier operand registers differ from the operand registers (a %h b %h)", $time, a_l, b_l);
             if ({a_e0_q, a_fz_q, a_ff_q, b_e0_q, b_fz_q, b_ff_q, c_e0_q, c_fz_q, c_ff_q} !==
@@ -90,7 +96,7 @@ module tnca_fmax_x1 (
     wire acc_a_e0 = (acc_a[30:23] == 8'd0), acc_a_fz = (acc_a[22:0] == 23'd0), acc_a_ff = (acc_a[30:23] == 8'hff);
     wire acc_c_e0 = (acc_c[30:23] == 8'd0), acc_c_fz = (acc_c[22:0] == 23'd0), acc_c_ff = (acc_c[30:23] == 8'hff);
 
-    // ---- product class: multiplier path (a_l * b_l) and unit-product path (a_u * 1.0, a_u = red ? acc_a : a_l)
+    // ---- product class: multiplier path (a_c * b_c) and unit-product path (a_u * 1.0, a_u = red ? acc_a : a_c)
     wire a_zero  = a_e0_q & (a_fz_q | ftz);
     wire b_zero  = b_e0_q & (b_fz_q | ftz);
     wire a_inf   = a_ff_q & a_fz_q,  b_inf = b_ff_q & b_fz_q;
@@ -99,15 +105,15 @@ module tnca_fmax_x1 (
     wire itz     = (a_inf & b_zero) | (b_inf & a_zero);
     wire m_inf   = (a_inf | b_inf) & ~itz;
     wire m_nan   = a_nan | b_nan | itz;
-    wire m_sp    = a_l[31] ^ b_l[31];
+    wire m_sp    = a_c[31] ^ b_c[31];
     wire [1:0] m_dbl = {1'b0, a_e0_q} + {1'b0, b_e0_q};
 
     wire        ua_e0 = red ? acc_a_e0 : a_e0_q;
     wire        ua_fz = red ? acc_a_fz : a_fz_q;
     wire        ua_ff = red ? acc_a_ff : a_ff_q;
-    wire        ua_s  = red ? acc_a[31] : a_l[31];
-    wire [7:0]  ua_e  = red ? acc_a[30:23] : a_l[30:23];
-    wire [22:0] ua_f  = red ? acc_a[22:0] : a_l[22:0];
+    wire        ua_s  = red ? acc_a[31] : a_c[31];
+    wire [7:0]  ua_e  = red ? acc_a[30:23] : a_c[30:23];
+    wire [22:0] ua_f  = red ? acc_a[22:0] : a_c[22:0];
     wire u_zero  = ua_e0 & (ua_fz | ftz);
     wire u_inf   = ua_ff & ua_fz;
     wire u_nan   = ua_ff & ~ua_fz;
@@ -116,8 +122,8 @@ module tnca_fmax_x1 (
     wire p_inf  = sel_u ? u_inf  : m_inf;
     wire p_nan  = sel_u ? u_nan  : m_nan;
     wire sp     = sel_u ? ua_s   : m_sp;
-    wire [7:0] e1 = ua_e;                          // a's exponent for both paths (the multiplier path has red = 0, so ua_e = a_l's)
-    wire [7:0] e2 = sel_u ? 8'd127 : b_l[30:23];
+    wire [7:0] e1 = ua_e;                          // a's exponent for both paths (the multiplier path has red = 0, so ua_e = a_c's)
+    wire [7:0] e2 = sel_u ? 8'd127 : b_c[30:23];
 
     // unit product mantissa: a_zero ? 0 : ({1'b0, {~e0, fa, 23'd0}} << e0)
     wire [46:0] pu_raw = {~ua_e0, ua_f, 23'd0};
@@ -126,7 +132,7 @@ module tnca_fmax_x1 (
     // ---- the addend: c = red ? acc_c : add ? b : mul ? 0 : c
     wire c_b   = ~red & add_q;
     wire c_0   = ~red & ~add_q & mul_q;
-    wire [31:0] cc = red ? acc_c : (c_b ? b_l : (c_0 ? 32'd0 : c_l));
+    wire [31:0] cc = red ? acc_c : (c_b ? b_c : (c_0 ? 32'd0 : c_c));
     wire c_e0 = red ? acc_c_e0 : (c_b ? b_e0_q : (c_0 ? 1'b1 : c_e0_q));
     wire c_fz = red ? acc_c_fz : (c_b ? b_fz_q : (c_0 ? 1'b1 : c_fz_q));
     wire c_ff = red ? acc_c_ff : (c_b ? b_ff_q : (c_0 ? 1'b0 : c_ff_q));
@@ -143,9 +149,10 @@ module tnca_fmax_x1 (
     wire [11:0] d1  = {4'b0, e1} + {4'b0, e2} + {4'b1111, ~ec} + 12'd3970;      // kab - (ec + 127)     (-(ec+127) = ~ec + 1 - 127)
     wire [11:0] d2  = {4'b0, ec} + {4'b1111, ~e1} + {4'b1111, ~e2} + 12'd129;    // (ec + 127) - kab     (-e1 = ~e1 + 1, -e2 = ~e2 + 1)
     wire d_neg = d1[11];
-    wire [7:0] sh1 = (d1[8:0] > 9'd80) ? 8'd80 : d1[7:0];
-    wire [7:0] sh2 = (d2[8:0] > 9'd80) ? 8'd80 : d2[7:0];
-    wire [7:0] shamt = d_neg ? sh2 : sh1;
+    // |dexp| > 80 shifts everything out: the staged shifter runs on the low seven bits unclamped and the result is gated at its end (small_sh 0, sticky = any bit of
+    // the small operand), which is what a shift by exactly 80 gives in the clamped form of tnca_fmax_alignp
+    wire sat   = d_neg ? (d2[8:0] > 9'd80) : (d1[8:0] > 9'd80);
+    wire [6:0] shamt = d_neg ? d2[6:0] : d1[6:0];
     wire shift_c = c_zero ? 1'b1 : (p_zero ? 1'b0 : ~d_neg);
 
     wire [11:0] xp = kab - 12'd254;
@@ -203,8 +210,8 @@ module tnca_fmax_x1 (
     wire [79:0] v6 = shamt[1] ? (v5 >> 2) : v5;
     wire        l0 = shamt[0] & v6[0];
     wire [79:0] v7 = shamt[0] ? (v6 >> 1) : v6;
-    wire        sticky_al = l6 | l5 | l4 | l3 | l2 | l1 | l0;
-    wire [79:0] small_sh = v7;
+    wire        sticky_al = sat ? (|small48) : (l6 | l5 | l4 | l3 | l2 | l1 | l0);
+    wire [79:0] small_sh = sat ? 80'd0 : v7;
 
     assign out = {small_sh, big_hi, sticky_al, s_big, s_small, sp, sc, exp_common,
                   nan_res, inf_res, inf_sign, f_mul, ftz};

@@ -1,0 +1,23 @@
+#!/bin/bash
+# run_top_img.sh (thor, nice 19, one process) -- the 2x2 top bench at the image-defining parameters (as tools/r42/clk2/run_top_img.sh) for the clk3v masks:
+#   CLKFIX 268435455 with CLKFIX2 16327 (the shipped final mask), + bits 16 and 17 (212935), + bits 16, 17 and 20 (1261511); also mask 0 as the reference
+T=$HOME/r42/clk3v; O=$HOME/r42/clk3v_out/top_img; mkdir -p $O; cd $T || exit 1
+source ~/tc_env/env.sh >/dev/null 2>&1
+RTLY="-y rtl/common -y rtl/core -y rtl/gen -y rtl/nuca -y rtl/noc -y rtl/tile -y rtl/fpga -y rtl -I rtl/noc -I rtl/common"
+make BUILD=$O/b $O/b/t10_mesh.hex $O/b/t24_amo_mesh.hex >/dev/null 2>&1
+: > $O/summary.txt
+run() { # name clkfix clkfix2 extra-params
+  nm=$1; cf=$2; c2=$3; shift 3
+  v=$O/top_$nm.vvp
+  iverilog -g2005 $RTLY -P tb_tnca_top.CLKFIX2=$c2 -P tb_tnca_top.CLKFIX=$cf -P tb_tnca_top.DCO_RW=1 -P tb_tnca_top.DCO_TLWP=2 "$@" -o $v $T/tools/r42/clk2/tb_tnca_top_img.v rtl/tnca_top.v tb/common/tnca_dram_model.v > $O/build_$nm.log 2>&1
+  for p in t10_mesh t24_amo_mesh; do
+    extra="+needmesh"; [ $p = t10_mesh ] && extra="+needevict +needmesh"
+    echo "$nm $p: $(nice -n 19 vvp $v +hex=$O/b/$p.hex +maxcycles=2000000 $extra 2>&1 | grep -E '^(PASS|FAIL|cycles=|tb_)' | tr '\n' ' ')" >> $O/summary.txt
+  done
+}
+IMG="-P tb_tnca_top.FMA_IMPL=465 -P tb_tnca_top.MAC_DP=1 -P tb_tnca_top.MAC_CUTS=29 -P tb_tnca_top.MAC_F32=1 -P tb_tnca_top.TENSOR_LINE=1 -P tb_tnca_top.TENSOR_LINE_HALF=1 -P tb_tnca_top.SHRINK=42"
+run ref_img 0 0 $IMG
+run full 268435455 16327 $IMG
+run v1_bits16_17 268435455 212935 $IMG
+run v2_bits16_17_20 268435455 1261511 $IMG
+echo DONE >> $O/summary.txt

@@ -71,7 +71,12 @@ module tnca_vector_fpu #(
     //               operand registers for the DSP48E2, copies of x_fpctl) is registered in front of the operand registers from their D inputs pa / pb / pc /
     //               pfpctl (R stage), and the stage's logic is restructured (parallel exponent chain, one four-way select behind the multiplier). Zero cycles,
     //               the same FmaAligned word bit for bit; needs UNITP 1 and the area FMA stages with separate multiply and align (FMA_IMPL / 16 % 16 >= 8)
-    parameter       X1R   = 0
+    parameter       X1R   = 0,
+    //   CVTL 1      the float-to-float converters (tnca_cvt2_xls, as with CVT2) take private operand and mode registers loaded from the R stage's values (pa, pmod)
+    //               instead of x_va_f / x_mod (47 loads, a 1.7 ns net to the converter in the tile screen), and their output goes into a register of their own
+    //               (cvt_q) instead of through the delay line's select into dly_v[1]; the result select behind the registers picks cvt_q in the cycle the
+    //               delay line would have been read (cvt_fmt_p[0]). Zero cycles; needs CVT2 1, CVTP 0, FP_LAT 2
+    parameter       CVTL  = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -102,6 +107,8 @@ module tnca_vector_fpu #(
     input  wire [VLEN*ELEN-1:0]     pb,
     input  wire [VLEN*ELEN-1:0]     pc,
     input  wire [4:0]               pfpctl,
+    input  wire [5:0]               pmod,           // r_mod[5:0] (CVTL), loaded with pctl_en like x_mod
+    input  wire [7:0]               pfunc,          // r_func (CVTL), loaded with pctl_en like x_func
     input  wire                     pctl_en,
 
     // multi-cycle control (reductions only)
@@ -278,9 +285,25 @@ module tnca_vector_fpu #(
     reg  [7:0]     cvt_fn;
     reg            cvt_int;       // delay stage 0 holds an int <-> f32 vf.cvt
     reg  [ELEN-1:0] cvt_l [0:VLEN-1];   // computed below, after cvt_int_f
+    // R42 clk3v CVTL: private operand / mode registers of the float-to-float converters (loaded exactly like x_va_f and x_mod: operands every cycle, the mode
+    // with the load enable of the X stage) and the converters' own output register
+    (* dont_touch = "true" *) reg [ELEN-1:0] cvt_xl [0:VLEN-1];
+    (* dont_touch = "true" *) reg [5:0]      cvt_ml [0:VLEN-1];
+    (* dont_touch = "true" *) reg [7:0]      cvt_fl [0:VLEN-1];
+    reg  [ELEN-1:0] cvt_q  [0:VLEN-1];
     generate
         for (g = 0; g < VLEN; g = g + 1) begin : g_fcvt
-            if (CVT2 != 0) begin : g_2
+            if (CVTL != 0) begin : g_l
+                if (FP_LAT != 2 || CVTP != 0 || CVT2 == 0) begin : g_bad
+                    tnca_cvt2_xls u_bad (.CVTL_needs_FP_LAT_2_and_CVT2_without_CVTP(1'b1));
+                end else begin : g_ok
+                    tnca_cvt2_xls u_cvt (
+                        .clk(clk), .rst(!rst_n),
+                        .src(cvt_ml[g][2:0]), .dst(cvt_ml[g][5:3]), .x(cvt_xl[g]),
+                        .out(fcvt[g])
+                    );
+                end
+            end else if (CVT2 != 0) begin : g_2
                 if (FP_LAT != 2 || CVTP != 0) begin : g_bad
                     tnca_cvt2_xls u_bad (.CVT2_needs_FP_LAT_2(1'b1));
                 end else begin : g_ok
@@ -490,7 +513,10 @@ module tnca_vector_fpu #(
     generate
         if (CVT_AREA != 0) begin : g_cvt_area
             for (g = 0; g < VLEN; g = g + 1) begin : g_c
-                if (CVT2 != 0) begin : g_2
+                if (CVT2 != 0 && CVTL != 0) begin : g_2l
+                    // R42 clk3v CVTL: the same from the private operand / function / mode registers
+                    tnca_cvt_int_p #(.REG(1)) u_cvt_int (.clk(clk), .x(cvt_xl[g]), .fn(cvt_fl[g]), .rm(cvt_ml[g][2:0]), .y(cvt_n[g]));
+                end else if (CVT2 != 0) begin : g_2
                     // R42 clk2 CVT2: the same two stages from the operands of the instruction itself, y valid one cycle after them
                     tnca_cvt_int_p #(.REG(1)) u_cvt_int (.clk(clk), .x(a[g]), .fn(func), .rm(mod[2:0]), .y(cvt_n[g]));
                 end else if (CVTP != 0) begin : g_p
@@ -514,6 +540,28 @@ module tnca_vector_fpu #(
 
     reg [ELEN-1:0] cvt [0:VLEN-1];
     wire [ELEN-1:0] fcvt[0:VLEN-1];
+    integer cq;
+    always @(posedge clk) begin
+        for (cq = 0; cq < VLEN; cq = cq + 1) begin
+            cvt_xl[cq] <= pa[cq*ELEN +: ELEN];
+            if (pctl_en) begin cvt_ml[cq] <= pmod; cvt_fl[cq] <= pfunc; end
+            cvt_q[cq]  <= fcvt[cq];
+        end
+    end
+`ifndef SYNTHESIS
+    // CVTL: the private registers hold what x_va_f and x_mod hold (not checked in the two cycles after a reset)
+    reg cvt_arm1, cvt_arm2;
+    integer cc;
+    always @(posedge clk) begin
+        cvt_arm1 <= rst_n; cvt_arm2 <= cvt_arm1;
+        if (CVTL != 0 && cvt_arm2 && rst_n)
+            for (cc = 0; cc < VLEN; cc = cc + 1) begin
+                if (cvt_xl[cc] !== a[cc]) $display("FAIL tnca_vector_fpu assert @%0t: converter operand copy lane %0d %h differs from the operand register %h", $time, cc, cvt_xl[cc], a[cc]);
+                if (cvt_ml[cc] !== mod[5:0]) $display("FAIL tnca_vector_fpu assert @%0t: converter mode copy lane %0d %h differs from x_mod %h", $time, cc, cvt_ml[cc], mod[5:0]);
+                if (cvt_fl[cc] !== func) $display("FAIL tnca_vector_fpu assert @%0t: converter function copy lane %0d %h differs from x_func %h", $time, cc, cvt_fl[cc], func);
+            end
+    end
+`endif
     reg [ELEN-1:0] na  [0:VLEN-1];
 
     reg x_nan, y_nan, both_zero, alt, is_max;
@@ -738,7 +786,7 @@ module tnca_vector_fpu #(
                 dly_maj[d] <= dly_maj[d-1];
                 dly_fn[d]  <= dly_fn[d-1];
             end
-            if (CVTP == 0 && cvt_fmt)
+            if (CVTP == 0 && CVTL == 0 && cvt_fmt)
                 for (i = 0; i < VLEN; i = i + 1)
                     dly_v[1][i*ELEN +: ELEN] <= fcvt[i];
             if (CVTP == 0 && cvt_int)
@@ -785,6 +833,10 @@ module tnca_vector_fpu #(
             // R42 clk2 CVTP: the pipelined converter's output flop, FP_LAT (5) cycles after the operands
             for (i = 0; i < VLEN; i = i + 1)
                 vres[i*ELEN +: ELEN] = fcvt[i];
+        end else if (CVTL != 0 && cvt_fmt_p[0]) begin
+            // R42 clk3v CVTL: the converters' own output register, in the cycle dly_v[FP_LAT-1] would have been read (X + 2)
+            for (i = 0; i < VLEN; i = i + 1)
+                vres[i*ELEN +: ELEN] = cvt_q[i];
         end else begin
             vres = dly_v[FP_LAT-1];
         end

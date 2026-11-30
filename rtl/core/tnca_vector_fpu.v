@@ -111,7 +111,7 @@ module tnca_vector_fpu #(
     input  wire [VLEN*ELEN-1:0]     pb,
     input  wire [VLEN*ELEN-1:0]     pc,
     input  wire [4:0]               pfpctl,
-    input  wire [5:0]               pmod,           // r_mod[5:0] (CVTL), copied every cycle (see cvt_ml)
+    input  wire [9:0]               pmod,           // r_mod (CVTL: bits 5:0, X1R: bit 8), copied every cycle (see cvt_ml, tnca_fmax_x1 mod8_q)
     input  wire [7:0]               pfunc,          // r_func (CVTL), copied every cycle (see cvt_fl)
     input  wire                     pctl_en,
 
@@ -365,7 +365,7 @@ module tnca_vector_fpu #(
                         .sub_c(f_sub), .mul_only(f_mul), .ftz(ftz),
                         .a_u(fa[g]), .sel_u(red_active || fpctl[0]),
                         .a_pre(pa[g*ELEN +: ELEN]), .b_pre(pb[g*ELEN +: ELEN]), .c_pre(pc[g*ELEN +: ELEN]), .ctl_pre(pfpctl[3:0]), .ctl_en(pctl_en),
-                        .ctl_chk(fpctl[3:0]), .c_l(c[g]), .acc_a(acc[(2*g) % VLEN]), .acc_c(acc[(2*g+1) % VLEN]), .red(red_active),
+                        .ctl_chk(fpctl[3:0]), .c_l(c[g]), .acc_a(acc[(2*g) % VLEN]), .acc_c(acc[(2*g+1) % VLEN]), .red(red_active), .mod8_pre(pmod[8]), .red_ftz(red_mod[8]),
                         .y(fma_y[g]));
                 end
             end else begin : g_fl
@@ -554,7 +554,7 @@ module tnca_vector_fpu #(
     always @(posedge clk) begin
         for (cq = 0; cq < VLEN; cq = cq + 1) begin
             cvt_xl[cq] <= pa[cq*ELEN +: ELEN];
-            cvt_ml[cq] <= pmod; cvt_fl[cq] <= pfunc;
+            cvt_ml[cq] <= pmod[5:0]; cvt_fl[cq] <= pfunc;
             cvt_q[cq]  <= fcvt[cq];
         end
     end

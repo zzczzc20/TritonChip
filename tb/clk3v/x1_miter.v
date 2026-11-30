@@ -10,16 +10,19 @@ module x1_miter #(parameter X1RV = 1, parameter X1FV = 0) (
     input  wire        ctl_en,
     input  wire [31:0] acc_a, acc_c,
     input  wire        red,
-    input  wire        ftz,
+    input  wire        mod8_pre,
+    input  wire        red_ftz,
     output wire [149:0] al_ref, al_new,
     output wire [31:0]  y_ref, y_new
 );
     reg [31:0] a_l, b_l, c_l;
     reg [4:0]  fpctl;
+    reg        mod8;
     always @(posedge clk) begin
         a_l <= a_pre; b_l <= b_pre; c_l <= c_pre;
-        if (ctl_en) fpctl <= ctl_pre;
+        if (ctl_en) begin fpctl <= ctl_pre; mod8 <= mod8_pre; end
     end
+    wire ftz = red ? red_ftz : mod8;
     // the vector FPU's operand selects (tnca_vector_fpu, FMA operand selection)
     wire [31:0] fa = red ? acc_a : a_l;
     wire [31:0] fc = red ? acc_c : (fpctl[0] ? b_l : (fpctl[1] ? 32'd0 : c_l));
@@ -32,7 +35,7 @@ module x1_miter #(parameter X1RV = 1, parameter X1FV = 0) (
     tnca_fmax_fma #(.CUTS(4'b1010), .SHIFT(1), .XLS_ALIGN(0), .UNITP(1), .X1R(X1RV), .X1F(X1FV)) u_new (
         .clk(clk), .rst_n(rst_n), .a(a_l), .b(b_l), .c(fc), .sub_c(f_sub), .mul_only(f_mul), .ftz(ftz), .a_u(fa), .sel_u(sel_u),
         .a_pre(a_pre), .b_pre(b_pre), .c_pre(c_pre), .ctl_pre(ctl_pre[3:0]), .ctl_en(ctl_en), .ctl_chk(fpctl[3:0]), .c_l(c_l),
-        .acc_a(acc_a), .acc_c(acc_c), .red(red), .y(y_new));
+        .acc_a(acc_a), .acc_c(acc_c), .red(red), .mod8_pre(mod8_pre), .red_ftz(red_ftz), .y(y_new));
     assign al_ref = u_old.al_d;
     assign al_new = u_new.al_d;
 endmodule

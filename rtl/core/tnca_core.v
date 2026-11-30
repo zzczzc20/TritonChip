@@ -1711,7 +1711,7 @@ module tnca_core #(
         .clk(clk), .rst_n(rst_n),
         .major(x_major), .func(x_func), .mod(x_mod), .mask(lane_mask),
         .va(fpu_va), .vb(fpu_vb), .vc(fpu_vc), .fpctl(x_fpctl),
-        .pa(fpu_pa), .pb(fpu_pb), .pc(fpu_pc), .pfpctl(r_fpctl), .pmod(r_mod[5:0]), .pfunc(r_func), .pctl_en(rst_n && !launch_valid && !stall_front),
+        .pa(fpu_pa), .pb(fpu_pb), .pc(fpu_pc), .pfpctl(r_fpctl), .pmod(r_mod), .pfunc(r_func), .pctl_en(rst_n && !launch_valid && !stall_front),
         .is_multicycle(fpu_multicycle),
         .start(x_is_fp && fpu_multicycle && !x_kill),
         .busy(fpu_busy), .red_busy_o(fpu_red_busy), .done(fpu_done),

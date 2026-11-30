@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
     Vx1_miter m;
     uint64_t fails = 0, ya = 0, n = 0; uint32_t enh = 0;   // enh bit i: ctl_en at the tick i cycles ago
     auto tick = [&]() { m.clk = 0; m.eval(); m.clk = 1; m.eval(); };
-    m.rst_n = 0; m.a_pre = m.b_pre = m.c_pre = 0; m.ctl_pre = 0; m.ctl_en = 1; m.acc_a = m.acc_c = 0; m.red = 0; m.ftz = 0;
+    m.rst_n = 0; m.a_pre = m.b_pre = m.c_pre = 0; m.ctl_pre = 0; m.ctl_en = 1; m.acc_a = m.acc_c = 0; m.red = 0; m.mod8_pre = 0; m.red_ftz = 0;
     for (int i = 0; i < 4; ++i) tick();
     m.rst_n = 1;
     for (int i = 0; i < 4; ++i) tick();
@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
         enh = (enh << 1) | m.ctl_en;
         m.acc_a = gen(be); m.acc_c = gen(be);
         m.red = (rnd() % 5) == 0;
-        m.ftz = rnd() & 1;
+        m.mod8_pre = rnd() & 1; m.red_ftz = rnd() & 1;
         tick();
         if (c < 8) continue;
         // the lane's control copies follow R every cycle while x_fpctl holds when !ctl_en: the stage word is compared after an enabled tick only, the result when the
@@ -70,8 +70,8 @@ int main(int argc, char** argv) {
         ++n;
         if ((enh & 1) && (m.al_ref[0] != m.al_new[0] || m.al_ref[1] != m.al_new[1] || m.al_ref[2] != m.al_new[2] || m.al_ref[3] != m.al_new[3] || m.al_ref[4] != m.al_new[4])) {
             if (fails++ < 10) {
-                printf("MISMATCH stage word @%llu a %08x b %08x c %08x ctl %x acc %08x %08x red %d ftz %d\n", (unsigned long long)c, (unsigned)m.a_pre, (unsigned)m.b_pre, (unsigned)m.c_pre,
-                       (unsigned)m.ctl_pre, (unsigned)m.acc_a, (unsigned)m.acc_c, m.red, m.ftz);
+                printf("MISMATCH stage word @%llu a %08x b %08x c %08x ctl %x acc %08x %08x red %d mod8 %d redftz %d\n", (unsigned long long)c, (unsigned)m.a_pre, (unsigned)m.b_pre, (unsigned)m.c_pre,
+                       (unsigned)m.ctl_pre, (unsigned)m.acc_a, (unsigned)m.acc_c, m.red, m.mod8_pre, m.red_ftz);
                 for (int w = 4; w >= 0; --w) printf(" ref[%d] %08x new[%d] %08x\n", w, (unsigned)m.al_ref[w], w, (unsigned)m.al_new[w]);
             }
         }

@@ -48,7 +48,9 @@ module tnca_fmax_x1 #(
     input  wire [31:0]  acc_a,
     input  wire [31:0]  acc_c,
     input  wire         red,
-    input  wire         ftz,
+    input  wire         mod8_pre,       // r_mod[8] (the FTZ bit of the instruction in R); the lane keeps a private copy (below)
+    input  wire         red_ftz,        // red_mod[8]: the FTZ bit latched at the start of a reduction
+    input  wire         ftz_chk,        // the unit's ftz (red ? red_mod[8] : x_mod[8]), read by the simulation check only
     output wire [149:0] out
 );
     // ---- R-stage decode (registered every cycle, like the operand registers)
@@ -82,9 +84,12 @@ module tnca_fmax_x1 #(
     always @(posedge clk) kab_m_q <= {1'b0, pa_e} + {1'b0, pb_e};
     // copies of x_fpctl[0], [1], [2], [3], loaded every cycle without the load enable (the enable is the stall decision: 64 more loads on its net). They equal x_fpctl in
     // every cycle an instruction enters X; in a stalled cycle x_fpctl holds and the copies follow R, which only changes what the stage computes for the bubble in X (never used)
-    reg add_q, mul_q, sub_q, monly_q;
+    (* dont_touch = "true" *) reg add_q, mul_q, sub_q, monly_q, mod8_q;   // dont_touch: without the load enable the 16 lanes' copies are identical registers and would be merged
     always @(posedge clk)
         {monly_q, sub_q, mul_q, add_q} <= ctl_pre;
+    always @(posedge clk)
+        mod8_q <= mod8_pre;
+    wire ftz = red ? red_ftz : mod8_q;            // the unit's ftz without a 128-load net (the shared x_mod[8] -> select net was 1.4 ns)
 
 `ifndef SYNTHESIS
     // the registers above hold what the operand registers hold (same D input, same enable); not checked in the two cycles after a reset
@@ -100,6 +105,8 @@ module tnca_fmax_x1 #(
                 {(a_l[30:23] == 8'd0), (a_l[22:0] == 23'd0), (a_l[30:23] == 8'hff), (b_l[30:23] == 8'd0), (b_l[22:0] == 23'd0), (b_l[30:23] == 8'hff),
                  (c_l[30:23] == 8'd0), (c_l[22:0] == 23'd0), (c_l[30:23] == 8'hff)})
                 $display("FAIL tnca_fmax_x1 assert @%0t: the operand flag registers differ from the operand registers (a %h b %h c %h)", $time, a_l, b_l, c_l);
+            if (en_q && ftz !== ftz_chk)
+                $display("FAIL tnca_fmax_x1 assert @%0t: the lane's ftz %b differs from the unit's %b", $time, ftz, ftz_chk);
             if (en_q && {monly_q, sub_q, mul_q, add_q} !== ctl_chk)
                 $display("FAIL tnca_fmax_x1 assert @%0t: the control copies differ from x_fpctl (%b against %b)", $time, {monly_q, sub_q, mul_q, add_q}, ctl_chk);
         end
@@ -181,17 +188,23 @@ module tnca_fmax_x1 #(
     wire d_neg = d1[11];
     // |dexp| > 80 shifts everything out: the staged shifter runs on the low seven bits unclamped and the result is gated at its end (small_sh 0, sticky = any bit of
     // the small operand), which is what a shift by exactly 80 gives in the clamped form of tnca_fmax_alignp
-    wire sat   = d_neg ? (d2[8:0] > 9'd80) : (d1[8:0] > 9'd80);
-    wire [6:0] shamt = d_neg ? d2[6:0] : d1[6:0];
-    // shift_c (which operand is the small one) selects 96 data bits and the exponent field: with the sign of the exponent difference folded into every consumer
-    // that net was 234 loads, 1.6-1.8 ns in the tile screen. Five private copies (dont_touch), four for twelve data bits each, one for the exponent / sign fields
+    // The shift amount, its saturation and the select of each shifter stage would be folded into every shifter bit's LUT (the sign then had 110 loads, 1.0 ns): four private
+    // copies (dont_touch), one per twenty bits of the shifter; the swap select likewise in five copies (4 x 12 data bits, one for the exponent / sign fields)
+    wire sat1 = (d1[8:0] > 9'd80), sat2 = (d2[8:0] > 9'd80);
+    wire [6:0] shamt_g [0:3];
+    wire [3:0] sat_g;
     wire [4:0] sc_g;
-    genvar gi;
+    genvar hi;
     generate
-        for (gi = 0; gi < 5; gi = gi + 1) begin : g_sc
-            (* dont_touch = "true" *) tnca_x1_shc u_sc (.d_neg(d_neg), .c_zero(c_zero), .p_zero(p_zero), .sc(sc_g[gi]));
+        for (hi = 0; hi < 4; hi = hi + 1) begin : g_sh
+            (* dont_touch = "true" *) tnca_x1_shamt u_sh (.d_neg(d_neg), .d1(d1[6:0]), .d2(d2[6:0]), .sat1(sat1), .sat2(sat2), .shamt(shamt_g[hi]), .sat(sat_g[hi]));
+        end
+        for (hi = 0; hi < 5; hi = hi + 1) begin : g_sc
+            (* dont_touch = "true" *) tnca_x1_shc u_sc (.d_neg(d_neg), .c_zero(c_zero), .p_zero(p_zero), .sc(sc_g[hi]));
         end
     endgenerate
+    wire [6:0] shamt = shamt_g[0];
+    wire sat = sat_g[0];
     wire shift_c = sc_g[4];
 
     wire [11:0] xc = {4'b0, ec} - 12'd127;
@@ -235,27 +248,70 @@ module tnca_fmax_x1 #(
         end
     end
 
-    // staged right shift of {small48, 32'b0} by shamt (0..80), the dropped bits OR-ed into sticky as they go (as tnca_fmax_alignp)
+    // staged right shift of {small48, 32'b0} by shamt (0..80), the dropped bits OR-ed into sticky as they go (as tnca_fmax_alignp); the select of every stage comes from the
+    // private copy of the twenty-bit group it drives
     wire [79:0] v0 = {small48, 32'd0};
+    wire [79:0] v0s = v0 >> 64;
+    wire [79:0] v1;
+    wire [79:0] v1s = v1 >> 32;
+    wire [79:0] v2;
+    wire [79:0] v2s = v2 >> 16;
+    wire [79:0] v3;
+    wire [79:0] v3s = v3 >> 8;
+    wire [79:0] v4;
+    wire [79:0] v4s = v4 >> 4;
+    wire [79:0] v5;
+    wire [79:0] v5s = v5 >> 2;
+    wire [79:0] v6;
+    wire [79:0] v6s = v6 >> 1;
+    wire [79:0] v7;
+    genvar gv;
+    generate
+        for (gv = 0; gv < 4; gv = gv + 1) begin : g_shift
+            assign v1[20*gv +: 20] = shamt_g[gv][6] ? v0s[20*gv +: 20] : v0[20*gv +: 20];
+            assign v2[20*gv +: 20] = shamt_g[gv][5] ? v1s[20*gv +: 20] : v1[20*gv +: 20];
+            assign v3[20*gv +: 20] = shamt_g[gv][4] ? v2s[20*gv +: 20] : v2[20*gv +: 20];
+            assign v4[20*gv +: 20] = shamt_g[gv][3] ? v3s[20*gv +: 20] : v3[20*gv +: 20];
+            assign v5[20*gv +: 20] = shamt_g[gv][2] ? v4s[20*gv +: 20] : v4[20*gv +: 20];
+            assign v6[20*gv +: 20] = shamt_g[gv][1] ? v5s[20*gv +: 20] : v5[20*gv +: 20];
+            assign v7[20*gv +: 20] = shamt_g[gv][0] ? v6s[20*gv +: 20] : v6[20*gv +: 20];
+        end
+    endgenerate
     wire        l6 = shamt[6] & (|v0[63:0]);
-    wire [79:0] v1 = shamt[6] ? (v0 >> 64) : v0;
     wire        l5 = shamt[5] & (|v1[31:0]);
-    wire [79:0] v2 = shamt[5] ? (v1 >> 32) : v1;
     wire        l4 = shamt[4] & (|v2[15:0]);
-    wire [79:0] v3 = shamt[4] ? (v2 >> 16) : v2;
     wire        l3 = shamt[3] & (|v3[7:0]);
-    wire [79:0] v4 = shamt[3] ? (v3 >> 8) : v3;
     wire        l2 = shamt[2] & (|v4[3:0]);
-    wire [79:0] v5 = shamt[2] ? (v4 >> 4) : v4;
     wire        l1 = shamt[1] & (|v5[1:0]);
-    wire [79:0] v6 = shamt[1] ? (v5 >> 2) : v5;
     wire        l0 = shamt[0] & v6[0];
-    wire [79:0] v7 = shamt[0] ? (v6 >> 1) : v6;
     wire        sticky_al = sat ? (|small48) : (l6 | l5 | l4 | l3 | l2 | l1 | l0);
-    wire [79:0] small_sh = sat ? 80'd0 : v7;
+    wire [79:0] small_sh;
+    generate
+        for (gv = 0; gv < 4; gv = gv + 1) begin : g_out
+            assign small_sh[20*gv +: 20] = sat_g[gv] ? 20'd0 : v7[20*gv +: 20];
+        end
+    endgenerate
 
     assign out = {small_sh, big_hi, sticky_al, s_big, s_small, sp, sc, exp_common,
                   nan_res, inf_res, inf_sign, f_mul, ftz};
+endmodule
+`default_nettype wire
+
+//==============================================================================
+// tnca_x1_shamt -- one private copy of tnca_fmax_x1's shift amount and saturation (R42 clk3v), instantiated with dont_touch
+//==============================================================================
+`default_nettype none
+module tnca_x1_shamt (
+    input  wire       d_neg,
+    input  wire [6:0] d1,
+    input  wire [6:0] d2,
+    input  wire       sat1,
+    input  wire       sat2,
+    output wire [6:0] shamt,
+    output wire       sat
+);
+    assign shamt = d_neg ? d2 : d1;
+    assign sat   = d_neg ? sat2 : sat1;
 endmodule
 `default_nettype wire
 

@@ -1,0 +1,10 @@
+base stage0 max delay 3.43 lvl 12 (n=173) | stage1 max delay 4.86 lvl 22 (n=32)
+e stage0 max delay 1.69 lvl 6 (n=153) | stage1 max delay 1.63 lvl 7 (n=32)
+f stage0 max delay 1.64 lvl 6 (n=150) | stage1 max delay 1.59 lvl 7 (n=32)
+g6 stage0 max delay 1.69 lvl 6 (n=153) | stage1 max delay 1.63 lvl 7 (n=32)
+g8 stage0 max delay 1.64 lvl 6 (n=150) | stage1 max delay 1.59 lvl 7 (n=32)
+base  1046  LUT,  158  FF
+e  604  LUT,  149  FF
+f  486  LUT,  146  FF
+g6  604  LUT,  149  FF
+g8  486  LUT,  146  FF

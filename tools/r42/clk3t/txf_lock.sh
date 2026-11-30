@@ -18,7 +18,7 @@ one() { # LINE LH TCHK TREQ TREQ2 TXF SEED LAT VW RQ
 }
 export -f one; export O NC
 for cfg in "0 0 0 0 0" "0 0 1 1 0" "1 0 0 0 0" "1 0 1 1 1" "1 1 1 1 0"; do
-  for txf in 0 1 2 4 9 15; do
+  for txf in ${TXFLIST:-0 1 2 4 9 15}; do
     for seed in $(seq 1 $SEEDS); do
       echo "$cfg $txf $seed 20 20 20"
       echo "$cfg $txf $seed 4 5 0"

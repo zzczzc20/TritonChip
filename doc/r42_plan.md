@@ -654,3 +654,19 @@ point that passed is never replaced; the replaced failure stays in the output): 
 ### 2026-11-30 12:05 UTC -- full-mask top gate at the image parameters: PASS
 
 `evidence/r42/joint_m/top_image_gates.txt` (bench `tools/r42/clk2/tb_tnca_top_img.v`, runner `run_top_img.sh`, thor): at FMA_IMPL 465 / MAC_DP 1 / MAC_F32 1 / TENSOR_LINE 1 / TENSOR_LINE_HALF 1 the 2x2 top bench passes t10_mesh (18591 cycles) and t24_amo_mesh in all four configurations: masks 0 (1488), + SHRINK 42 (1488), CLKFIX 268435455 + CLKFIX2 16327 with SHRINK 42 (1489) and without (1489). The mask costs no cycles on t10 and +1 cycle on t24 (the same +1 as the CLKFIX row of the earlier gates). This closes the "empty 16327 rows" caveat of `router_sel_gates.txt`; the link-1c image is the gated one.
+
+### 2026-11-30 17:30 UTC -- LINK 1c RESULT (timing census, 125 MHz request): the three-core image closes at 8.0 ns
+
+`evidence/r42/clk/link1c/` (routed timing summary, utilization, SLR utilization, link.stdout). Source = R42 `af72ca31` (tnca_router_sel fix), parameters = `clk_final_Z16_lf.tcl` (SHRINK 42, FMA_IMPL 465, TENSOR_LINE_HALF 1, MAC_F32 1, CLKFIX 268435455, CLKFIX2 16327, VRF_FWD off). v++ rc 0, `AUTO-FREQ-SCALING-08` only (the compiler kept 125 MHz; its auto-scaled figure for `clk_kernel_00` is 125.9 MHz), xclbin `tnca_u280.xclbin` sha256 `42675fb2...` in `~/r42clk/link1c_125/xo/` (not loaded, no approval requested).
+
+| quantity | value |
+|---|---|
+| design WNS / TNS / WHS | +0.016 ns / 0 / +0.004 ns, 0 failing endpoints of 1,472,703 setup and 1,470,852 hold |
+| `clk_kernel_00` (125 MHz, 8.000 ns) | WNS +0.060 ns, 1,023,138 endpoints, 0 failing |
+| CLB LUT / reg / BRAM / URAM / DSP (whole device, shell included) | 916,582 (70.3 %) / 462,104 (17.7 %) / 417 (20.7 %) / 72 (7.5 %) / 818 (9.1 %) |
+| SLR crossings | SLR1<->SLR2 9,831 of 23,040 (42.7 %), SLR0<->SLR1 15,798 of 23,040 (68.6 %) |
+| wall time | about 6 h from launch to rc 0 (link 1c started 2026-11-30 ~11:20 UTC+8 shell clock; finished 01:24 CST 2026-12-01) |
+
+Reading. (1) The clk / clk2 fixes work at the image level: run-3 closed at 100 MHz, this image closes at 125 MHz with the tool stopping at zero slack (`Skipping all physical synthesis optimizations` at WNS >= 0), so the true floor is below 8.0 ns and is unknown from this run. The tile OOC screen (about 6.0 ns) times a derate of 1.375-1.5 gave 8.4-9.0 ns; the image beat that prediction. (2) On the TLM (S145 2.448 at 125 MHz for the shipped RTL, memory time fixed in ns) this image's own model value is about 2.6x over R41 once LF (1.065) is counted. Board data is the only basis; this is a model number. (3) 3.5x still needs about 150-155 MHz plus the area bundle: this run does not say whether the tool could close 150 MHz; the per-endpoint census below does.
+
+Next: census of the near-critical endpoints (per-endpoint worst setup path with slack < 2.5 ns on the routed checkpoint, grouped by hierarchy) running on x86 (`~/r42clk/census_link1c.tcl`, output `~/r42clk/link1c_125/census/`).

@@ -1,0 +1,2 @@
+mesh_c3_base|SYNTH_ONLY=1 FLATTEN=none PERIOD=5.2|ooc_mesh_c3|tools/r42/clk3t/ooc/ooc_mesh_c3.v,rtl/noc/tnca_mesh.v,rtl/noc/tnca_router.v,rtl/noc/tnca_router_fast.v,rtl/common/tnca_fifo.v,rtl/common/tnca_elastic_link.v|CLKFIX=268435455 CLKFIX2=16327
+mesh_c3_new|SYNTH_ONLY=1 FLATTEN=none PERIOD=5.2|ooc_mesh_c3|tools/r42/clk3t/ooc/ooc_mesh_c3.v,rtl/noc/tnca_mesh.v,rtl/noc/tnca_router.v,rtl/noc/tnca_router_fast.v,rtl/common/tnca_fifo.v,rtl/common/tnca_elastic_link.v|CLKFIX=268435455 CLKFIX2=1610629063

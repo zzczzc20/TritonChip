@@ -1,5 +1,5 @@
 // R42 clk3t: lockstep bench of the transfer engine against itself as it was (tnca_tensor_ref, a renamed copy of the base commit's rtl/core/tnca_tensor.v),
-// for the CLKFIX2 bits 24-26 (TXF_MULOP, TXF_BOXEL, TXF_XLANE; parameter TXF = the three bits) and for the default (TXF 0).
+// for the CLKFIX2 bits 24-27 (TXF_MULOP, TXF_BOXEL, TXF_XLANE, TXF_MULSPLIT; parameter TXF = the four bits) and for the default (TXF 0).
 //
 // One driver gives both engines the same inputs in the same cycles; each engine has its own memory, register file and random environment (same seeds), and every
 // output of the two (window write port, window read request, memory request, status, completion, fault) is compared on every cycle, so the engines must be
@@ -20,7 +20,7 @@ parameter LHALF = 0;
 parameter TCHKREG = 0;       // TCHK_REG
 parameter TREQ = 0;          // TREQ_REG
 parameter TREQ2 = 0;
-parameter TXF = 0;           // bit 0 TXF_MULOP, bit 1 TXF_BOXEL, bit 2 TXF_XLANE of the current engine
+parameter TXF = 0;           // bit 0 TXF_MULOP, bit 1 TXF_BOXEL, bit 2 TXF_XLANE, bit 3 TXF_MULSPLIT of the current engine
 parameter MAXLAT = 20;
 parameter VW_STALL = 20;
 parameter REQ_STALL = 20;
@@ -82,7 +82,7 @@ generate for (g = 0; g < 2; g = g + 1) begin : inst
                       .TAG_W(TGW), .NTAG(1 << TGW), .HAS_XPOSE(2), .LINE_ENGINE(LINE), .LINE_HALF(LINE ? LHALF : 0), .LSLOT_N(1 << LSW), .LSLOT_W(LSW),
                       .CMD_N(8), .CMD_W(3), .PTAG_W(PTW), .PORT_DW(PDW), .PORT_BYTES(PBY),
                       .TCHK_REG(TCHKREG), .TREQ_REG(TREQ), .TREQ2(TREQ2),
-                      .TXF_MULOP(TXF & 1), .TXF_BOXEL((TXF >> 1) & 1), .TXF_XLANE((TXF >> 2) & 1)) dut (`TX_PORTS);
+                      .TXF_MULOP(TXF & 1), .TXF_BOXEL((TXF >> 1) & 1), .TXF_XLANE((TXF >> 2) & 1), .TXF_MULSPLIT((TXF >> 3) & 1)) dut (`TX_PORTS);
     end
 
     integer seed_v = SEED * 31 + 1;

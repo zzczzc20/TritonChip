@@ -1,30 +1,42 @@
-# fanout.tcl SYNTH_DCP OUT ROOT_REG_PATTERN -- loads of the root reset register and of the reset copies in a synthesized netlist (R42 clk3t RSTTREE2 / RSTDATA evidence).
-# Writes OUT/fanout.txt: for the root reset net (the Q net of the cells matching ROOT_REG_PATTERN): its load count by pin type and by hierarchy (3 levels); the 30 highest-fanout nets that carry a
-# reset-looking name (*rst*, *q_reg*); the total number of synchronous-reset (R) and clock-enable (CE) pins whose driver chain starts at the root. Domain: synthesized netlist (no placement).
-set dcp [lindex $::argv 0]; set out [lindex $::argv 1]; set pat [lindex $::argv 2]
+# fanout.tcl SYNTH_DCP OUT SPEC... -- loads of reset nets in a synthesized netlist (R42 clk3t RSTTREE2 / RSTDATA evidence). SPEC is "net:NAME" (a net or port net, e.g. net:rst_n) or "cell:PATTERN" (the Q net of the
+# register cells matching PATTERN, e.g. cell:*r_rst_n_reg). Writes OUT/fanout.txt: for each net the number of loads, the loads by cell type / pin, and by hierarchy (3 levels), then the 25 nets of the netlist
+# with the most loads. Domain: synthesized netlist (no placement), hierarchy kept (FLATTEN=none).
+set dcp [lindex $::argv 0]; set out [lindex $::argv 1]; set specs [lrange $::argv 2 end]
 file mkdir $out
 open_checkpoint $dcp
 set fh [open $out/fanout.txt w]
-proc loads_of {net} { return [get_pins -quiet -leaf -of_objects $net -filter {DIRECTION == IN}] }
-set roots [get_cells -hier -filter "NAME =~ $pat"]
-puts $fh "root register cells: [llength $roots]"
-foreach c $roots {
-    set q [get_nets -of_objects [get_pins -of_objects $c -filter {REF_PIN_NAME == Q}]]
-    set pins [loads_of $q]
-    puts $fh "  $c -> net $q : [llength $pins] loads"
+proc report_net {fh label net} {
+    set pins [get_pins -quiet -leaf -of_objects $net -filter {DIRECTION == IN}]
+    set ports [get_ports -quiet -of_objects $net -filter {DIRECTION == OUT}]
+    puts $fh "== $label : net $net : [llength $pins] cell-pin loads, [llength $ports] port loads"
     array unset bytype; array unset byhier
     foreach p $pins {
-        set t [get_property REF_PIN_NAME $p]; set rc [get_property REF_NAME [get_cells -of_objects $p]]
-        set k "$rc/$t"; if {![info exists bytype($k)]} {set bytype($k) 0}; incr bytype($k)
-        set h [lrange [split [get_property NAME [get_cells -of_objects $p]] /] 0 2]; set hk [join $h /]
+        set c [get_cells -of_objects $p]
+        set k "[get_property REF_NAME $c]/[get_property REF_PIN_NAME $p]"
+        if {![info exists bytype($k)]} {set bytype($k) 0}; incr bytype($k)
+        set hk [join [lrange [split [get_property NAME $c] /] 0 2] /]
         if {![info exists byhier($hk)]} {set byhier($hk) 0}; incr byhier($hk)
     }
-    puts $fh "    by cell/pin:"; foreach k [lsort [array names bytype]] { puts $fh "      $k $bytype($k)" }
-    puts $fh "    by hierarchy (3 levels):"; foreach k [lsort [array names byhier]] { puts $fh "      $k $byhier($k)" }
+    puts $fh "  by cell/pin:"
+    foreach k [lsort [array names bytype]] { puts $fh "    $k $bytype($k)" }
+    puts $fh "  by hierarchy (3 levels):"
+    foreach k [lsort [array names byhier]] { puts $fh "    $k $byhier($k)" }
 }
-puts $fh "\nhighest-fanout nets:"
-foreach n [lrange [lsort -command {apply {{a b} {expr {[get_property FLAT_PIN_COUNT $b] - [get_property FLAT_PIN_COUNT $a]}}}} [get_nets -hier -filter {TYPE == SIGNAL && FLAT_PIN_COUNT > 100}]] 0 29] {
-    puts $fh "  [get_property FLAT_PIN_COUNT $n] $n"
+foreach spec $specs {
+    lassign [split $spec ":"] kind arg
+    if {$kind eq "net"} {
+        foreach n [get_nets -quiet -hier $arg] { report_net $fh $spec $n }
+    } else {
+        foreach c [get_cells -quiet -hier -filter "NAME =~ $arg"] {
+            set q [get_nets -quiet -of_objects [get_pins -of_objects $c -filter {REF_PIN_NAME == Q}]]
+            if {$q ne ""} { report_net $fh "$spec ($c)" $q }
+        }
+    }
 }
+puts $fh "\n== the 25 nets with the most loads"
+set nets [get_nets -hier -filter {TYPE == SIGNAL}]
+set lst {}
+foreach n $nets { lappend lst [list [llength [get_pins -quiet -leaf -of_objects $n -filter {DIRECTION == IN}]] $n] }
+foreach e [lrange [lsort -integer -decreasing -index 0 $lst] 0 24] { puts $fh "  [lindex $e 0] [lindex $e 1]" }
 close $fh
 puts DONE

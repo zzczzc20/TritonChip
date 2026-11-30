@@ -6,7 +6,7 @@ T=$1; O=$2; mkdir -p $O; cd $T || exit 2
 source ~/tc_env/env.sh >/dev/null 2>&1
 : > $O/summary.txt
 for ls in 0 1 2; do for rf in 0 1; do
-  for cfg in "0 0 0 0" "1 0 0 4" "1 1 0 4" "1 0 1 4" "1 1 1 4"; do
+  for cfg in "0 0 0 0" "1 0 0 4" "1 1 0 4" "1 0 1 4" "1 1 1 4" "0 1 1 4"; do
     set -- $cfg; rl=$1; rk=$2; rd=$3; rw=$4
     v=$O/m_${ls}${rf}${rl}${rk}${rd}.vvp
     iverilog -g2012 -Irtl/common -Irtl/noc -y rtl/common -y rtl/noc -s tb_mesh -Ptb_mesh.LINK_STAGES=$ls -Ptb_mesh.ROUTER_FAST=$rf -Ptb_mesh.RST_LOC=$rl -Ptb_mesh.RST_LINK=$rk -Ptb_mesh.RSTD=$rd -Ptb_mesh.RST_WAIT=$rw \

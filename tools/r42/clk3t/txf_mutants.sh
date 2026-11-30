@@ -1,5 +1,5 @@
 #!/bin/bash
-# txf_mutants.sh TREE OUTDIR  (thor) -- one-change mutants of the three TXF bits of rtl/core/tnca_tensor.v; the lockstep bench tb_txf_clk3t (TXF=7) must FAIL on every one.
+# txf_mutants.sh TREE OUTDIR  (thor) -- one-change mutants of the three TXF bits of rtl/core/tnca_tensor.v; the lockstep bench tb_txf_clk3t (TXF=15) must FAIL on every one.
 T=$1; O=$2; mkdir -p $O; cd $T || exit 2
 source ~/tc_env/env.sh >/dev/null 2>&1
 mut() { # name old new
@@ -13,7 +13,7 @@ PY
   [ $? -eq 0 ] || { echo "MUTANT-SETUP-FAIL $1"; return; }
   res=""
   for LN in 0 1; do
-    iverilog -g2012 -Irtl/common -s tb_txf_clk3t -Ptb_txf_clk3t.LINE=$LN -Ptb_txf_clk3t.TXF=7 -Ptb_txf_clk3t.NCMD=200 -o $O/m_$1_$LN.vvp tb/core/tb_txf_clk3t.v $O/m_$1.v sim_ref_tmp/tnca_tensor_ref.v > $O/m_$1_$LN.build 2>&1 || { echo "MUTANT-BUILD-FAIL $1"; return; }
+    iverilog -g2012 -Irtl/common -s tb_txf_clk3t -Ptb_txf_clk3t.LINE=$LN -Ptb_txf_clk3t.TXF=15 -Ptb_txf_clk3t.NCMD=200 -o $O/m_$1_$LN.vvp tb/core/tb_txf_clk3t.v $O/m_$1.v sim_ref_tmp/tnca_tensor_ref.v > $O/m_$1_$LN.build 2>&1 || { echo "MUTANT-BUILD-FAIL $1"; return; }
     out=$(nice -n 19 timeout 1200 vvp $O/m_$1_$LN.vvp 2>&1 | grep -E "TXF LOCK PASS|LOCK:|FATAL|differ|timeout" | head -1)
     case "$out" in *"TXF LOCK PASS"*) res="$res [line=$LN survived]";; *) res="$res [line=$LN killed: $(echo $out | cut -c1-80)]";; esac
     rm -f $O/m_$1_$LN.vvp
@@ -30,4 +30,7 @@ mut boxsel        "bf_q <= box_factor((st == S_LDFOLD) ? (dl_word[2:0] + 3'd1)" 
 mut boxsel2       ": (dl_word[2:0] - 3'd6));" ": (dl_word[2:0] - 3'd5));"
 mut mulnext       "(st == S_TMUL && t_mp < 3'd4) ? (t_mp + 3'd1) : t_mp);" "(st == S_TMUL && t_mp < 3'd4) ? (t_mp + 3'd2) : t_mp);"
 mut mulinit       "(st == S_TCHK) ? (3'd5 - t_rank[2:0])" "(st == S_TCHK) ? (3'd4 - t_rank[2:0])"
+mut splithl       "wire [63:0] mul_qe = MSPLIT ? (pp_ll + {(pp_lh + pp_hl), 32'd0}) : mul_q;" "wire [63:0] mul_qe = MSPLIT ? (pp_ll + {pp_lh, 32'd0}) : mul_q;"
+mut splitlh       "wire [63:0] mul_qe = MSPLIT ? (pp_ll + {(pp_lh + pp_hl), 32'd0}) : mul_q;" "wire [63:0] mul_qe = MSPLIT ? (pp_ll + {pp_hl, 32'd0}) : mul_q;"
+mut splitll       "pp_ll <= mo_c[31:0] * mo_s[31:0];" "pp_ll <= mo_c[30:0] * mo_s[31:0];"
 echo MUTANTS_DONE

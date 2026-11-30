@@ -133,6 +133,7 @@ module tnca_core #(
     //     bit 24 transfer engine: the starting-address multiplier's operands come from registers loaded a cycle ahead (tnca_tensor TXF_MULOP)
     //     bit 25 transfer engine: the box element count's fold uses a registered factor and a 21 x 9 multiply (tnca_tensor TXF_BOXEL)
     //     bit 26 transfer engine: the transposed write's destination row from shifts and a masked compare, no multiplier (tnca_tensor TXF_XLANE)
+    //     bit 27 transfer engine: the starting-address product kept as three 32 x 32 partial products (tnca_tensor TXF_MULSPLIT; needs bit 24)
     //     bit 28 (tnca_multicore_axi) HBM outlet adapter: the slot arrays load into the first free slot every cycle (tnca_line_axi FREE_WR)
     //     bit 29 (tnca_tile, tnca_mesh, tnca_multicore_axi) second reset tier: one copy of the root reset per tile, the mesh links on their router's copy, one per outlet link
     //     bit 30 (links, tile NI) RSTDATA: payload memories and data registers of the link queues / network-interface response registers carry no reset enable
@@ -2417,7 +2418,7 @@ module tnca_core #(
         .MUL_PIPE(TENSOR_MUL_PIPE),
         .LINE_ENGINE(TXF_LINE ? 1 : 0), .LINE_HALF(TENSOR_LINE_HALF), .LSLOT_N(1 << (MTAG_W - 1)), .LSLOT_W(MTAG_W - 1),
         .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY), .TCHK_REG(CLKFIX2[6]), .TREQ_REG(CLKFIX2[12]), .TREQ2(CLKFIX2[14]),
-        .TXF_MULOP(CLKFIX2[24]), .TXF_BOXEL(CLKFIX2[25]), .TXF_XLANE(CLKFIX2[26])
+        .TXF_MULOP(CLKFIX2[24]), .TXF_BOXEL(CLKFIX2[25]), .TXF_XLANE(CLKFIX2[26]), .TXF_MULSPLIT(CLKFIX2[27])
     ) u_txf (
         .clk(clk), .rst_n(rst_n), .flush(launch_valid),
         .cfg_valid(txf_is_cfg), .cfg_op(txf_cfg_op),

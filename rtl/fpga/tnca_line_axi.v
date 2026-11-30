@@ -111,7 +111,7 @@ module tnca_line_axi #(
  // Original aperture check, for an aligned base (so base <= 2^64-64) and
  // size >= 64 (so offset <= size-64 < 2^64-64, no wrap):
  //   off <= size-64 && base <= 2^64-64-off  <=>  off <= min(size-64, 2^64-64-base)
- reg [63:0] base_q,bound_q;
+ reg [63:0] base_q,bound_q,sb_q,bb_q;
  reg window_ok_q,limit_ok_q;
  reg [7:0] limit_q;
  wire [63:0] size_bound=axi_size-64,base_bound=64'hffffffffffffffc0-axi_base;
@@ -119,7 +119,10 @@ module tnca_line_axi #(
   base_q<=axi_base;
   window_ok_q<=axi_base[5:0]==0 && axi_size>=64 &&
     (!HBM_STRIPED || (axi_base==0 && axi_size==64'h200000000));
-  bound_q<=size_bound<base_bound ? size_bound : base_bound;
+  // R42 clk3t FREE_WR: the two bounds (a 64-bit subtraction each, from the aperture registers in another SLR) are registered before the compare and the select (129 `bound_q` loads, 8 levels, 6 ns of net in
+  // link 1c). The copy settles one cycle later (two cycles after the control write; the MMIO holds admissions for SETTLE = 2 cycles and a request needs several more to reach the adapter).
+  sb_q<=size_bound;bb_q<=base_bound;
+  bound_q<=FREE_WR ? (sb_q<bb_q ? sb_q : bb_q) : (size_bound<base_bound ? size_bound : base_bound);
   limit_q<=admission_limit;
   limit_ok_q<=admission_limit>=1 && admission_limit<=OUT_N;
  end

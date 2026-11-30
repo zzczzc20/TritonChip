@@ -144,7 +144,11 @@ module tnca_tensor #(
     // a 32 x 32 multiply and 32-bit compares: a destination row is 4, 8 or 16 bytes (1-byte elements) or 8, 16, 32 bytes (16-bit), the geometry S_TCHK enforces
     // (xrow_ok), so the row offset is the row index shifted by a per-transfer constant and the lane enables are a block compare. link 1c `x_q_reg / x_held_reg ->
     // vw_lane_en_reg` 19 levels with a DSP multiply. Same values in every reachable state; no cycles.
-    parameter TXF_XLANE = 0
+    parameter TXF_XLANE = 0,
+    // R42 clk3t (CLKFIX2 bit 27, TXF_MULSPLIT; needs TXF_MULOP and MUL_PIPE): the product register of the starting-address multiplier holds the three partial products of the low 64 bits
+    // (a_l * b_l, and the low 32 bits of a_l * b_h and a_h * b_l) instead of the 64-bit result, each a 32 x 32 multiply that maps to a two-block DSP cascade (the 64 x 64 product was a cascade of
+    // four blocks); the S_TMUL add takes them in one three-operand add (t_acc + pp_ll + ((pp_lh + pp_hl) << 32)). Same stage, same cycle count; the low 64 bits are equal by algebra.
+    parameter TXF_MULSPLIT = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -1251,6 +1255,16 @@ module tnca_tensor #(
     reg  [63:0] mul_q;
     reg         t_pv;            // mul_q holds a product still to be added
     always @(posedge clk) mul_q <= mul_p;
+    // R42 clk3t TXF_MULSPLIT: the partial products in place of mul_q
+    localparam MSPLIT = (TXF_MULSPLIT != 0) && (TXF_MULOP != 0) && (MUL_PIPE != 0);
+    reg  [63:0] pp_ll;
+    reg  [31:0] pp_lh, pp_hl;
+    always @(posedge clk) begin
+        pp_ll <= mo_c[31:0] * mo_s[31:0];
+        pp_lh <= mo_c[31:0] * mo_s[63:32];
+        pp_hl <= mo_c[63:32] * mo_s[31:0];
+    end
+    wire [63:0] mul_qe = MSPLIT ? (pp_ll + {(pp_lh + pp_hl), 32'd0}) : mul_q;
 
     //==========================================================================
     // A window write the register file refused this cycle (vw_ready).
@@ -1608,7 +1622,7 @@ module tnca_tensor #(
             // base + sum over the outer positions of coordinate * stride,
             // one multiply a cycle. The walk after this is adds only.
             S_TMUL: begin
-                if (MUL_PIPE != 0 && t_pv) t_acc <= t_acc + mul_q;
+                if (MUL_PIPE != 0 && t_pv) t_acc <= t_acc + mul_qe;
                 if (t_mp < 3'd4) begin
                     if (MUL_PIPE == 0) t_acc <= t_acc + mul_p;
                     t_mp  <= t_mp + 3'd1;

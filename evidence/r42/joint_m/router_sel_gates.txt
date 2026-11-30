@@ -24,3 +24,5 @@ DONE
 
 # elaboration names (x86, synth_design -rtl, tnca_mesh NX=3 NY=1, RST_LOC 1, LINK_STAGES 1): g_y[0].g_x[0..2].u_r and g_y[0].g_x[0].g_v[0].g_e.link/g_stage[0].queue present for ROUTER_FAST 0 and 1
 # placement hook (flow/fpga/place_r40_multicore.tcl, router name tolerated g_rf.u_r) on the synthesized kernel netlist of the failed link1b_118 (CLKFIX2 16327): HOOK_OK, 80 R40_PLACEMENT lines
+
+# note: the rows with CLKFIX2=16327 above are EMPTY: the 2x2 top bench produced no PASS/cycle line for the full mask in this run (cause not examined; clk2's earlier top gates also ran the top bench only with the top-level bits 10-13 = 15360). The same bench at 15360 is the second block above (cycles unchanged, PASS). The full 16327 mask is covered by the core benches of clk2's gates (88/88 core-run2 on the same RTL), which do not contain tnca_mesh.

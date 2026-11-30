@@ -1,0 +1,2 @@
+oc3_base_p52|PERIOD=5.2 FLATTEN=none OOC_TCL=tools/r42/clk/ooc2.tcl OOC_PBLOCKS=link:1,adapter:0,disp:1|ooc_outlet_c3|tools/r42/clk3t/ooc/ooc_outlet_c3.v,rtl/fpga/tnca_line_axi.v,rtl/common/tnca_line_link.v,rtl/common/tnca_fifo.v,rtl/tnca_grid_dispatch.v|CLKFIX=268435455 CLKFIX2=16327
+oc3_new_p52|PERIOD=5.2 FLATTEN=none OOC_TCL=tools/r42/clk/ooc2.tcl OOC_PBLOCKS=link:1,adapter:0,disp:1|ooc_outlet_c3|tools/r42/clk3t/ooc/ooc_outlet_c3.v,rtl/fpga/tnca_line_axi.v,rtl/common/tnca_line_link.v,rtl/common/tnca_fifo.v,rtl/tnca_grid_dispatch.v|CLKFIX=268435455 CLKFIX2=1879064519

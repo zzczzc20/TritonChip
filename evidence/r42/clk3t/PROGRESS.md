@@ -16,3 +16,12 @@ Domains: sim = iverilog on thor; OOC = Vivado 2023.2 on the x86 host (tile scree
 - Running now: mesh gates (bits 11/29/30 at LINK_STAGES 0-2), core-run2 / core-r42 default identity base vs branch.
 - x86: base screen `tscr_base_p52` in placement (the host is short of memory: MemAvailable 0.8 GB, swap in use; processes of other workers; I do not start a second job). Own x86 pids: tscr_base_p52 = 2344039 (vivado).
 - thor: killed own mesh_gates pids 3677372 3682879 3682880 once (20000 packets x 3 seeds was too slow, restarted with 6000 x 2).
+
+## 2026-11-30 19:15 UTC
+- Gates passed (sim, thor, on the RTL of `2aaf68b3`..`db19a28f`; some re-runs pending after later RTL edits, listed below):
+  - core-run2 default identity base (`955e0666`) vs branch: 88 of 88 programs PASS and cycle-identical (`gate_cmp.py --identical` exit 0).
+  - mesh (`tb_mesh`, 2x2, 6000 packets, seeds 1-2, LINK_STAGES 0/1/2, ROUTER_FAST 0/1): 60 of 60 PASS; for every (LINK_STAGES, RST_LOC, seed) the trace hash and packet counts are identical across RST_LINK 0/1, RSTD 0/1 and ROUTER_FAST 0/1. (The mesh RTL changed afterwards: the links now take their own `max_fanout` reset copy `ql` instead of the router's dont_touch copy; mesh gate to be re-run.)
+  - link queues `tb_rstd_lock` (tnca_line_link and tnca_elastic_link with RSTD 0 beside RSTD 1, random traffic, 204 random reset pulses of 1-6 cycles per run, every flag every cycle, payload with its valid): PASS at STAGES 1, 2, 3, 200,000 cycles each.
+  - adapter lockstep (FREE_WR 1 against the delivered build inside `tb_line_axi`): `line_axi_tests.py` 78 configurations + 8 stream cases PASS at REQ_REG 0/1 x LINE_LUTRAM 0/1.
+- Running: core-r42 default identity, kernel-level `image_geometry_tests.py` at the final image (sim form without HBM_STRIPED, CLKFIX2 16327) as the reference for the bits-on run.
+- x86: base screen is after placement; memory on the host recovered (5.8 GB available).

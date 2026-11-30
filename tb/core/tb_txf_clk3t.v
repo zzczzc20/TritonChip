@@ -242,11 +242,11 @@ endfunction
 
 integer rank, esz, dtype, pad, slot, win, wlen, base, da, bsum, cor, nbad;
 integer ee [0:4], ss [0:4], bb [0:4], cc [0:4];
-integer kind, xp, j, inw, ok;
+integer kind, xp, j, inw, ok, nxs, xrows;
 integer ncy, nf_before, nf_ok;
 initial begin
     for (i = 0; i < 8; i = i + 1) n_rank[i] = 0;
-    n_x = 0; n_xok = 0; n_ld = 0; n_st = 0; n_tdl = 0; n_tdw = 0; n_big = 0; n_zero = 0; n_flt0 = 0; nbad = 0; nf_ok = 0;
+    nxs = 0; xrows = 4; n_x = 0; n_xok = 0; n_ld = 0; n_st = 0; n_tdl = 0; n_tdw = 0; n_big = 0; n_zero = 0; n_flt0 = 0; nbad = 0; nf_ok = 0;
     ndone[0] = 0; ndone[1] = 0; nfault[0] = 0; nfault[1] = 0;
     for (i = 0; i < MEMB; i = i + 1) begin mem[0][i] = $random(seed); mem[1][i] = mem[0][i]; end
     for (i = 0; i < 256; i = i + 1) begin vrf[0][i] = {16{$random(seed)}}; vrf[1][i] = vrf[0][i]; end
@@ -257,7 +257,7 @@ initial begin
         xp = (kind >= 8);
         esz = rnd(4); if (esz == 3 && rnd(2)) esz = 2;       // log2 bytes 0..3
         rank = 1 + rnd(5);
-        if (xp) begin rank = 2; esz = rnd(2); end
+        if (xp) begin rank = 2; esz = (nxs / 3) % 2; xrows = 4 << (nxs % 3); nxs = nxs + 1; end      // transposed: the six (element size, row count) combinations in turn
         dtype = (esz == 2) ? 2 : (esz == 1) ? rnd(2) : (esz == 0) ? (3 + rnd(6)) % 9 : 6;
         if (esz == 0 && dtype == 0) dtype = 3;
         pad = (rnd(5) == 0) ? 2 : ((rnd(6) == 0 && (esz == 2 || esz == 1 || esz == 0) && (dtype <= 2 || dtype >= 7)) ? 3 : 0);
@@ -276,14 +276,14 @@ initial begin
         bsum = 1; for (j = 0; j < rank; j = j + 1) bsum = bsum * bb[j];
         for (j = 0; j < rank - 1; j = j + 1) if (bsum * (1 << esz) > 1024 && bb[j] > 1) begin bsum = bsum / bb[j]; bb[j] = 1; end
         if (xp) begin
-            bb[0] = 4 << rnd(3); bb[1] = (8 * (1 + rnd(4))) >> esz; ss[0] = 8 * (4 + rnd(60)); ss[1] = 1 << esz;
+            bb[0] = xrows; bb[1] = (8 * (1 + rnd(4))) >> esz; ss[0] = 8 * (4 + rnd(60)); ss[1] = 1 << esz;
             base = base & ~7; pad = 0; ee[0] = 1 + rnd(60); ee[1] = 8 + rnd(200);
         end
         wlen = 16 + rnd(17);
         // ---- an illegal geometry in one case of eight ----
-        cor = (rnd(8) == 0) ? 1 + rnd(9) : 0;
+        cor = (rnd(8) == 0) ? 1 + rnd(10) : 0;
         case (cor)
-        1: bb[rnd(rank)] = (rnd(2)) ? 0 : 257 + rnd(100);
+        1: bb[rnd(rank)] = (rnd(3) == 0) ? 0 : (rnd(2)) ? 257 + rnd(100) : 255 + rnd(3);       // 0, 257..356, 255 / 256 / 257
         2: begin for (j = 0; j < 5; j = j + 1) bb[j] = (rnd(3) == 0) ? 0 : (rnd(3) == 0) ? 65536 : (rnd(2) ? 256 : 1 + rnd(300)); end
         3: ss[rank-1] = 1 << rnd(4);
         4: wlen = 1 + rnd(3);
@@ -291,6 +291,8 @@ initial begin
         6: begin dtype = (dtype + 1 + rnd(5)) % 10; pad = 3; end
         7: begin bb[rnd(rank)] = 32'h40000000; end
         8: begin if (xp) bb[0] = 1 + rnd(20); else bb[rank-1] = bb[rank-1] + 1; end
+        9: begin for (j = 0; j < rank; j = j + 1) bb[j] = (rnd(2) == 0) ? 256 : (rnd(2) ? 128 : 16 << rnd(4)); end     // several large legal block extents: the element count saturates at 2^20
+        10: begin bb[rnd(rank)] = 256; end                                                                          // a block of exactly 256 (the largest legal one: factor 256)
         default: ;
         endcase
         da = ((slot % 8) * 512) + (rnd(2) ? 0 : 24);

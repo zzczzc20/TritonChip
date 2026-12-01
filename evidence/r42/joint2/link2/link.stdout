@@ -1,0 +1,10 @@
+=== v++ finished rc=0 at Wed Dec  2 03:11:23 AM CST 2026 ===
+link.sh: AUTO-FREQ-SCALING-08 only: timing closed with slack and the
+         requested frequencies were kept:
+         ADVISORY: [AUTO-FREQ-SCALING-08] For clock clk_kernel_00_unbuffered_net, the auto scaled frequency 135.9 MHz exceeds the original specified frequency. The compiler will select the original specified frequency of 135.0 MHz.
+         ADVISORY: [AUTO-FREQ-SCALING-08] For clock hbm_aclk, the auto scaled frequency 454.7 MHz exceeds the original specified frequency. The compiler will select the original specified frequency of 450.0 MHz.
+
+link.sh: OK -- /home/vivado/r42link2/link2_135_aggr/xo/tnca_u280.xclbin
+         kernel clock 135 MHz, the three-core device on it undivided
+         bitstream is in the .xclbin; loading it is a separate decision
+         and has not been taken.

@@ -1,0 +1,9 @@
+ref_bank t10_mesh: cycles=17944 PASS 
+ref_bank t24_amo_mesh: cycles=1466 PASS 
+full_bank t10_mesh: cycles=17944 PASS 
+full_bank t24_amo_mesh: cycles=1467 PASS 
+j1_bank t10_mesh: cycles=17944 PASS 
+j1_bank t24_amo_mesh: cycles=1467 PASS 
+j2_bank t10_mesh: cycles=17944 PASS 
+j2_bank t24_amo_mesh: cycles=1467 PASS 
+DONE

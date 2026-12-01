@@ -1,0 +1,4 @@
+RSTD LOCK PASS stages=1 seed=1 cycles=200000 resets=204 line_link_transfers=124722 elastic_transfers=124444
+RSTD LOCK PASS stages=2 seed=1 cycles=200000 resets=204 line_link_transfers=130794 elastic_transfers=130454
+RSTD LOCK PASS stages=3 seed=1 cycles=200000 resets=204 line_link_transfers=134211 elastic_transfers=134018
+RSTD_DONE

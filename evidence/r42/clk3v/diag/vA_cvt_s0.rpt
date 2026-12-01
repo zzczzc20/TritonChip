@@ -1,0 +1,115 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2023 Advanced Micro Devices, Inc. All Rights Reserved.
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2023.2 (lin64) Build 4029153 Fri Oct 13 20:13:54 MDT 2023
+| Date              : Tue Dec  1 05:18:47 2026
+| Host              : ee4e138 running 64-bit Ubuntu 24.04.5 LTS
+| Command           : report_timing -from [get_cells -hier -filter {NAME =~ *u_vfpu/cvt_xl_reg*}] -to [get_cells -hier -filter {NAME =~ *u_cvt/p0_*}] -max_paths 1 -nworst 1 -unique_pins -file /home/vivado/r42_clk3v_out/diag_vA/cvt_s0.rpt -path_type full -input_pins
+| Design            : tnca_tile
+| Device            : xcu280-fsvh2892
+| Speed File        : -2L  PRODUCTION 1.30 05-01-2022
+| Design State      : Physopt postRoute
+| Temperature Grade : E
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (VIOLATED) :        -0.629ns  (required time - arrival time)
+  Source:                 u_core/u_vfpu/cvt_xl_reg[10][8]/C
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@2.600ns period=5.200ns})
+  Destination:            u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed_reg[6]/R
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@2.600ns period=5.200ns})
+  Path Group:             clk
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            5.200ns  (clk rise@5.200ns - clk rise@0.000ns)
+  Data Path Delay:        5.711ns  (logic 1.498ns (26.230%)  route 4.213ns (73.770%))
+  Logic Levels:           13  (LUT4=2 LUT5=3 LUT6=8)
+  Clock Path Skew:        -0.009ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    0.021ns = ( 5.221 - 5.200 ) 
+    Source Clock Delay      (SCD):    0.030ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    PBlock               Netlist Resource(s)
+  -------------------------------------------------------------------    ----------------------------------------
+                         (clock clk rise edge)        0.000     0.000 r                       
+                         propagated clock network latency
+                                                      0.030     0.030                         
+    SLICE_X115Y120       FDRE                         0.000     0.030 r  tile_pb              u_core/u_vfpu/cvt_xl_reg[10][8]/C
+    SLICE_X115Y120       FDRE (Prop_AFF_SLICEM_C_Q)
+                                                      0.077     0.107 f  tile_pb              u_core/u_vfpu/cvt_xl_reg[10][8]/Q
+                         net (fo=29, routed)          1.736     1.843                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/x[8]
+    SLICE_X135Y181                                                    f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_nand_5987_i_3/I3
+    SLICE_X135Y181       LUT5 (Prop_D6LUT_SLICEL_I3_O)
+                                                      0.089     1.932 f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_nand_5987_i_3/O
+                         net (fo=4, routed)           0.145     2.077                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_nand_5987_i_3_n_0
+    SLICE_X136Y181                                                    f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6364[1]_i_2/I5
+    SLICE_X136Y181       LUT6 (Prop_C6LUT_SLICEL_I5_O)
+                                                      0.123     2.200 r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6364[1]_i_2/O
+                         net (fo=4, routed)           0.238     2.438                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6364[1]_i_2_n_0
+    SLICE_X136Y181                                                    r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6620[2]_i_6/I5
+    SLICE_X136Y181       LUT6 (Prop_H6LUT_SLICEL_I5_O)
+                                                      0.051     2.489 r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6620[2]_i_6/O
+                         net (fo=4, routed)           0.100     2.589                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6620[2]_i_6_n_0
+    SLICE_X136Y181                                                    r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6620[2]_i_4/I3
+    SLICE_X136Y181       LUT5 (Prop_D5LUT_SLICEL_I3_O)
+                                                      0.133     2.722 f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6620[2]_i_4/O
+                         net (fo=10, routed)          0.286     3.008                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6620[2]_i_4_n_0
+    SLICE_X135Y182                                                    f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6570[3]_i_2/I5
+    SLICE_X135Y182       LUT6 (Prop_G6LUT_SLICEL_I5_O)
+                                                      0.123     3.131 r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6570[3]_i_2/O
+                         net (fo=1, routed)           0.094     3.225                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6570[3]_i_2_n_0
+    SLICE_X135Y182                                                    r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6570[3]_i_1/I5
+    SLICE_X135Y182       LUT6 (Prop_H6LUT_SLICEL_I5_O)
+                                                      0.099     3.324 f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_6570[3]_i_1/O
+                         net (fo=17, routed)          0.279     3.603                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_one_hot_sel_7254_comb[3]
+    SLICE_X138Y184                                                    f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_11/I1
+    SLICE_X138Y184       LUT4 (Prop_D5LUT_SLICEL_I1_O)
+                                                      0.133     3.736 f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_11/O
+                         net (fo=2, routed)           0.122     3.858                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_11_n_0
+    SLICE_X138Y183                                                    f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_4/I5
+    SLICE_X138Y183       LUT6 (Prop_E6LUT_SLICEL_I5_O)
+                                                      0.123     3.981 f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_4/O
+                         net (fo=1, routed)           0.113     4.094                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_4_n_0
+    SLICE_X140Y183                                                    f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_1/I2
+    SLICE_X140Y183       LUT4 (Prop_F6LUT_SLICEL_I2_O)
+                                                      0.148     4.242 r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_1/O
+                         net (fo=3, routed)           0.161     4.403                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_concat_5853[3]_i_1_n_0
+    SLICE_X140Y183                                                    r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_unb__4_squeezed[3]_i_1/I1
+    SLICE_X140Y183       LUT6 (Prop_G6LUT_SLICEL_I1_O)
+                                                      0.149     4.552 f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_unb__4_squeezed[3]_i_1/O
+                         net (fo=17, routed)          0.314     4.866                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_unb__4_comb[3]
+    SLICE_X138Y188                                                    f  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_3/I0
+    SLICE_X138Y188       LUT5 (Prop_C6LUT_SLICEL_I0_O)
+                                                      0.050     4.916 r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_3/O
+                         net (fo=12, routed)          0.256     5.172                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_slt_7396_comb
+    SLICE_X137Y191                                                    r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_6/I3
+    SLICE_X137Y191       LUT6 (Prop_F6LUT_SLICEM_I3_O)
+                                                      0.148     5.320 r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_6/O
+                         net (fo=6, routed)           0.103     5.423                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_6_n_0
+    SLICE_X137Y190                                                    r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_1/I4
+    SLICE_X137Y190       LUT6 (Prop_G6LUT_SLICEM_I4_O)
+                                                      0.052     5.475 r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_1/O
+                         net (fo=2, routed)           0.266     5.741                         u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed[7]_i_1_n_0
+    SLICE_X137Y191       FDRE                                         r  tile_pb              u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed_reg[6]/R
+  -------------------------------------------------------------------    ----------------------------------------
+
+                         (clock clk rise edge)        5.200     5.200 r                       
+                         propagated clock network latency
+                                                      0.021     5.221                         
+                         clock pessimism              0.000     5.221                           
+                         clock uncertainty           -0.035     5.186                           
+    SLICE_X137Y191       FDRE (Setup_DFF_SLICEM_C_R)
+                                                     -0.074     5.112    tile_pb                u_core/u_vfpu/g_fcvt[10].g_l.g_ok.u_cvt/p0_capped__3_squeezed_reg[6]
+  -------------------------------------------------------------------
+                         required time                          5.112                           
+                         arrival time                          -5.741                           
+  -------------------------------------------------------------------
+                         slack                                 -0.629                           
+
+
+
+

@@ -26,7 +26,12 @@ module tnca_fmax_fma #(
     parameter       XLS_ALIGN = 0,
     // R42 clk2 (tnca_vector_fpu UNITP; 0 = as it was): stage A forms its product from `a` and `b` as given, or, when sel_u, from the unit
     // product of a_u (a_u * 1.0, tnca_fmax_unitp), so the caller does not select the multiplier's operands (needs XLS_ALIGN 0)
-    parameter       UNITP     = 0
+    parameter       UNITP     = 0,
+    // R42 clk3v (tnca_vector_fpu X1R, CLKFIX2 bit 16; 0 = as it was): stages A and B are tnca_fmax_x1 (operand decode registered in front of the operand
+    // register, parallel exponent chain, one four-way select behind the multiplier); needs UNITP, XLS_ALIGN 0 and no cut behind A. The extra ports are
+    // read only then: the R stage's operand values and x_fpctl's load, the lane's addend operand and the reduction operands, the reduction select.
+    parameter       X1R       = 0,     // 1 = tnca_fmax_x1, 2 = with X1K (registered exponent sum)
+    parameter       X1F       = 0      // tnca_fmax_x1 X1F (multiplier operand registers in fabric)
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -38,6 +43,18 @@ module tnca_fmax_fma #(
     input  wire        ftz,
     input  wire [31:0] a_u,         // UNITP only: the operand whose product with 1.0 is taken when sel_u
     input  wire        sel_u,
+    input  wire [31:0] a_pre,       // X1R only (below)
+    input  wire [31:0] b_pre,
+    input  wire [31:0] c_pre,
+    input  wire [3:0]  ctl_pre,
+    input  wire [3:0]  ctl_chk,
+    input  wire        ctl_en,
+    input  wire [31:0] c_l,
+    input  wire [31:0] acc_a,
+    input  wire [31:0] acc_c,
+    input  wire        red,
+    input  wire        mod8_pre,
+    input  wire        red_ftz,
     output wire [31:0] y
 );
     // ---- A (and B in one piece when XLS_ALIGN)
@@ -48,7 +65,14 @@ module tnca_fmax_fma #(
     wire [31:0]  c_o;
     wire         sc_o, mo_o, fz_o;
     generate
-        if (XLS_ALIGN != 0) begin : g_xa
+        if (X1R != 0) begin : g_x1
+            if (XLS_ALIGN != 0 || UNITP == 0 || CUTS[0] != 1'b0) begin : g_bad
+                tnca_fmax_x1 u_bad (.X1R_needs_UNITP_and_separate_stages_and_no_cut_behind_A(1'b1));
+            end
+            tnca_fmax_x1 #(.X1K(X1R == 2 ? 1 : 0), .X1F(X1F)) u_ab (.clk(clk), .rst_n(rst_n), .a_pre(a_pre), .b_pre(b_pre), .c_pre(c_pre), .ctl_pre(ctl_pre), .ctl_en(ctl_en), .ctl_chk(ctl_chk),
+                               .a_l(a), .b_l(b), .c_l(c_l), .acc_a(acc_a), .acc_c(acc_c), .red(red), .mod8_pre(mod8_pre), .red_ftz(red_ftz), .ftz_chk(ftz), .out(al_d));
+            assign p_d = 64'b0; assign p_o = 64'b0; assign c_o = 32'b0; assign sc_o = 1'b0; assign mo_o = 1'b0; assign fz_o = 1'b0;
+        end else if (XLS_ALIGN != 0) begin : g_xa
             if (UNITP != 0) begin : g_bad
                 tnca_fmax_unitp u_bad (.UNITP_needs_separate_multiply_and_align_stages(1'b1));
             end

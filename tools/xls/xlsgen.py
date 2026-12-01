@@ -225,13 +225,16 @@ def generate(cfg, runner, mod, version):
         # its last stage feeds that register directly, as the hand-written
         # pipeline's did. N stages are then N-1 registers.
         flop_out = mod.get('flop_outputs', True)
+        out_delay = mod.get('output_delay_ps')     # R42 clk3v: time accounted behind the last stage (shortens it; the earlier stages take what the period allows)
         gen = (f"--generator=pipeline --pipeline_stages={stages} "
                f"--delay_model={model} "
                + (f"--clock_period_ps={period} " if period else "")
+               + (f"--additional_output_delay_ps={out_delay} " if out_delay else "")
                + f"--reset=rst --reset_active_low=false "
                f"--flop_inputs=false --flop_outputs={'true' if flop_out else 'false'}")
         pipeline = (f"{stages} stages, {model}"
                     + (f", {period} ps target" if period else "")
+                    + (f", {out_delay} ps output delay" if out_delay else "")
                     + (f" (latency {stages - 1} cycles: --flop_inputs=false)" if flop_out
                        else f" ({stages - 1} registers: --flop_inputs=false --flop_outputs=false;"
                             f" the result is combinational from the last stage)"))

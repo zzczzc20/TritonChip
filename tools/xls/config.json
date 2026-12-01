@@ -48,6 +48,17 @@
       "why": "R42 clk2 (default-off, tnca_vector_fpu CVT2): the same conversion in two stages with one register between them and a combinational output (latency 1 cycle), shortest period the two stages allow. The vector FPU feeds it from the instruction's own operands in the cycle they are presented, so the conversion has two cycles inside FP_LAT 2 instead of one."
     },
     {
+      "module": "tnca_cvt2b_xls",
+      "source": "tnca_cvt.x",
+      "top": "convert",
+      "pipeline_stages": 2,
+      "flop_outputs": false,
+      "delay_model": "asap7",
+      "clock_period_ps": 3000,
+      "output_delay_ps": 1300,
+      "why": "R42 clk3v (default-off, tnca_vector_fpu CVTB, CLKFIX2 bit 21): the same conversion, the same two stages and the same latency as tnca_cvt2_xls, scheduled with a 3000 ps period and 1300 ps accounted behind the last stage, which moves the register boundary: out-of-context synthesis of a wrapper (registered x / src / dst in front, registered output) gives stage 0 6 levels and stage 1 7 levels, 604 LUT, against 12 and 22 levels and 1046 LUT for tnca_cvt2_xls. Bit-exact to tnca_cvt_comb_xls over every 16-bit pattern for every (src, dst) in 0..7 and 30 M random words (tb/clk3v/cvt_miter)."
+    },
+    {
       "module": "tnca_widen_xls",
       "source": "tnca_cvt.x",
       "top": "widen",

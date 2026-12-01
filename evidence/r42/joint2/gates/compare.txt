@@ -1,0 +1,29 @@
+==> /home/zhongchun/r42/joint2_out/identity_core-r42_def.txt <==
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+exit=0
+
+==> /home/zhongchun/r42/joint2_out/identity_core-r42_j1.txt <==
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+exit=0
+
+==> /home/zhongchun/r42/joint2_out/identity_core-r42_j2.txt <==
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+exit=0
+
+==> /home/zhongchun/r42/joint2_out/identity_core-run2_def.txt <==
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+exit=0
+
+==> /home/zhongchun/r42/joint2_out/identity_core-run2_j1.txt <==
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+exit=0
+
+==> /home/zhongchun/r42/joint2_out/identity_core-run2_j2.txt <==
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+exit=0

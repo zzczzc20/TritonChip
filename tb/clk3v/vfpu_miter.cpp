@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
         if (c < 16) continue;
         ++n;
         if (!m.ok) {
-            if (fails++ < 5) printf("MISMATCH @%llu major %02x func %02x mod %03x fpctl %02x\n", (unsigned long long)c, m.r_major, m.r_func, m.r_mod, m.r_fpctl);
+            if (fails++ < 5) printf("MISMATCH @%llu major %02x func %02x mod %03x fpctl %02x okv %03x (mc busy rb done vres sres pres ms mv)\n", (unsigned long long)c, m.r_major, m.r_func, m.r_mod, m.r_fpctl, (unsigned)m.okv);
         }
     }
     printf("vfpu_miter: %llu cycles, %llu mismatching cycles\n%s\n", (unsigned long long)n, (unsigned long long)fails, fails ? "FAIL" : "PASS");

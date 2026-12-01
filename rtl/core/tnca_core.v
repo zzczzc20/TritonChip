@@ -966,9 +966,12 @@ module tnca_core #(
         assign fpu_va = va_data;   // R41 T2: no separate copy here
         assign fpu_vb = vb_data;
         assign fpu_vc = vc_data;
-        assign fpu_pa = {VLEN*ELEN{1'b0}};   // R42 clk3v: X1R needs the banked file (the operands are read in R)
+        assign fpu_pa = {VLEN*ELEN{1'b0}};   // R42 clk3v: X1R and CVTL need the banked file (the operands are read in R)
         assign fpu_pb = {VLEN*ELEN{1'b0}};
         assign fpu_pc = {VLEN*ELEN{1'b0}};
+        if (CLKFIX2[16] != 0 || CLKFIX2[20] != 0) begin : g_pre_bad
+            tnca_selcopy u_bad (.CLKFIX2_bits_16_and_20_need_USE_BANKED_VRF(1'b1));
+        end
     end else begin : g_vrf_banked
 
         //----------------------------------------------------------------

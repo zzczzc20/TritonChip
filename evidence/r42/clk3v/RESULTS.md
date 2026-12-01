@@ -31,3 +31,34 @@ Cycles are zero for every bit: the added registers load, every cycle, what the o
 | 2x2 top bench at the image parameters (`tools/r42/clk3v/run_top_img.sh`, `tb_tnca_top_img.v` with the banked VRF) | t10_mesh, t24_amo_mesh | see `gates/summary.txt` |
 
 Failures kept: (1) the first core-run2 run with the new bits failed `t04_roles` on the sim check "control copies differ from x_fpctl": the copies' load enable did not include `!launch_valid` (the core's R->X load is inside the non-launch branch); fixed. (2) The next shape failed `t03_fp` on the pre-existing stage-1 conversion assertion once the converter mode copies lost their load enable (the bubble's conversion differs); the assertion is not applied under CVTL, valid results and cycles are unchanged (t03_fp 3,101 cycles). (3) `v1_bits16_17` in the first top-bench run failed on X: the clk2 top bench runs the behavioural register file, where bits 16 and 20 have no R-stage values; the core now refuses that configuration at elaboration (`tnca_selcopy` bad-port guard), and the bench copy of clk3v runs the banked file. (4) The first vfpu_miter wiring passed only `r_mod[5:0]` to the widened port: a miter bug, found by the 16 k mismatching cycles and fixed (core runs were unaffected).
+
+## 4. Tile screens at 5.2 ns (OOC routed, 2.5 ns on every port, SLR0): the cones before and after
+
+Reference `base` = the shipped final candidate (U21 synthesis, `CLKFIX2` 16327), screened by the sibling worker `clk3t` with the same script (`~/r42_clk3t_out/tscr_base_p52`). vA = bits 16, 17, 20 (first shape of each); vB = bits 16, 17, 20, 21 plus swap-select copies and control copies without load enable; **vC = bits 16, 17, 20, 21 with the final RTL** (`CLKFIX2` 3358663: 16327 + 65536 + 131072 + 1048576 + 2097152). Cells: endpoints listed (slack < 1.5 ns) / failing / worst slack (longest path = 5.2 ns - worst slack). The cone definitions are in `tools/r42/clk3v/cone_table.py`; the raw endpoint lists are `screens/endpoints_*_p52.csv.gz`.
+
+| cone | base | vA | vB | **vC** |
+|---|---|---|---|---|
+| first FMA stage (`-> u_fma_x/g_c1.q`) | 2,181 / 1,248 / -0.805 (6.00 ns) | 2,036 / 262 / -0.632 | 1,697 / 784 / -0.601 | **1,792 / 675 / -0.490 (5.69 ns)** |
+| converter stage 0 (`-> u_cvt/p0_*`) | 926 / 453 / -0.735 (5.94 ns) | 786 / 119 / -0.629 | 232 / 0 / +0.087 | **242 / 0 / +0.519 (4.68 ns)** |
+| converter stage 1 (`u_cvt/p0_* -> dly_v / cvt_q`) | 236 / 223 / -0.780 (5.98 ns) | 245 / 160 / -0.642 | 7 / 0 / +1.120 | **none listed (all > 1.5 ns slack)** |
+| FMA stage C + D | 367 / 116 / -0.719 | 366 / 112 / -0.697 | 368 / 97 / -0.586 | 367 / 80 / -0.475 |
+| FMA stage E (`g_c3.q -> w_vdata`) | 183 / 183 / -0.801 | 55 / 55 / -0.664 | 37 / 37 / -0.587 | 126 / 94 / -0.497 |
+| R-stage registers in front of them | 703 / 0 / +0.079 | 3,053 / 39 / -0.589 | 2,414 / 16 / -0.472 | 2,956 / 24 / -0.371 (5.57 ns) |
+| endpoints inside `u_vfpu` failing (all kinds) | 2,598 | 854 | 1,110 | **899** |
+| **tile** | 11,394 failing, WNS -0.805, longest 6.00 ns | 8,930, -0.740 | 10,512, -0.781 | **8,644, -0.689, 5.89 ns** (TNS -1,836 against -3,322) |
+
+Reading. (1) The census cones of this task are gone from the top of the list: the converter cones are closed at 5.2 ns (stage 0 4.68 ns); the multiplier stage lost its DSP-path family (1,100 endpoints at -0.805 -> 16 at -0.15) and its lane exponent-chain families (the `add_q` / `x_fpctl` / `c_e0` families: 123 -> 3); what is left of the first stage in vC are the REDUCTION paths only: `acc_reg -> g_c1.q` 369 (-0.490), `red_mod_reg -> g_c1.q` 224 (-0.462, the FTZ bit of the latched reduction fanning out to 16 lanes), `red_busy -> g_c1.q` 63 (-0.382). They are one more mux and two more decode levels than a lane operation (the acc operand's flags are decoded combinationally, the lane operands' are registered in R). (2) The first FMA stage, the C + D stage and the E stage now all sit at 5.67-5.70 ns in the same screen: the unit is balanced at about 5.7 ns, so removing the reduction residual alone would not lower the vector FPU's worst path; the next step for the unit is a cut (FP latency +1, `CLKFIX2` bits 3-5, +7.6 % cycles in the stand-in, rejected) or logic work in stages C + D and E (not in this brief). (3) The tile as a whole does not reach 5.2 ns: its WNS (-0.689) is the port paths `host_wdata -> l_in_flit` and families of other units (`l_in_ready -> u_txf`, the matrix sequencer, `x_rctx -> pc`, `tile_families_p52.md`), the plateau the lead already measured (6.0 ns at 5.6 ns).
+(4) The tile-level failing count moves with router luck (vA 8,930, vB 10,512, vC 8,644 failing, the placed stage 3,232 / 3,749 / 2,233): it is not a measure of these cones.
+
+## 5. Area, depth, and the converter
+
+| synthesis (tile, FLATTEN none, `synth_util.rpt`) | CLB LUT | CLB registers | DSP48E2 |
+|---|--:|--:|--:|
+| U21 (shipped final candidate, `CLKFIX2` 16327) | 244,357 | 86,526 | 269 |
+| vA (bits 16, 17, 20) | 245,507 (+1,150) | 91,016 | 269 |
+| vB (bits 16, 17, 20, 21) | 240,492 (-3,865) | 90,923 | 269 |
+| **vC (final)** | **241,516 (-2,841, -1.2 %)** | 90,939 (+4,413) | 269 |
+
+The first FMA stage costs about +1,150 LUT per tile (+1,024 more for the dont_touch copies in vC) and +4.4 k registers (private operand copies 96 per lane, flags 9, converter copies 78 per lane); the DSP48E2 count is unchanged because the multiplier operand registers are the DSPs' own A / B registers (confirmed: 109 fabric flip-flops per lane in `tnca_fmax_x1`, not 157). The re-staged converter saves 370 LUT per lane (5.9 k per core), more than all the rest costs.
+Synthesis-level depth (unplaced, `synth_endpoints.csv`): first FMA stage 17 levels / 4.81 ns (U21) -> 12 / 3.74 (vA) -> 13 / 3.99 (vB) -> 15 / 4.34 (vC: the copies add levels but remove 1.0-1.8 ns nets after placement); converter stage 1 22 levels / 5.11 ns -> not in the top list (wrapper synthesis of the converter: 12 / 22 levels for `tnca_cvt2_xls`, 6 / 7 for `tnca_cvt2b_xls`; `cvt_variants.txt`).
+The XLS schedules of the converter (period, output delay in ps; same DSLX, same function, same latency): base 2304 (minimum): 1046 LUT, 12 / 22 levels; e = 3000 / 1300 (shipped as `tnca_cvt2b_xls`): 604 LUT, 6 / 7; f = 3300 / 1700: **486 LUT**, 6 / 7 (bit-exact, not screened: a further -1.9 k LUT per core if wanted); g6 = 3000 / 1100: as e; g8 = 3200 / 1300: as f.

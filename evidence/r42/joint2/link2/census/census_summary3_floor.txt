@@ -1,0 +1,49 @@
+kernel paths 79010
+  endpoints with cell delay >= 2.0 ns: 3323
+  endpoints with cell delay >= 2.5 ns: 2
+  endpoints with cell delay >= 3.0 ns: 1
+  endpoints with cell delay >= 3.5 ns: 0
+  endpoints with cell delay >= 4.0 ns: 0
+  endpoints with cell delay >= 4.5 ns: 0
+  endpoints with cell delay >= 5.0 ns: 0
+
+estimated floor = cell delay + (levels+1)*0.12 ns net, endpoints above a period P:
+  P=6.0 ns (167 MHz): 0
+  P=6.5 ns (154 MHz): 0
+  P=7.0 ns (143 MHz): 0
+  P=7.5 ns (133 MHz): 0
+  families with estimated floor > 6.5 ns (150 MHz):
+
+estimated floor = cell delay + (levels+1)*0.20 ns net, endpoints above a period P:
+  P=6.0 ns (167 MHz): 1999
+  P=6.5 ns (154 MHz): 528
+  P=7.0 ns (143 MHz): 24
+  P=7.5 ns (133 MHz): 0
+  families with estimated floor > 6.5 ns (150 MHz):
+    u_core/sb_s_reg[*]                                                 n=  252 maxlvl=23 maxfloor=6.98
+    u_core/pc_reg[*][*]                                                n=  128 maxlvl=22 maxfloor=6.47
+    u_core/sb_v_reg[*]                                                 n=  124 maxlvl=23 maxfloor=6.92
+    u_core/u_txf                                                       n=   19 maxlvl=24 maxfloor=6.88
+    u_core/sb_p_reg[*]                                                 n=    5 maxlvl=22 maxfloor=6.58
+
+20 paths with the largest cell delay:
+  cell 3.02 net 2.87 lvl 15 slack 1.366  /u_core/u_mtx/g_mac[14].g_lane.u_mac/g_s1x.sa_q_reg[129]/C -> tile/u_core/u_mtx/g_mac[14].g_lane.u_mac/g_c0.q_reg[120]/D
+  cell 2.94 net 2.73 lvl 14 slack 1.599  e/u_core/u_mtx/g_mac[6].g_lane.u_mac/g_s1x.sa_q_reg[162]/C -> _tile/u_core/u_mtx/g_mac[6].g_lane.u_mac/g_c0.q_reg[120]/D
+  cell 2.50 net 3.32 lvl 10 slack 1.553  _tile/g_home_pipe.u_home_pipe/data_mem_uram_reg_uram_4/CLK -> tile[0].u_tile/g_home_pipe.u_home_pipe/s3_amo_q_reg[333]/D
+  cell 2.50 net 3.33 lvl 10 slack 1.540  _tile/g_home_pipe.u_home_pipe/data_mem_uram_reg_uram_4/CLK -> tile[0].u_tile/g_home_pipe.u_home_pipe/s3_amo_q_reg[370]/D
+  cell 2.47 net 3.38 lvl 10 slack 1.522  _tile/g_home_pipe.u_home_pipe/data_mem_uram_reg_uram_4/CLK -> tile[0].u_tile/g_home_pipe.u_home_pipe/s3_amo_q_reg[365]/D
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> _tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[0]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[10]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[11]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[12]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[13]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[14]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[15]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[16]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[17]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[18]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[19]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> _tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[1]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[20]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[21]
+  cell 2.47 net 3.30 lvl 10 slack 1.359  ll/u_system/g_tile[0].u_tile/u_core/x_func_reg[3]_rep__4/C -> tile/u_core/u_mul/p0_hh_reg__0/DSP_OUTPUT_INST/ALU_OUT[22]

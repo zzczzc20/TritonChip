@@ -1,0 +1,145 @@
+paths read 250000
+kernel->kernel 79010  other clock pairs 170990
+other clock pairs (top):
+   ('dma_ip_axi_aclk_1', 'dma_ip_axi_aclk_1') 93914
+   ('hbm_aclk', 'hbm_aclk') 52725
+   ('GTYE4_CHANNEL_TXOUTCLK[3]_7', 'GTYE4_CHANNEL_TXOUTCLK[3]_7') 15721
+   ('pipe_clk_1', 'pipe_clk_1') 3158
+   ('GTYE4_CHANNEL_TXOUTCLK[3]_7', 'dma_ip_axi_aclk_1') 1929
+   ('hbm_aclk', 'clk_kernel_00_unbuffered_net') 1496
+   ('dma_ip_axi_aclk_1', 'GTYE4_CHANNEL_TXOUTCLK[3]_7') 1282
+   ('hbm_aclk', 'dma_ip_axi_aclk_1') 448
+
+kernel-domain endpoints failing at period 7.4074 - d:
+  period 7.16 ns (140 MHz): 290 endpoints
+  period 6.91 ns (145 MHz): 3705 endpoints
+  period 6.66 ns (150 MHz): 8465 endpoints
+  period 6.41 ns (156 MHz): 18186 endpoints
+  period 6.16 ns (162 MHz): 35819 endpoints
+  period 5.91 ns (169 MHz): 65322 endpoints
+  period 5.66 ns (177 MHz): 79010 endpoints
+  period 5.41 ns (185 MHz): 79010 endpoints
+  period 4.91 ns (204 MHz): 79010 endpoints
+
+by start -> end hierarchy (depth 8)
+  family                                                                                  <.25   <.5  <1.0  <1.5  worst  <2.0 dpdMax netMax  lvl
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system  ->  E ulp/tnca_u50_1/inst/device/s   288  3220 15909 59070  0.053 71417   7.56   7.38   24
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/q_addr_reg[*]  ->  E ulp/tnca_     0     0   246   926  0.719   978   6.29   5.12   14
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].request  ->  E ulp/tnc     0    80   656   867  0.345   918   6.79   6.56    1
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/active_reg[*]  ->  E ulp/tnca_     0    61   395   775  0.258   880   7.37   6.96    8
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system  ->  E ulp/tnca_u50_1/inst/device/s     0   256   490   492  0.344   492   6.42   5.42   13
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/issue_slot_reg[*]_rep__2  ->       0     0     0   387  1.142   547   5.81   5.05    8
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/issue_slot_reg[*]_rep__2  ->       0     0     0   374  1.103   493   5.94   4.98    8
+  S ulp/tnca_u50_1/inst/device/control/host_addr_reg[*]_replica  ->  E ulp/tnca_u50_1/in     0     0    30   167  0.661   180   6.37   6.10    4
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/active_reg[*]_inv  ->  E ulp/t     0     0    48   162  0.516   178   7.10   6.79    3
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].rd_reg[*]  ->  E ulp/t     0     0     2   151  0.927   250   6.23   6.00    3
+  S ulp/tnca_u50_1/inst/device/control/host_wdata_reg[*]  ->  E ulp/tnca_u50_1/inst/devi     0     0    31   142  0.662   156   6.55   6.24    4
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system  ->  E ulp/tnca_u50_1/inst/device/s     0     0    12   141  0.782   248   6.43   6.08    6
+  S ulp/tnca_u50_1/inst/device/control/cmd_pc_reg[*]  ->  E ulp/tnca_u50_1/inst/device/s     0     0     0    90  1.351   160   5.81   5.14    6
+  S ulp/tnca_u50_1/inst/device/control/axi_base_reg[*]  ->  E ulp/tnca_u50_1/inst/device     0     0     0    83  1.261   108   5.75   5.23    9
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system  ->  E ulp/tnca_u50_1/inst/device/c     0     0     0    65  1.097    97   5.57   5.09    5
+  S ulp/tnca_u50_1/inst/registers/reg_we_q_reg  ->  E ulp/tnca_u50_1/inst/device/control     0     2    64    64  0.474    64   6.43   6.07    3
+  S ulp/tnca_u50_1/inst/device/control/axi_size_reg[*]_replica  ->  E ulp/tnca_u50_1/ins     0     0    12    64  0.907    64   5.80   5.15    7
+  S ulp/tnca_u50_1/inst/device/control/axi_size_reg[*]_replica  ->  E ulp/tnca_u50_1/ins     0     0    15    64  0.930    64   5.79   5.14    7
+  S ulp/tnca_u50_1/inst/device/control/axi_size_reg[*]_replica  ->  E ulp/tnca_u50_1/ins     0     0     3    64  0.965    64   5.85   5.16    8
+  S ulp/tnca_u50_1/inst/device/control/axi_size_reg[*]_replica  ->  E ulp/tnca_u50_1/ins     0     0    11    63  0.914    64   5.81   5.16    7
+  S ulp/tnca_u50_1/inst/device/control/req_seq_reg[*]  ->  E ulp/tnca_u50_1/inst/device/     0     0     8    50  0.783    56   6.23   5.52    9
+  S ulp/tnca_u50_1/inst/registers/wstate_reg[*]_rep  ->  E ulp/tnca_u50_1/inst/registers     2    39    45    49  0.123    49   6.61   6.41    1
+  S ulp/tnca_u50_1/inst/registers/reg_we_q_reg  ->  E ulp/tnca_u50_1/inst/device/control     0     1    25    49  0.483    58   6.56   6.29    3
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/q_addr_reg[*]  ->  E ulp/tnca_     0     0     0    49  1.145    49   6.13   4.96   13
+  S ulp/tnca_u50_1/inst/registers/reg_we_q_reg  ->  E ulp/tnca_u50_1/inst/device/control     0    10    22    48  0.265    55   6.73   6.46    3
+  S ulp/tnca_u50_1/inst/registers/reg_we_q_reg  ->  E ulp/tnca_u50_1/inst/device/control     0     0     3    38  0.946    41   5.95   5.45    3
+  S ulp/tnca_u50_1/inst/registers/wr_sync_reg[*]  ->  E ulp/tnca_u50_1/inst/registers/re     0     0    26    37  0.630    38   6.09   5.91    1
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/active_reg[*]  ->  E ulp/tnca_     0     0     0    32  1.377    32   5.54   4.89    6
+
+by endpoint hierarchy (depth 9)
+  family                                                                                  <.25   <.5  <1.0  <1.5  worst  <2.0 dpdMax netMax  lvl
+  E ulp/tnca_u50_1/inst/device/system/shell/u_system/g_tile[*].u_tile                      183  1504 13607 53438  0.053 65179   7.56   7.38   24
+  E ulp/tnca_u50_1/inst/device/system/shell/u_system/g_local_tmu.u_tmu                       6  1103  1335  3710  0.074  4058   6.93   6.85   19
+  E ulp/tnca_u50_1/inst/device/system/shell/u_system/u_mesh                                 99   617   969  1788  0.108  1927   6.82   6.69    4
+  E ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/bus_address_reg[*][*]              0    61   443   937  0.258  1058   7.37   6.96    8
+  E ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/q_wdata_reg[*]                     0     0   246   926  0.719   978   6.29   5.12   14
+  E ulp/tnca_u50_1/inst/device/system/shell/u_system/g_home_link[*].g_pipeline.link          0     0    67   575  0.582   789   6.49   6.32    8
+  E ulp/tnca_u50_1/inst/device/system/shell/g_code[*].commands/g_stage[*].queue              0   256   490   492  0.344   524   6.42   5.42   13
+  E ulp/hmss_0/inst/path_14/interconnect2_14/inst/s00_entry_pipeline/s00_si_converter        0     0     0   394  1.142   566   5.81   5.38    8
+  E ulp/hmss_0/inst/path_12/interconnect1_12/inst/s00_entry_pipeline/s00_si_converter        0     0     0   374  1.103   493   5.94   4.98    8
+  E ulp/tnca_u50_1/inst/device/system/shell/u_system/g_dispatch.u_dispatch                   0     0     0    96  1.351   183   5.81   5.14    8
+  E ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/bb_q_reg[*]                        0     0     0    83  1.261   108   5.75   5.23    9
+  E ulp/tnca_u50_1/inst/device/control/window_data_reg[*]                                    0     2    67    68  0.474    68   6.43   6.07    3
+  E ulp/tnca_u50_1/inst/device/system/shell/u_system/g_dispatch.g_command_link[*].comman     0     0     0    67  1.215   117   5.76   5.42    9
+  E ulp/tnca_u50_1/inst/device/control/window_addr_reg[*]                                    0     0     0    65  1.097    97   5.57   5.09    5
+  E ulp/tnca_u50_1/inst/device/control/maintenance_sequence_reg[*]                           0     0    12    64  0.907    64   5.80   5.15    7
+  E ulp/tnca_u50_1/inst/device/control/cache_maint_size_reg[*]                               0     0    15    64  0.930    64   5.79   5.14    7
+  E ulp/tnca_u50_1/inst/device/control/rsp_seq_reg[*]                                        0     0     3    64  0.965    64   5.85   5.16    8
+  E ulp/tnca_u50_1/inst/device/control/cache_maint_base_reg[*]                               0     0    11    63  0.914    64   5.81   5.16    7
+  E ulp/tnca_u50_1/inst/device/control/rsp_r0_reg[*]                                         0     0     8    57  0.713    67   6.38   5.57    8
+  E ulp/tnca_u50_1/inst/registers/wr_data_f_reg[*]                                           2    39    46    50  0.123    50   6.61   6.41    1
+  E ulp/tnca_u50_1/inst/device/control/launch_sequence_reg[*]                                0     0     8    50  0.783    56   6.23   5.52    9
+  E ulp/tnca_u50_1/inst/device/control/a5_reg[*]                                             0     1    25    49  0.483    58   6.56   6.29    3
+  E ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/q_addr_reg[*]                      0     0     0    49  1.145    49   6.13   4.96   13
+  E ulp/tnca_u50_1/inst/device/control/req_seq_reg[*]                                        0    10    22    48  0.265    55   6.73   6.46    3
+  E ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].request/g_rstd.mem_reg     0     0    22    47  0.634    48   6.22   5.98    4
+  E ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].request/g_rstd.mem_reg     0     0     3    47  0.782    55   6.43   6.08    3
+  E ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].request/g_rstd.mem_reg     0     0    16    42  0.716    47   6.08   5.84    3
+  E ulp/tnca_u50_1/inst/device/control/axi_size_reg[*]                                       0     0     5    41  0.582    45   6.11   6.03    3
+
+by startpoint hierarchy (depth 9)
+  family                                                                                  <.25   <.5  <1.0  <1.5  worst  <2.0 dpdMax netMax  lvl
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system/g_tile[*].u_tile                      288  2396 14999 54515  0.053 66155   7.56   7.38   24
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system/g_rst_loc.tmu_q_reg                     0  1081  1081  2162  0.357  2162   6.66   6.46    2
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system/g_local_tmu.u_tmu                       0     0   167  1416  0.625  1758   6.63   5.40   19
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system/u_mesh                                  0     0    99  1090  0.543  1368   6.69   5.94    8
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/q_addr_reg[*]                      0    14   284  1088  0.354  1202   7.04   5.79   15
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/active_reg[*]                      0    61   395   919  0.258  1090   7.37   6.96    8
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].request/g_rstd.cnt_reg     0    80   656   864  0.345   912   6.79   6.56    1
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/issue_slot_reg[*]_rep__2           0     0     0   788  1.103  1090   5.97   5.09    8
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system/g_home_link[*].g_pipeline.link          0     0    76   555  0.582   770   6.43   6.13    8
+  S ulp/tnca_u50_1/inst/registers/reg_we_q_reg                                               0    13   128   324  0.265   421   6.73   6.46    6
+  S ulp/tnca_u50_1/inst/device/control/axi_size_reg[*]_replica                               0     0    44   262  0.650   263   6.32   5.77    8
+  S ulp/tnca_u50_1/inst/device/control/host_addr_reg[*]_replica                              0     0    30   167  0.661   180   6.37   6.10    4
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/active_reg[*]_inv                  0     0    48   162  0.516   178   7.10   6.79    3
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].rd_reg[*]                  0     0     2   151  0.927   250   6.23   6.00    3
+  S ulp/tnca_u50_1/inst/device/control/host_wdata_reg[*]                                     0     0    31   142  0.662   156   6.55   6.24    4
+  S ulp/tnca_u50_1/inst/device/control/cmd_pc_reg[*]                                         0     0     0    90  1.351   160   5.81   5.14    6
+  S ulp/tnca_u50_1/inst/device/control/axi_base_reg[*]                                       0     0     0    83  1.261   109   5.75   5.23    9
+  S ulp/tnca_u50_1/inst/device/control/req_seq_reg[*]                                        0     0     8    73  0.783   125   6.23   5.52    9
+  S ulp/tnca_u50_1/inst/registers/wstate_reg[*]_rep                                          2    55    62    72  0.123    74   6.61   6.41    1
+  S ulp/tnca_u50_1/inst/device/system/shell/u_system/g_dispatch.g_command_link[*].comman     0     0     0    65  1.336    98   5.65   5.42    1
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].adapter/issue_slot_reg[*]_rep__1           0     0     0    39  1.030    58   6.30   5.57    7
+  S ulp/tnca_u50_1/inst/registers/wr_sync_reg[*]                                             0     0    26    37  0.630    38   6.09   5.91    1
+  S ulp/tnca_u50_1/inst/device/system/g_outlet[*].link/g_stage[*].rv_reg                     0     0     6    30  0.643    44   6.47   6.39    0
+  S ulp/tnca_u50_1/inst/registers/reg_wdata_q_reg[*]                                         0     0     9    27  0.581    28   6.34   6.03    5
+  S ulp/tnca_u50_1/inst/device/control/host_be_reg[*]                                        0     0     6    23  0.833    25   6.34   6.02    4
+  S ulp/tnca_u50_1/inst/device/control/a0_reg[*]                                             0     0     7    22  0.713    28   6.38   5.57    8
+  S ulp/tnca_u50_1/inst/device/control/host_addr_reg[*]_rep                                  0     0     3    18  0.722    18   6.55   6.35    1
+  S ulp/tnca_u50_1/inst/device/control/req_op_reg[*]                                         0     0     1    17  0.944    21   6.04   5.56    4
+
+classes of kernel endpoints with slack < 2.5 ns:
+  class                              <0.5   <1.0   <1.5     all   worst
+  inside tile N                      1466  13483  52815   64381   0.053
+  tile <-> non-tile                   283    602    761     832   0.074
+  mesh/router/link                    617   1020   2299    2608   0.108
+  non-tile (shell/NI/system)         1305   3013   9348   11086   0.123
+  tile->other tile                     34     68     99     103   0.130
+
+20 worst kernel paths:
+  slack 0.053 dpd 7.13 logic 1.29 net 5.84 lvl 14  ce/system/shell/u_system/g_tile[1].u_tile/u_core/u_txf/t_unit_reg[6]/C -> l/u_system/g_tile[1].u_tile/u_core/u_txf/g_line_port.lr_data_reg[57]/D
+  slack 0.074 dpd 6.93 logic 0.08 net 6.85 lvl 0  hell/u_system/g_tile[2].u_tile/g_home_pipe.u_home_pipe/s3_off_reg[4]/C -> stem/g_local_tmu.u_tmu/g_replica[0].local_tmu/g_inreg.iq_off_reg[28]/D
+  slack 0.078 dpd 6.67 logic 0.24 net 6.43 lvl 2  /u_system/g_tile[2].u_tile/g_home_pipe.u_home_pipe/s3_wdata_reg[265]/C -> em/g_local_tmu.u_tmu/g_replica[0].local_tmu/g_inreg.iq_data_reg[137]/D
+  slack 0.078 dpd 7.12 logic 1.29 net 5.82 lvl 14  ce/system/shell/u_system/g_tile[1].u_tile/u_core/u_txf/t_unit_reg[6]/C -> l/u_system/g_tile[1].u_tile/u_core/u_txf/g_line_port.lr_data_reg[38]/D
+  slack 0.087 dpd 7.09 logic 0.08 net 7.01 lvl 0  e/system/shell/u_system/g_tile[2].u_tile/g_rst_core.rc_q_reg_rep__14/C -> /shell/u_system/g_tile[2].u_tile/u_core/g_lsu_hybrid.command_reg[96]/R
+  slack 0.099 dpd 7.05 logic 0.56 net 6.50 lvl 5  system/shell/u_system/g_tile[0].u_tile/u_core/r_pb_idx_reg[0]_rep__0/C -> t/device/system/shell/u_system/g_tile[0].u_tile/u_core/x_pb_q_reg[5]/D
+  slack 0.105 dpd 7.08 logic 1.29 net 5.79 lvl 14  ce/system/shell/u_system/g_tile[1].u_tile/u_core/u_txf/t_unit_reg[6]/C -> l/u_system/g_tile[1].u_tile/u_core/u_txf/g_line_port.lr_data_reg[47]/D
+  slack 0.105 dpd 7.09 logic 0.24 net 6.85 lvl 1  em/shell/u_system/g_tile[0].u_tile/u_core/u_mtx/g_wreg.direct_w2_reg/C -> [0].u_tile/u_core/u_mtx/u_acc/g_rd[4].lane_mem_reg_128_191_7_13/RAMA/I
+  slack 0.108 dpd 6.77 logic 0.08 net 6.69 lvl 0  inst/device/system/shell/u_system/g_tile[0].u_tile/g_rst_t2.rt_q_reg/C -> sh/g_y[0].g_x[0].g_v[1].g_e.link/g_stage[1].queue/g_rstd.wptr_reg[0]/R
+  slack 0.108 dpd 6.84 logic 0.27 net 6.58 lvl 2  hell/u_system/g_tile[0].u_tile/g_home_pipe.u_home_pipe/s3_off_reg[5]/C -> stem/g_local_tmu.u_tmu/g_replica[2].local_tmu/g_inreg.iq_data_reg[0]/D
+  slack 0.108 dpd 7.27 logic 0.42 net 6.85 lvl 3  _tile/u_core/u_mtx/g_mac[3].g_lane.u_mac/g_in_reg.fa_q_reg[1]_rep__0/C -> tile[2].u_tile/u_core/u_mtx/g_mac[8].g_lane.u_mac/g_s1x.sa_q_reg[61]/D
+  slack 0.119 dpd 7.07 logic 1.30 net 5.78 lvl 14  ce/system/shell/u_system/g_tile[1].u_tile/u_core/u_txf/t_unit_reg[6]/C -> l/u_system/g_tile[1].u_tile/u_core/u_txf/g_line_port.lr_data_reg[37]/D
+  slack 0.122 dpd 6.75 logic 0.15 net 6.60 lvl 1  hell/u_system/g_tile[0].u_tile/g_home_pipe.u_home_pipe/s3_off_reg[3]/C -> tem/g_local_tmu.u_tmu/g_replica[2].local_tmu/g_inreg.iq_data_reg[30]/D
+  slack 0.122 dpd 6.79 logic 0.29 net 6.50 lvl 2  hell/u_system/g_tile[0].u_tile/g_home_pipe.u_home_pipe/s3_off_reg[5]/C -> tem/g_local_tmu.u_tmu/g_replica[2].local_tmu/g_inreg.iq_data_reg[13]/D
+  slack 0.123 dpd 6.61 logic 0.20 net 6.41 lvl 1  ulp/tnca_u50_1/inst/registers/wstate_reg[1]_rep/C -> ulp/tnca_u50_1/inst/registers/wr_data_f_reg[39]/CE
+  slack 0.124 dpd 7.13 logic 0.39 net 6.75 lvl 3  ice/system/shell/u_system/g_tile[0].u_tile/u_core/r_pm_idx_reg[3]__0/C -> t/device/system/shell/u_system/g_tile[0].u_tile/u_core/x_lm_q_reg[2]/D
+  slack 0.125 dpd 7.07 logic 1.29 net 5.78 lvl 14  ce/system/shell/u_system/g_tile[1].u_tile/u_core/u_txf/t_unit_reg[6]/C -> l/u_system/g_tile[1].u_tile/u_core/u_txf/g_line_port.lr_data_reg[39]/D
+  slack 0.129 dpd 7.06 logic 1.29 net 5.77 lvl 14  ce/system/shell/u_system/g_tile[1].u_tile/u_core/u_txf/t_unit_reg[6]/C -> ll/u_system/g_tile[1].u_tile/u_core/u_txf/g_line_port.lr_data_reg[1]/D
+  slack 0.129 dpd 7.06 logic 1.29 net 5.77 lvl 14  ce/system/shell/u_system/g_tile[1].u_tile/u_core/u_txf/t_unit_reg[6]/C -> l/u_system/g_tile[1].u_tile/u_core/u_txf/g_line_port.lr_data_reg[32]/D
+  slack 0.130 dpd 6.60 logic 0.08 net 6.52 lvl 0  inst/device/system/shell/u_system/g_tile[0].u_tile/g_rst_t2.rt_q_reg/C -> ystem/shell/u_system/g_tile[2].u_tile/g_home_pipe.g_rst_loc.hp_q_reg/D

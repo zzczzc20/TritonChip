@@ -45,6 +45,9 @@ ARMS = {
     'base_lf': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 0, 'CLKFIX2': 0, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1},   # the same image with no clock bits: reference of the final candidate's cycles
     'final_Z_lf': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 32711, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1},
     'final_Z16_lf': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 16327, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1},
+    # R42 joint2 (clk3v bits 16, 17, 20, 21 + clk3t bits 24-30 on the final candidate: CLKFIX2 = 16327 + 3342336 + 2130706432 = 2134065095); with and without VRF_FWD (the lever screens: neutral in the tile at 5.2 ns, +2 % cycles)
+    'joint_J1_lf': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 2134065095, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1},
+    'joint_J1_lf_fwd': {'FMA_IMPL': 465, 'SHRINK': 42, 'CLKFIX': 268435455, 'CLKFIX2': 2134065095, 'TENSOR_LINE_HALF': 1, 'MAC_F32': 1, 'VRF_FWD': 1},
 }
 
 

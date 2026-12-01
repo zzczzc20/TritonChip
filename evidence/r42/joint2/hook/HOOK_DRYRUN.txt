@@ -1,0 +1,113 @@
+== kern_J1fwd (before the fix): FAIL R40 placement: missing response pipeline u_system/g_home_link\[0\].g_pipeline.link/g_stage\[0\]
+== kern_J1fwd2 (after the fix): OK
+#     set i [string first $x $txt]; if {$i < 0} {puts "HOOK_DRYRUN_FAIL pattern not found: $x"; exit 2}
+# if {[catch {source $tmp} err]} { puts "HOOK_DRYRUN_FAIL $err"; set fh [open $out.result w]; puts $fh "FAIL $err"; close $fh; exit 1 }
+R40_PLACEMENT device/system/shell/u_system/g_cache_handoff.ownership SLR1
+R40_PLACEMENT_LOCAL_TMU {device/system/shell/u_system/g_local_tmu.u_tmu/g_replica[0].local_tmu} SLR0
+R40_PLACEMENT_LOCAL_TMU {device/system/shell/u_system/g_local_tmu.u_tmu/g_replica[1].local_tmu} SLR1
+R40_PLACEMENT_LOCAL_TMU {device/system/shell/u_system/g_local_tmu.u_tmu/g_replica[2].local_tmu} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_tile[0].u_tile} SLR0
+R40_PLACEMENT_PRIVATE_CODE tile=0 cells=240 SLR0
+R40_PLACEMENT {device/system/shell/g_code[0].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/g_code[0].replies/g_stage[0].queue} SLR0
+R40_PLACEMENT {device/system/shell/g_code[0].commands/g_stage[1].queue} SLR0
+R40_PLACEMENT {device/system/shell/g_code[0].replies/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[0].u_r} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[0].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[0].g_pipeline.completions/g_stage[0].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_home_link[0].g_pipeline.link/g_stage[0].request} SLR0
+HOOK_DRYRUN_FAIL R40 placement: missing response pipeline u_system/g_home_link\[0\].g_pipeline.link/g_stage\[0\]
+----
+#     set i [string first $x $txt]; if {$i < 0} {puts "HOOK_DRYRUN_FAIL pattern not found: $x"; exit 2}
+# proc dr_miss {msg} {global dr_n; incr dr_n; puts "HOOK_DRYRUN_MISS $msg"}
+# if {[catch {source $tmp} err]} { puts "HOOK_DRYRUN_FAIL $err"; set fh [open $out.result w]; puts $fh "FAIL $err"; close $fh; exit 1 }
+R40_PLACEMENT device/system/shell/u_system/g_cache_handoff.ownership SLR1
+R40_PLACEMENT_LOCAL_TMU {device/system/shell/u_system/g_local_tmu.u_tmu/g_replica[0].local_tmu} SLR0
+R40_PLACEMENT_LOCAL_TMU {device/system/shell/u_system/g_local_tmu.u_tmu/g_replica[1].local_tmu} SLR1
+R40_PLACEMENT_LOCAL_TMU {device/system/shell/u_system/g_local_tmu.u_tmu/g_replica[2].local_tmu} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_tile[0].u_tile} SLR0
+R40_PLACEMENT_PRIVATE_CODE tile=0 cells=240 SLR0
+R40_PLACEMENT {device/system/shell/g_code[0].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/g_code[0].replies/g_stage[0].queue} SLR0
+R40_PLACEMENT {device/system/shell/g_code[0].commands/g_stage[1].queue} SLR0
+R40_PLACEMENT {device/system/shell/g_code[0].replies/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[0].u_r} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[0].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[0].g_pipeline.completions/g_stage[0].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_home_link[0].g_pipeline.link/g_stage[0].request} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[0].command/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[0].response/g_stage[0].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[0].commands/g_stage[1].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[0].g_pipeline.completions/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_home_link[0].g_pipeline.link/g_stage[1].request} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[0].command/g_stage[1].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[0].response/g_stage[1].queue} SLR1
+R40_RESPONSE_SLL_GUIDANCE link=u_system/g_home_link\[0\].g_pipeline.link pairs=518 skipped=0
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[0].g_v[0].g_e.link/g_stage[0].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[0].g_v[0].g_e.link/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[0].g_v[1].g_e.link/g_stage[0].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[0].g_v[1].g_e.link/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_tile[1].u_tile} SLR1
+R40_PLACEMENT_PRIVATE_CODE tile=1 cells=239 SLR1
+R40_PLACEMENT {device/system/shell/g_code[1].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/g_code[1].replies/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/g_code[1].commands/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/g_code[1].replies/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].u_r} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[1].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[1].g_pipeline.completions/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_home_link[1].g_pipeline.link/g_stage[0].request} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[1].command/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[1].response/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[1].commands/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[1].g_pipeline.completions/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_home_link[1].g_pipeline.link/g_stage[1].request} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[1].command/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[1].response/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[0].g_e.link/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[0].g_e.link/g_stage[1].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[1].g_e.link/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[1].g_e.link/g_stage[1].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[0].g_w.link/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[0].g_w.link/g_stage[1].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[1].g_w.link/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[1].g_v[1].g_w.link/g_stage[1].queue} SLR0
+R40_PLACEMENT {device/system/shell/u_system/g_tile[2].u_tile} SLR2
+R40_PLACEMENT_PRIVATE_CODE tile=2 cells=239 SLR2
+R40_PLACEMENT {device/system/shell/g_code[2].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/g_code[2].replies/g_stage[0].queue} SLR2
+R40_PLACEMENT {device/system/shell/g_code[2].commands/g_stage[1].queue} SLR2
+R40_PLACEMENT {device/system/shell/g_code[2].replies/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[2].u_r} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[2].commands/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[2].g_pipeline.completions/g_stage[0].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_home_link[2].g_pipeline.link/g_stage[0].request} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[2].command/g_stage[0].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[2].response/g_stage[0].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[2].commands/g_stage[1].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_dispatch.g_command_link[2].g_pipeline.completions/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_home_link[2].g_pipeline.link/g_stage[1].request} SLR1
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[2].command/g_stage[1].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/g_cache_handoff.g_home_link[2].response/g_stage[1].queue} SLR1
+R40_RESPONSE_SLL_GUIDANCE link=u_system/g_home_link\[2\].g_pipeline.link pairs=518 skipped=0
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[2].g_v[0].g_w.link/g_stage[0].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[2].g_v[0].g_w.link/g_stage[1].queue} SLR1
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[2].g_v[1].g_w.link/g_stage[0].queue} SLR2
+R40_PLACEMENT {device/system/shell/u_system/u_mesh/g_y[0].g_x[2].g_v[1].g_w.link/g_stage[1].queue} SLR1
+R40_PLACEMENT device/system/g_outlet[0].adapter SLR0
+R40_PLACEMENT {device/system/g_outlet[0].link/g_stage[0].request} SLR1
+R40_PLACEMENT {device/system/g_outlet[0].link/g_stage[1].request} SLR0
+R40_RESPONSE_SLL_GUIDANCE link=system/g_outlet\[0\].link pairs=520 skipped=0
+R40_PLACEMENT device/system/g_outlet[1].adapter SLR0
+R40_PLACEMENT {device/system/g_outlet[1].link/g_stage[0].request} SLR1
+R40_PLACEMENT {device/system/g_outlet[1].link/g_stage[1].request} SLR0
+R40_RESPONSE_SLL_GUIDANCE link=system/g_outlet\[1\].link pairs=520 skipped=0
+R40_PLACEMENT device/system/g_outlet[2].adapter SLR0
+R40_PLACEMENT {device/system/g_outlet[2].link/g_stage[0].request} SLR1
+R40_PLACEMENT {device/system/g_outlet[2].link/g_stage[1].request} SLR0
+R40_RESPONSE_SLL_GUIDANCE link=system/g_outlet\[2\].link pairs=520 skipped=0
+# if {$dr_n == 0} {puts $fh "OK"; puts "HOOK_DRYRUN_OK"} else {puts $fh "FAIL $dr_n misses (see HOOK_DRYRUN_MISS in the log)"; puts "HOOK_DRYRUN_FAIL $dr_n misses"}
+HOOK_DRYRUN_OK
+---- utilization kern_J1fwd2
+|                              Instance                             |                Module                | Total LUTs | Logic LUTs | LUTRAMs | SRLs |   FFs  | RAMB36 | RAMB18 | URAM | DSP Blocks |
+|   device                                                          |                  tnca_multicore_fpga |     783793 |     735802 |   45444 | 2547 | 307447 |    195 |     45 |   72 |        802 |

@@ -25,7 +25,8 @@ module ooc_mesh_c3 #(
     reg [N*NV-1:0] r_valid, r_ready; reg [N*NV*FW-1:0] r_flit;
     always @(posedge clk) begin r_valid <= i_valid; r_ready <= i_ready; r_flit <= i_flit; end
     wire [N*NV-1:0] l_in_ready, l_out_valid;
-    wire [N*NV*FW-1:0] l_in_flit = r_flit, l_out_flit;
+    wire [N*NV*FW-1:0] l_in_flit = r_flit;
+    wire [N*NV*FW-1:0] l_out_flit;
     tnca_mesh #(.NX(NX), .NY(NY), .XW(XW), .YW(YW), .PAYLOAD_W(PAYLOAD_W), .NV(NV), .DEPTH(4), .AW(2), .LINK_STAGES(LS),
                 .RST_LOC((CLKFIX >> 11) & 1), .ROUTER_FAST(CLKFIX2[11]), .RST_LINK(CLKFIX2[29]), .RSTD(CLKFIX2[30])) u_mesh (
         .clk(clk), .rst_n(r_rst_n),

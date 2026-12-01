@@ -1,0 +1,54 @@
+== cell:*r_rst_n_reg* (r_rst_n_reg) : net r_rst_n : 86 cell-pin loads, 0 port loads
+  by cell/pin:
+    FDRE/D 3
+    LUT1/I0 16
+    LUT3/I2 16
+    LUT4/I3 16
+    LUT5/I4 35
+  by hierarchy (3 levels):
+    u_mesh/g_y[0].g_x[0].g_rl.q_reg 1
+    u_mesh/g_y[0].g_x[0].g_v[0].g_e.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[0].g_v[0].g_e.link/g_stage[1].queue 6
+    u_mesh/g_y[0].g_x[0].g_v[1].g_e.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[0].g_v[1].g_e.link/g_stage[1].queue 7
+    u_mesh/g_y[0].g_x[1].g_rl.q_reg 1
+    u_mesh/g_y[0].g_x[1].g_v[0].g_e.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[1].g_v[0].g_e.link/g_stage[1].queue 6
+    u_mesh/g_y[0].g_x[1].g_v[0].g_w.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[1].g_v[0].g_w.link/g_stage[1].queue 7
+    u_mesh/g_y[0].g_x[1].g_v[1].g_e.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[1].g_v[1].g_e.link/g_stage[1].queue 6
+    u_mesh/g_y[0].g_x[1].g_v[1].g_w.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[1].g_v[1].g_w.link/g_stage[1].queue 6
+    u_mesh/g_y[0].g_x[2].g_rl.q_reg 1
+    u_mesh/g_y[0].g_x[2].g_v[0].g_w.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[2].g_v[0].g_w.link/g_stage[1].queue 6
+    u_mesh/g_y[0].g_x[2].g_v[1].g_w.link/g_stage[0].queue 4
+    u_mesh/g_y[0].g_x[2].g_v[1].g_w.link/g_stage[1].queue 7
+
+== the 25 nets with the most loads (nets with more than 300 pins)
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/wptr[0]
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_0_13/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_112_125/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_126_139/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_140_153/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_14_27/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_154_167/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_168_181/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_182_195/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_196_209/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_210_223/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_224_237/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_238_251/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_252_265/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_266_279/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_280_293/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_28_41/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_294_307/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_308_321/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_322_335/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_336_349/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_350_363/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_364_377/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_378_391/ADDRH0
+  843 u_mesh/g_y[0].g_x[1].u_r/g_f.u_core/g_port[2].g_vn[0].g_lnk.u_in/mem_reg_0_3_392_405/ADDRH0

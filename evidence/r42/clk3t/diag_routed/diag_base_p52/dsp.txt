@@ -1,0 +1,15 @@
+u_core/u_txf/box_mul_return2 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/box_mul_return2__0 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/box_mul_return2__1 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/box_mul_return2__2 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_p AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_p__0 AREG=0 BREG=0 MREG=0 PREG=1
+u_core/u_txf/mul_p__1 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_p__2 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_p__3 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_p__4 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_p__5 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_p__6 AREG=0 BREG=0 MREG=0 PREG=0
+u_core/u_txf/mul_q_reg AREG=0 BREG=0 MREG=0 PREG=1
+u_core/u_txf/mul_q_reg__0 AREG=0 BREG=0 MREG=0 PREG=1
+u_core/u_txf/x_ddst AREG=0 BREG=0 MREG=0 PREG=0

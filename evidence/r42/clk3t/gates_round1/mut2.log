@@ -1,0 +1,11 @@
+SURVIVED lanemask (the bench missed it): [line=0 survived] [line=1 survived]
+KILLED lgd: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 22297 (vw)] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 14421 (vw)]
+KILLED idxwidth: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 22297 (vw)] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 14421 (vw)]
+KILLED vreg: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 5941 (vw)] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 3680 (vw)]
+KILLED boxf9: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 27032 (dl_b] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 17546 (dl_b]
+KILLED boxsat: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 48662 (dl_b] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 30096 (dl_b]
+KILLED boxsel: [line=0 survived] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 978 (dl_box]
+KILLED boxsel2: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 412 (dl_box] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 412 (dl_box]
+KILLED mulnext: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 1393 (mem)] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 996 (mem)]
+KILLED mulinit: [line=0 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 890 (mem)] [line=1 killed: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 890 (mem)]
+MUTANTS_DONE

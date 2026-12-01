@@ -1,0 +1,84 @@
+== net:rst_n : net rst_n : 528 cell-pin loads, 0 port loads
+== net:rst_n : net g_home_pipe.u_home_pipe/rst_n : 511 cell-pin loads, 0 port loads
+== net:rst_n : net g_host_mux.u_host/rst_n : 528 cell-pin loads, 0 port loads
+== net:rst_n : net u_cni/rst_n : 528 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/rst_n : 3370 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/rst_n : 35 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/adapter/rst_n : 35 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/fast/rst_n : 35 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/slow/rst_n : 35 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/slow/g_unit[0].u/rst_n : 35 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_vrf_banked.u_vrf/rst_n : 3370 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_vrf_banked.u_vrf/g_bank[0].u_bank/rst_n : 3370 cell-pin loads, 0 port loads
+
+== net:rst_n : net rst_n : 528 cell-pin loads, 0 port loads
+  by cell/pin:
+    FDRE/CE 520
+    FDRE/D 2
+    LUT1/I0 2
+    LUT2/I0 3
+    LUT6/I5 1
+  by hierarchy (3 levels):
+    g_home_pipe.g_rst_loc.hp_q_reg 1
+    g_host_mux.host_allow_q_i_1 1
+    g_host_mux.u_host/host_busy_rep_i_2 1
+    g_host_mux.u_host/host_word[2]_i_1 1
+    g_rst_core.rc_q_reg 1
+    g_wr_late.wr_q_i_1 1
+    launch_valid_r_i_1 1
+== net:rst_n : net g_home_pipe.u_home_pipe/rst_n : 511 cell-pin loads, 0 port loads
+...
+== cell:*g_rst_core.rc_q_reg* (g_rst_core.rc_q_reg) : net g_rst_core.rc_q : 3370 cell-pin loads, 0 port loads
+  by cell/pin:
+    FDRE/CE 2888
+    FDRE/D 2
+    LUT1/I0 26
+    LUT2/I0 12
+    LUT2/I1 13
+    LUT3/I1 42
+    LUT3/I2 2
+    LUT4/I1 3
+    LUT4/I2 5
+    LUT4/I3 1
+    LUT5/I0 6
+    LUT5/I1 3
+    LUT5/I2 8
+    LUT5/I3 40
+    LUT5/I4 6
+    LUT6/I0 7
+    LUT6/I1 3
+    LUT6/I2 3
+    LUT6/I3 6
+    LUT6/I4 252
+    LUT6/I5 3
+    RAMB36E2/ENARDEN 32
+    SRL16E/CE 7
+  by hierarchy (3 levels):
+
+== the 25 nets with the most loads (nets with more than 300 pins)
+== the 25 nets with the most loads (nets with more than 300 pins)
+  4408 u_core/g_lsu_hybrid.u_lsu/slow/g_unit[0].u/ln_wlo
+  3738 u_core/x_valu_imm
+  3738 u_core/u_valu/use_imm
+  3371 g_rst_core.rc_q
+  3371 u_core/rst_n
+  3371 u_core/g_vrf_banked.u_vrf/rst_n
+  3371 u_core/g_vrf_banked.u_vrf/g_bank[0].u_bank/rst_n
+  3371 u_core/g_vrf_banked.u_vrf/g_bank[1].u_bank/rst_n
+  3371 u_core/g_vrf_banked.u_vrf/g_bank[2].u_bank/rst_n
+  3371 u_core/g_vrf_banked.u_vrf/g_bank[3].u_bank/rst_n
+  3371 u_core/u_bar/rst_n
+  3371 u_core/u_mul/rst_n
+  3371 u_core/u_prf/rst_n
+  3371 u_core/u_srf/rst_n
+  3371 u_core/u_txf/rst_n
+  3371 u_core/u_vfpu/rst_n
+  3371 u_core/u_vfpu/g_fma[0].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[10].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[11].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[12].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[13].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[14].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[15].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[1].g_fx.g_ok.u_fma_x/rst_n
+  3371 u_core/u_vfpu/g_fma[2].g_fx.g_ok.u_fma_x/rst_n

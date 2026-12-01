@@ -302,15 +302,25 @@ module tnca_multicore_axi #(
    assign rst_ad_n=rst_n;
   end
   wire [SRC_W-1:0] qs,rs;wire [MEM_TAG_W-1:0] qt,rt;
-  tnca_line_link #(.SRC_W(SRC_W),.TAG_W(MEM_TAG_W),.STAGES(LINK_STAGES)) link(
-   .clk(clk),.rst_n(rst_n),.idle(link_idle[p]),
+  // R42 clk3t (CLKFIX2 bit 29, RSTTREE2): the outlet's link queues (1,006 reply-register and queue loads per image on the root reset in link 1c) hang off their own registered copy, one register deep
+  // like the adapter's. CLKFIX2 bit 30 (RSTDATA) also removes the reset from the link's payload registers.
+  wire rst_lk_n;
+  if(CLKFIX2[29])begin:g_rst_lk
+   (* max_fanout = 400 *) reg lq_q;
+   always @(posedge clk) lq_q<=rst_n;
+   assign rst_lk_n=lq_q;
+  end else begin:g_rst_lk0
+   assign rst_lk_n=rst_n;
+  end
+  tnca_line_link #(.SRC_W(SRC_W),.TAG_W(MEM_TAG_W),.STAGES(LINK_STAGES),.RSTD(CLKFIX2[30])) link(
+   .clk(clk),.rst_n(rst_lk_n),.idle(link_idle[p]),
    .s_req_valid(mode_req_valid[p]),.s_req_ready(mode_req_ready[p]),
    .s_req_addr(mode_req_addr[p*64+:64]),.s_req_we(mode_req_we[p]),
    .s_req_wdata(mode_req_wdata[p*512+:512]),.s_req_src(mode_req_src[p*SRC_W+:SRC_W]),.s_req_tag(mode_req_tag[p*MEM_TAG_W+:MEM_TAG_W]),
    .s_rsp_valid(mode_rsp_valid[p]),.s_rsp_rdata(mode_rsp_rdata[p*512+:512]),.s_rsp_src(mode_rsp_src[p*SRC_W+:SRC_W]),.s_rsp_tag(mode_rsp_tag[p*MEM_TAG_W+:MEM_TAG_W]),
    .m_req_valid(qv),.m_req_ready(qr),.m_req_addr(qa),.m_req_we(qwe),.m_req_wdata(qd),.m_req_src(qs),.m_req_tag(qt),
    .m_rsp_valid(rv),.m_rsp_rdata(rd),.m_rsp_src(rs),.m_rsp_tag(rt));
-  tnca_line_axi #(.HBM_STRIPED(HBM_STRIPED),.PIPELINED_ISSUE(AXI_PIPELINED_ISSUE),.LINE_LUTRAM(AXI_LINE_LUTRAM),.HAZARD_ADDR_W(PHYS_ADDR_W),.SRC_W(SRC_W),.TAG_W(MEM_TAG_W),.DATA_W(AXI_DATA_W),.OUT_N(AXI_OUT_N),.DYNAMIC_LIMIT(MEMORY_CONTROLS),.ID_W(AXI_ID_W),.MEM_BASE(MEM_BASE),.REQ_REG((CLKFIX>>12)&1)) adapter(
+  tnca_line_axi #(.HBM_STRIPED(HBM_STRIPED),.PIPELINED_ISSUE(AXI_PIPELINED_ISSUE),.LINE_LUTRAM(AXI_LINE_LUTRAM),.HAZARD_ADDR_W(PHYS_ADDR_W),.SRC_W(SRC_W),.TAG_W(MEM_TAG_W),.DATA_W(AXI_DATA_W),.OUT_N(AXI_OUT_N),.DYNAMIC_LIMIT(MEMORY_CONTROLS),.ID_W(AXI_ID_W),.MEM_BASE(MEM_BASE),.REQ_REG((CLKFIX>>12)&1),.FREE_WR(CLKFIX2[28])) adapter(
    .clk(clk),.rst_n(rst_ad_n),.req_valid(qv),.req_ready(qr),.req_addr(qa),.req_we(qwe),.req_wdata(qd),.req_src(qs),.req_tag(qt),
    .rsp_valid(rv),.rsp_rdata(rd),.rsp_src(rs),.rsp_tag(rt),
    .admission_limit(memory_outstanding),.axi_base(axi_base[p*64+:64]),.axi_size(axi_size[p*64+:64]),.fault(adapter_fault[p]),.idle(axi_idle[p]),

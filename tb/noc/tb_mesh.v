@@ -22,6 +22,8 @@
 module tb_mesh;
     parameter LINK_STAGES=0;
     parameter ROUTER_FAST=0;       // R42 clk2: tnca_router_fast in every node
+    parameter RST_WAIT=0;           // R42 clk3t: cycles between the reset release and the first injection (the reset copies release a cycle or more later)
+    parameter RST_LOC=0, RST_LINK=0, RSTD=0;   // R42 clk3t: per-router reset copies (RSTTREE), the links on them (CLKFIX2 bit 29), payload memories without reset (bit 30)
 
     localparam NX = 2, NY = 2, N = NX*NY;
     localparam XW = 2, YW = 2;
@@ -41,7 +43,8 @@ module tb_mesh;
 
     tnca_mesh #(
         .NX(NX), .NY(NY), .XW(XW), .YW(YW),
-        .PAYLOAD_W(PAYLOAD_W), .NV(NV), .DEPTH(4), .AW(2), .LINK_STAGES(LINK_STAGES), .ROUTER_FAST(ROUTER_FAST)
+        .PAYLOAD_W(PAYLOAD_W), .NV(NV), .DEPTH(4), .AW(2), .LINK_STAGES(LINK_STAGES), .ROUTER_FAST(ROUTER_FAST),
+        .RST_LOC(RST_LOC), .RST_LINK(RST_LINK), .RSTD(RSTD)
     ) dut (
         .clk(clk), .rst_n(rst_n),
         .l_in_valid(li_valid), .l_in_ready(li_ready), .l_in_flit(li_flit),
@@ -182,6 +185,7 @@ module tb_mesh;
 
         repeat (4) @(posedge clk);
         #1 rst_n = 1'b1;
+        repeat (RST_WAIT) @(posedge clk);
 
         while (n_sent < npkt) begin
             @(posedge clk);

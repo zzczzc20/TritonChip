@@ -1,0 +1,11 @@
+KILLED lanemask: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 8037 (vw)
+KILLED lgd: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 8038 (vw)
+KILLED idxwidth: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 8038 (vw)
+KILLED vreg: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 8044 (vw)
+SURVIVED boxf9 (the bench missed it): TXF LOCK PASS seed=1 line=0 txf=7 commands=150 (loads 84 stores 37 transposed 29, 23 of them without a fault; ranks 1-5: 28 50 32 15 24) tdloads line/word 68/82 big-blocks 6 zero-blocks 12 completions=300 faults=30 fault-free commands=120 cycles=72339
+KILLED boxsat: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 64626 (dl_boxel)
+SURVIVED boxsel (the bench missed it): TXF LOCK PASS seed=1 line=0 txf=7 commands=150 (loads 84 stores 37 transposed 29, 23 of them without a fault; ranks 1-5: 28 50 32 15 24) tdloads line/word 68/82 big-blocks 6 zero-blocks 12 completions=300 faults=30 fault-free commands=120 cycles=72339
+KILLED boxsel2: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 412 (dl_boxel)
+KILLED mulnext: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 1393 (mem)
+KILLED mulinit: FATAL: tb/core/tb_txf_clk3t.v:158: LOCK: the engines differ at cycle 890 (mem)
+MUTANTS_DONE

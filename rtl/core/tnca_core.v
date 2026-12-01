@@ -129,6 +129,14 @@ module tnca_core #(
     //     bit 10 (tnca_top, no effect inside the core) TMU: per-slice input registers in front of the write arbiter (+1 cycle per MMIO register write)
     //     bit 13 (tnca_top, no effect inside the core) TMU: the slices see the write ready one cycle late (tnca_tmu RDY_LATE; the TMU ignores the valid of the cycle after its ready; +1 cycle per TMU register write)
     //     bit 11 (tnca_top, no effect inside the core) mesh: tnca_router_fast, stored one-hot route, one-hot arbiter (same cycles; tb_router_miter)
+    //     R42 clk3t (bits 24-30; each 0 cycles unless stated; evidence/r42/clk3t/RESULTS.md):
+    //     bit 24 transfer engine: the starting-address multiplier's operands come from registers loaded a cycle ahead (tnca_tensor TXF_MULOP)
+    //     bit 25 transfer engine: the box element count's fold uses a registered factor and a 21 x 9 multiply (tnca_tensor TXF_BOXEL)
+    //     bit 26 transfer engine: the transposed write's destination row from shifts and a masked compare, no multiplier (tnca_tensor TXF_XLANE)
+    //     bit 27 transfer engine: the starting-address product kept as three 32 x 32 partial products (tnca_tensor TXF_MULSPLIT; needs bit 24)
+    //     bit 28 (tnca_multicore_axi) HBM outlet adapter: the slot arrays load into the first free slot every cycle (tnca_line_axi FREE_WR)
+    //     bit 29 (tnca_tile, tnca_mesh, tnca_multicore_axi) second reset tier: one copy of the root reset per tile, one per mesh node for its links, one per outlet link
+    //     bit 30 (links, tile NI) RSTDATA: payload memories and data registers of the link queues / network-interface response registers carry no reset enable
     parameter CLKFIX2        = 0,
     //   LSU_INFLIGHT (R39-08) 2: two load/store units behind the one port
     //               (tnca_lsu_pair), so an access starts while the one ahead
@@ -2409,7 +2417,8 @@ module tnca_core #(
         .TAG_W(TXT_W), .NTAG(1 << TXT_W), .HAS_XPOSE(HAS_TENSOR_XPOSE),
         .MUL_PIPE(TENSOR_MUL_PIPE),
         .LINE_ENGINE(TXF_LINE ? 1 : 0), .LINE_HALF(TENSOR_LINE_HALF), .LSLOT_N(1 << (MTAG_W - 1)), .LSLOT_W(MTAG_W - 1),
-        .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY), .TCHK_REG(CLKFIX2[6]), .TREQ_REG(CLKFIX2[12]), .TREQ2(CLKFIX2[14])
+        .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY), .TCHK_REG(CLKFIX2[6]), .TREQ_REG(CLKFIX2[12]), .TREQ2(CLKFIX2[14]),
+        .TXF_MULOP(CLKFIX2[24]), .TXF_BOXEL(CLKFIX2[25]), .TXF_XLANE(CLKFIX2[26]), .TXF_MULSPLIT(CLKFIX2[27])
     ) u_txf (
         .clk(clk), .rst_n(rst_n), .flush(launch_valid),
         .cfg_valid(txf_is_cfg), .cfg_op(txf_cfg_op),

@@ -1,0 +1,17 @@
+  193 (93 failing) worst -0.494 path 5.69 lvl  6 cell 0.71 net 4.96  x_q_reg[] -> vw_data_reg[]
+   32 (13 failing) worst -0.222 path 5.42 lvl 14 cell 1.26 net 4.06  t_unit_reg[] -> vw_lane_en_reg[]
+   64 (3 failing) worst -0.014 path 5.21 lvl 10 cell 0.86 net 4.25  x_rctx_reg[]__0 -> dl_addr_reg[]
+    4 (0 failing) worst +0.037 path 5.16 lvl  6 cell 0.66 net 4.48  x_held_reg -> vw_data_reg[]
+    4 (0 failing) worst +0.151 path 5.05 lvl 10 cell 0.86 net 4.08  x_rctx_reg[]__0 -> dl_slot_reg[]
+  211 (0 failing) worst +0.326 path 4.87 lvl  5 cell 0.59 net 4.18  host_busy_reg -> dl_buf_reg[][]
+  192 (0 failing) worst +0.530 path 4.67 lvl  3 cell 0.39 net 4.00  mps_q_reg[] -> DSP_A_B_DATA_INST
+   40 (0 failing) worst +0.607 path 4.59 lvl  2 cell 0.18 net 4.31  dl_slot_reg[] -> d_dtype_reg[][]
+    1 (0 failing) worst +0.768 path 4.43 lvl  3 cell 0.38 net 3.87  launch_valid_r_reg -> DSP_A_B_DATA_INST
+    8 (0 failing) worst +0.815 path 4.38 lvl  7 cell 0.78 net 3.48  dl_word_reg[] -> bf_q_reg[]
+   21 (0 failing) worst +0.872 path 4.33 lvl  3 cell 0.38 net 3.85  launch_valid_r_reg -> dl_boxel_reg[]
+    5 (0 failing) worst +0.876 path 4.32 lvl  3 cell 0.23 net 3.99  launch_valid_r_reg -> dl_word_reg[]
+   18 (0 failing) worst +0.889 path 4.31 lvl  2 cell 0.21 net 4.08  g_std.rsp_tag_reg[] -> dl_buf_reg[][]
+  145 (0 failing) worst +0.971 path 4.23 lvl  3 cell 0.31 net 3.81  launch_valid_r_reg -> dl_buf_reg[][]
+    4 (0 failing) worst +1.013 path 4.19 lvl  7 cell 0.64 net 3.44  host_busy_reg -> x_q_reg[]
+   19 (0 failing) worst +1.229 path 3.97 lvl  8 cell 1.94 net 1.75  bf_q_reg[] -> DSP_A_B_DATA_INST
+    7 (0 failing) worst +1.405 path 3.79 lvl  8 cell 1.94 net 1.84  bf_q_reg[] -> dl_boxel_reg[]

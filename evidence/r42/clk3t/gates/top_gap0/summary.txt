@@ -1,0 +1,7 @@
+ref CLKFIX=0 CLKFIX2=0 t10_mesh: cycles=18593 PASS 
+ref CLKFIX=0 CLKFIX2=0 t24_amo_mesh: cycles=1492 PASS 
+full CLKFIX=268435455 CLKFIX2=16327 t10_mesh: cycles=18593 PASS 
+full CLKFIX=268435455 CLKFIX2=16327 t24_amo_mesh: cycles=1490 PASS 
+all CLKFIX=268435455 CLKFIX2=2130722759 t10_mesh: cycles=0 FAIL: slices never missed or never evicted 
+all CLKFIX=268435455 CLKFIX2=2130722759 t24_amo_mesh: cycles=0 PASS 
+TOP_GATES_DONE

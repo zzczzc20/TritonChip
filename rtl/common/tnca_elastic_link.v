@@ -2,7 +2,8 @@
 // occupancy; no combinational ready path spans a physical boundary. Separate
 // instances for virtual networks preserve their independent buffering.
 module tnca_elastic_link #(
- parameter W=32,STAGES=2
+ parameter W=32,STAGES=2,
+ parameter RSTD=0   // R42 clk3t (CLKFIX2 bit 30): the queues' payload memories ignore the reset (tnca_fifo RSTD)
 )(
  input wire clk,rst_n,
  input wire in_valid,output wire in_ready,input wire [W-1:0] in_data,
@@ -18,7 +19,7 @@ module tnca_elastic_link #(
  assign empty=!(|occupied);
  generate for(genvar s=0;s<STAGES;s=s+1)begin:g_stage
   wire [1:0] count;
-  tnca_fifo #(.W(W),.DEPTH(2),.AW(1)) queue(
+  tnca_fifo #(.W(W),.DEPTH(2),.AW(1),.RSTD(RSTD)) queue(
    .clk(clk),.rst_n(rst_n),.in_valid(valid[s]),.in_ready(ready[s]),.in_data(data[s*W+:W]),
    .out_valid(valid[s+1]),.out_ready(ready[s+1]),.out_data(data[(s+1)*W+:W]),.count(count));
   assign occupied[s]=|count;

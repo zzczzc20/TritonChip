@@ -34,7 +34,14 @@ module tnca_line_axi #(
  // R42 clk (CLKFIX[12]): 1 puts a one-entry register between the request port and the admission logic. The outlet link's read pointer / RAM output sat
  // in front of the address compare, the slot search and the enables of `address`/`bus_address` (10 levels, 8.5 ns of net in the run-3 image); the logic now
  // starts at local registers. +1 cycle on every memory request; the request that cannot be admitted (illegal address, no slot, hazard) waits in the register.
- parameter REQ_REG=0
+ parameter REQ_REG=0,
+ // R42 clk3t (CLKFIX2 bit 28, FREE_WR): the slot arrays (`address`, `bus_address`, `source`, `tag`, and the line buffer) load the request into the FIRST FREE slot in every cycle,
+ // not when the admission decision says so. A free slot's arrays are read by nobody (every reader is gated by `active`), and the first-free slot at the admission edge is the
+ // slot `free_slot` the original wrote, so what is kept is the same; the write enables (3,438 `bus_address` / `tag` / `source` and 1,500 `address` clock-enable pins per outlet array
+ // set in link 1c) no longer wait for the address-legality, hazard, window and admission compares (q_addr -> 9 levels -> CE) but start at the `active` flags (a priority decode).
+ // `active`, `writing`, `sent`, `rbeat` and the issue registers still follow the decision. Cycle-exact; the AXI address / id / data outputs differ from the original only while
+ // their valid is low (a free slot's stale content is not zero-reset on every cycle).
+ parameter FREE_WR=0
 )(
  input wire clk,rst_n,
  input wire [7:0] admission_limit,
@@ -104,7 +111,7 @@ module tnca_line_axi #(
  // Original aperture check, for an aligned base (so base <= 2^64-64) and
  // size >= 64 (so offset <= size-64 < 2^64-64, no wrap):
  //   off <= size-64 && base <= 2^64-64-off  <=>  off <= min(size-64, 2^64-64-base)
- reg [63:0] base_q,bound_q;
+ reg [63:0] base_q,bound_q,sb_q,bb_q;
  reg window_ok_q,limit_ok_q;
  reg [7:0] limit_q;
  wire [63:0] size_bound=axi_size-64,base_bound=64'hffffffffffffffc0-axi_base;
@@ -112,7 +119,10 @@ module tnca_line_axi #(
   base_q<=axi_base;
   window_ok_q<=axi_base[5:0]==0 && axi_size>=64 &&
     (!HBM_STRIPED || (axi_base==0 && axi_size==64'h200000000));
-  bound_q<=size_bound<base_bound ? size_bound : base_bound;
+  // R42 clk3t FREE_WR: the two bounds (a 64-bit subtraction each, from the aperture registers in another SLR) are registered before the compare and the select (129 `bound_q` loads, 8 levels, 6 ns of net in
+  // link 1c). The copy settles one cycle later (two cycles after the control write; the MMIO holds admissions for SETTLE = 2 cycles and a request needs several more to reach the adapter).
+  sb_q<=size_bound;bb_q<=base_bound;
+  bound_q<=FREE_WR ? (sb_q<bb_q ? sb_q : bb_q) : (size_bound<base_bound ? size_bound : base_bound);
   limit_q<=admission_limit;
   limit_ok_q<=admission_limit>=1 && admission_limit<=OUT_N;
  end
@@ -137,6 +147,13 @@ module tnca_line_axi #(
    if(!active[k])free_slot=k;
    if(active[k] && address[k]==in_addr[HAZARD_ADDR_W-1:0] && (writing[k] || in_we))hazard=1;
   end
+ end
+ // R42 clk3t FREE_WR: the first free slot as a one-hot (a function of the active flags only); the same slot as free_slot
+ reg [OUT_N-1:0] ff_oh;reg ff_have;reg ff_lower;integer ffk;
+ always @* begin
+  ff_oh=0;ff_have=0;ff_lower=1;
+  for(ffk=0;ffk<OUT_N;ffk=ffk+1)begin ff_oh[ffk]=ff_lower && !active[ffk];ff_lower=ff_lower && active[ffk];end
+  ff_have=!ff_lower;
  end
  // Invalid addresses are refused and latched as faults, never translated into
  // zero-valued successful memory responses.
@@ -178,7 +195,7 @@ module tnca_line_axi #(
  generate if(LINE_LUTRAM)begin:g_lutram_lines
   // No reset: a slot's data is read only after this tenure wrote it.
   (* ram_style="distributed" *) reg [511:0] wbuf[0:OUT_N-1];
-  always @(posedge clk) if(rst_n && in_valid && req_ready_i) wbuf[free_slot]<=in_wdata;
+  always @(posedge clk) if(FREE_WR ? (rst_n && ff_have) : (rst_n && in_valid && req_ready_i)) wbuf[free_slot]<=in_wdata;
   assign w_line=wbuf[issue_slot];
   for(genvar b=0;b<BEATS;b=b+1)begin:g_rbeat
    (* ram_style="distributed" *) reg [DATA_W-1:0] rbuf[0:OUT_N-1];
@@ -198,6 +215,9 @@ module tnca_line_axi #(
    for(i=0;i<OUT_N;i=i+1)begin address[i]<=0;bus_address[i]<=0;if(!LINE_LUTRAM)line[i]<=0;source[i]<=0;tag[i]<=0;rbeat[i]<=0;end
   end else begin
    rsp_valid<=0;
+   // R42 clk3t FREE_WR (one beat per line, as in the image): the reply datum, source and tag follow the R channel and the slot arrays every cycle; only rsp_valid is decided (read_final below).
+   // They are read only with rsp_valid, so the 512 + SRC_W + TAG_W enables no longer wait for m_rid -> active / writing / sent -> read_final (6 levels from the interconnect's registers in link 1c).
+   if(FREE_WR && BEATS==1)begin rsp_rdata<=m_rdata;rsp_src<=source[m_rid];rsp_tag<=tag[m_rid];end
    if(in_valid && !fault && !legal_address)fault<=1;
    if(m_arvalid && m_arready)begin
     issue_valid<=0;sent[issue_slot]<=1;read_lines<=read_lines+1;
@@ -216,12 +236,22 @@ module tnca_line_axi #(
     issue_slot<=pending_slot;issue_valid<=1;pending_valid<=0;
     aw_done<=0;w_done<=0;wbeat<=0;
    end
+   // R42 clk3t FREE_WR: the first free slot takes the request's fields every cycle (nothing reads a free slot); the decision below only claims the slot
+   if(FREE_WR)begin
+    for(i=0;i<OUT_N;i=i+1)if(ff_oh[i])begin
+     address[i]<=in_addr[HAZARD_ADDR_W-1:0];bus_address[i]<=base_q+bus_offset;if(!LINE_LUTRAM)line[i]<=in_wdata;
+     source[i]<=in_src;tag[i]<=in_tag;
+    end
+   end
    // New issue state must win over the prior issue's completion/AW/W flags.
    // A full pending queue refuses admission, even if it drains this cycle.
    if(in_valid && req_ready_i)begin
     active[free_slot]<=1;writing[free_slot]<=in_we;sent[free_slot]<=0;
-    address[free_slot]<=in_addr[HAZARD_ADDR_W-1:0];bus_address[free_slot]<=base_q+bus_offset;if(!LINE_LUTRAM)line[free_slot]<=in_wdata;
-    source[free_slot]<=in_src;tag[free_slot]<=in_tag;rbeat[free_slot]<=0;
+    if(!FREE_WR)begin
+     address[free_slot]<=in_addr[HAZARD_ADDR_W-1:0];bus_address[free_slot]<=base_q+bus_offset;if(!LINE_LUTRAM)line[free_slot]<=in_wdata;
+     source[free_slot]<=in_src;tag[free_slot]<=in_tag;
+    end
+    rbeat[free_slot]<=0;
     if(!issue_valid || (PIPELINED_ISSUE && issue_done && !pending_valid))begin
      issue_slot<=free_slot;issue_valid<=1;aw_done<=0;w_done<=0;wbeat<=0;
     end else begin

@@ -1,0 +1,30 @@
+reset_sync rooted kernel endpoints (slack<2.5): 5974
+
+== grouped by end-hierarchy depth 11
+  2870  worst slack 0.243  max net 7.06  device/system/shell/u_system/u_mesh/g_y[*].g_x[*].g_v[*].g_w.link/g_stage[*].queue
+  1006  worst slack 0.230  max net 7.38  device/system/g_outlet[*].link/g_stage[*].rd_reg[*]
+   948  worst slack 0.088  max net 7.44  device/system/shell/u_system/u_mesh/g_y[*].g_x[*].g_v[*].g_e.link/g_stage[*].queue
+   282  worst slack 0.088  max net 7.46  device/system/shell/u_system/g_tile[*].u_tile/u_cni/rsp_rdata_reg[*]
+    28  worst slack 0.523  max net 7.05  device/control/window_data_reg[*]
+    16  worst slack 0.266  max net 7.09  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_84_97
+    16  worst slack 0.337  max net 7.03  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_70_83
+    16  worst slack 0.517  max net 6.85  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_0_13
+    16  worst slack 0.847  max net 6.50  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_98_111
+    16  worst slack 0.999  max net 6.32  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_14_27
+    16  worst slack 1.094  max net 6.22  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_42_55
+    16  worst slack 1.140  max net 6.17  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_56_69
+    16  worst slack 1.142  max net 6.17  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_28_41
+    16  worst slack 1.195  max net 6.11  device/system/shell/u_system/g_cache_handoff.g_home_link[*].command/g_stage[*].queue/mem_reg_0_1_112_125
+    16  worst slack 1.587  max net 5.60  device/system/shell/u_system/g_dispatch.g_command_link[*].commands/g_stage[*].queue/mem_reg_0_1_238_251
+    16  worst slack 1.591  max net 5.61  device/system/shell/u_system/g_dispatch.g_command_link[*].commands/g_stage[*].queue/mem_reg_0_1_322_335
+    16  worst slack 1.596  max net 5.61  device/system/shell/u_system/g_dispatch.g_command_link[*].commands/g_stage[*].queue/mem_reg_0_1_336_349
+    16  worst slack 1.622  max net 5.58  device/system/shell/u_system/g_dispatch.g_command_link[*].commands/g_stage[*].queue/mem_reg_0_1_308_321
+     9  worst slack 1.276  max net 6.09  device/system/shell/u_system/g_dispatch.u_dispatch/cmd_y_reg[*]
+     7  worst slack 1.430  max net 6.16  device/control/axi_size_reg[*]_replica
+     6  worst slack 0.095  max net 7.11  device/system/shell/u_system/g_dispatch.g_command_link[*].g_pipeline.completions/g_stage[*].queue/mem_reg_0_1_0_3
+     6  worst slack 0.095  max net 7.11  device/system/shell/u_system/g_dispatch.g_command_link[*].g_pipeline.completions/g_stage[*].queue/mem_reg_0_1_0_3__0
+     5  worst slack 0.353  max net 7.19  device/system/shell/u_system/g_tile[*].u_tile/u_cni/rsp_tag_reg[*]
+     4  worst slack 0.447  max net 7.12  device/system/shell/g_code[*].commands/g_stage[*].queue/cnt_reg[*]
+     4  worst slack 0.874  max net 6.85  device/system/g_outlet[*].link/g_stage[*].request/cnt_reg[*]
+
+== grouped by end-hierarchy depth 13

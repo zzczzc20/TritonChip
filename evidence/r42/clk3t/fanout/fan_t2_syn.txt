@@ -1,0 +1,62 @@
+== net:rst_n : net rst_n : 1 cell-pin loads, 0 port loads
+== net:rst_n : net g_home_pipe.u_home_pipe/rst_n : 511 cell-pin loads, 0 port loads
+== net:rst_n : net g_host_mux.u_host/rst_n : 8 cell-pin loads, 0 port loads
+== net:rst_n : net u_cni/rst_n : 8 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/rst_n : 2745 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/rst_n : 36 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/adapter/rst_n : 36 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/fast/rst_n : 36 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/slow/rst_n : 36 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_lsu_hybrid.u_lsu/slow/g_unit[0].u/rst_n : 36 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_vrf_banked.u_vrf/rst_n : 2745 cell-pin loads, 0 port loads
+== net:rst_n : net u_core/g_vrf_banked.u_vrf/g_bank[0].u_bank/rst_n : 2745 cell-pin loads, 0 port loads
+
+== net:rst_n : net rst_n : 1 cell-pin loads, 0 port loads
+  by cell/pin:
+    FDRE/D 1
+  by hierarchy (3 levels):
+    g_rst_t2.rt_q_reg 1
+== net:rst_n : net g_home_pipe.u_home_pipe/rst_n : 511 cell-pin loads, 0 port loads
+...
+== cell:*g_rst_t2.rt_q_reg* (g_rst_t2.rt_q_reg) : net g_rst_t2.rt_q : 8 cell-pin loads, 0 port loads
+  by cell/pin:
+    FDRE/D 2
+    LUT1/I0 2
+    LUT2/I0 3
+    LUT6/I5 1
+  by hierarchy (3 levels):
+    g_home_pipe.g_rst_loc.hp_q_reg 1
+    g_host_mux.host_allow_q_i_1 1
+    g_host_mux.u_host/host_busy_rep_i_2 1
+    g_host_mux.u_host/host_word[2]_i_1 1
+    g_rst_core.rc_q_reg 1
+    g_wr_late.wr_q_i_1 1
+    launch_valid_r_i_1 1
+    u_cni/g_rstd.rsp_valid_i_1 1
+== cell:*g_rst_core.rc_q_reg* (g_rst_core.rc_q_reg) : net g_rst_core.rc_q : 2745 cell-pin loads, 0 port loads
+== the 25 nets with the most loads (nets with more than 300 pins)
+  4408 u_core/g_lsu_hybrid.u_lsu/slow/g_unit[0].u/ln_wlo
+  3738 u_core/x_valu_imm
+  3738 u_core/u_valu/use_imm
+  3266 u_core/u_mtx/acc_r_row[0]
+  3266 u_core/u_mtx/acc_r_row[1]
+  3266 u_core/u_mtx/u_acc/r_row[0]
+  3266 u_core/u_mtx/u_acc/r_row[1]
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRA0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRA1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRB0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRB1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRC0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRC1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRD0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRD1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRE0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRE1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRF0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRF1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRG0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_0_6/ADDRG1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_14_20/ADDRA0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_14_20/ADDRA1
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_14_20/ADDRB0
+  3266 u_core/u_mtx/u_acc/g_rd[0].lane_mem_reg_0_63_14_20/ADDRB1

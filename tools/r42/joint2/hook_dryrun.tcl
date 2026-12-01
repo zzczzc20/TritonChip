@@ -14,8 +14,14 @@ foreach {x y} [list $a $b $c $d] {
     set i [string first $x $txt]; if {$i < 0} {puts "HOOK_DRYRUN_FAIL pattern not found: $x"; exit 2}
     set txt [string replace $txt $i [expr {$i + [string length $x] - 1}] $y]
 }
+# every miss is reported instead of the first one aborting the run: the hook's error calls become dr_miss calls (the hook itself is not touched), and an empty pblock assignment is skipped
+set dr_n 0
+proc dr_miss {msg} {global dr_n; incr dr_n; puts "HOOK_DRYRUN_MISS $msg"}
+set txt [string map [list {error "R40} {dr_miss "R40}] $txt]
+set txt [string map [list "proc r40_assign \{cells slr\} \{" "proc r40_assign \{cells slr\} \{\n    if \{\[llength \$cells\] == 0\} \{return\}"] $txt]
 set tmp $out.hook.tcl
 set fh [open $tmp w]; puts $fh $txt; close $fh
 if {[catch {source $tmp} err]} { puts "HOOK_DRYRUN_FAIL $err"; set fh [open $out.result w]; puts $fh "FAIL $err"; close $fh; exit 1 }
-set fh [open $out.result w]; puts $fh "OK"; close $fh
-puts "HOOK_DRYRUN_OK"
+set fh [open $out.result w]
+if {$dr_n == 0} {puts $fh "OK"; puts "HOOK_DRYRUN_OK"} else {puts $fh "FAIL $dr_n misses (see HOOK_DRYRUN_MISS in the log)"; puts "HOOK_DRYRUN_FAIL $dr_n misses"}
+close $fh

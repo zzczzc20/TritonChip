@@ -39,17 +39,17 @@ module tnca_line_link #(
    .clk(clk),.rst_n(rst_n),.in_valid(valid[s]),.in_ready(ready[s]),.in_data(payload[s*QW+:QW]),
    .out_valid(valid[s+1]),.out_ready(ready[s+1]),.out_data(payload[(s+1)*QW+:QW]),.count(count));
   reg rv;reg [RW-1:0] rd;
-  if(RSTD!=0)begin:g_rstd
-   // R42 clk3t RSTDATA: the datum register follows its valid only (no reset: 522 reset / enable loads a stage); zero at configuration, as the reset left it
-   initial rd={RW{1'b0}};
-   always @(posedge clk)begin
-    if(!rst_n)rv<=0;else rv<=reply_valid[s+1];
-    if(reply_valid[s+1])rd<=reply[(s+1)*RW+:RW];
-   end
-  end else begin:g_rst
-   always @(posedge clk)begin
-    if(!rst_n)begin rv<=0;rd<=0;end
-    else begin rv<=reply_valid[s+1];if(reply_valid[s+1])rd<=reply[(s+1)*RW+:RW];end
+  // The registers stay directly in g_stage[]: flow/fpga/place_r40_multicore.tcl finds them as <link>/g_stage[n].rd_reg* / .rv_reg* (a generate block around them renamed them to g_stage[n].g_rstd.rd_reg
+  // and the placement hook refused the image, found by tools/r42/joint2/hook_dryrun.tcl on the synthesized kernel), so RSTD is a constant condition inside one always block.
+  if(RSTD!=0)begin:g_ri
+   initial rd={RW{1'b0}};   // R42 clk3t RSTDATA: zero at configuration, as the reset left it
+  end
+  always @(posedge clk)begin
+   if(!rst_n)rv<=0;else rv<=reply_valid[s+1];
+   if(RSTD!=0)begin
+    if(reply_valid[s+1])rd<=reply[(s+1)*RW+:RW];   // R42 clk3t (CLKFIX2 bit 30): the datum register follows its valid only (no reset: 522 reset / enable loads a stage)
+   end else begin
+    if(!rst_n)rd<=0;else if(reply_valid[s+1])rd<=reply[(s+1)*RW+:RW];
    end
   end
   assign reply_valid[s]=rv;assign reply[s*RW+:RW]=rd;

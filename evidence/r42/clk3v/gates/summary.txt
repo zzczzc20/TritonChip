@@ -1,0 +1,33 @@
+== core-run2 default-off identity (defaults; reference = base tree 955e0666): core-run2_base vs core-run2_G_def
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-r42  default-off identity (defaults; reference = base tree 955e0666): core-r42_base vs core-r42_G_def
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-run2 image mask, bits 16-23 off (FMA_IMPL 465, CLKFIX 268435455, CLKFIX2 16327; reference = base tree): core-run2_base465 vs core-run2_G_m16327
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-run2 bits 16, 17, 20, 21 (CLKFIX2 3358663): core-run2_base465 vs core-run2_G_b3358663
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-run2 bits 16, 17, 18, 20, 21 (CLKFIX2 3620807): core-run2_base465 vs core-run2_G_b3620807
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-r42 image mask, bits 16-23 off (FMA_IMPL 465, CLKFIX 268435455, CLKFIX2 16327; reference = base tree): core-r42_base465 vs core-r42_G_m16327
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-r42 bits 16, 17, 20, 21 (CLKFIX2 3358663): core-r42_base465 vs core-r42_G_b3358663
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-r42 bits 16, 17, 18, 20, 21 (CLKFIX2 3620807): core-r42_base465 vs core-r42_G_b3620807
+ref: 136 runs, fail 0, ['EXIT=0'];  cand: 136 runs, fail 0, ['EXIT=0'];  common 136
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-run2 bits 16, 17, 19, 20, 21 (CLKFIX2 3882951): core-run2_base465 vs core-run2_G_b3882951
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-run2 bits 16-21 (CLKFIX2 4145095): core-run2_base465 vs core-run2_G_b4145095
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000
+== core-run2 VRF_FWD 1: bits off (16327) vs bits 16, 17, 20, 21 (3358663): core-run2_G_fwd16327 vs core-run2_G_fwd3358663
+ref: 88 runs, fail 0, ['EXIT=0'];  cand: 88 runs, fail 0, ['EXIT=0'];  common 88
+differing programs 0; geomean cand/ref cycles 1.0000

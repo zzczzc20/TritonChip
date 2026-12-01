@@ -1,0 +1,14 @@
+# top_img_par/summary.txt: tools/r42/clk3v/run_top_img.sh on the frozen RTL (2x2 top bench, tb_tnca_top_img.v, image parameters; cycles= is the bench counter at PASS; ref = CLKFIX 0 / CLKFIX2 0, full = 268435455 / 16327, bits = 3358663, bits18 = 3620807; _bank = banked VRF)
+ref_img t10_mesh: cycles=18591 PASS 
+ref_img t24_amo_mesh: cycles=1488 PASS 
+full t10_mesh: cycles=18591 PASS 
+full t24_amo_mesh: cycles=1489 PASS 
+ref_bank t10_mesh: cycles=17944 PASS 
+ref_bank t24_amo_mesh: cycles=1466 PASS 
+full_bank t10_mesh: cycles=17944 PASS 
+full_bank t24_amo_mesh: cycles=1467 PASS 
+bits_bank t10_mesh: cycles=17944 PASS 
+bits_bank t24_amo_mesh: cycles=1467 PASS 
+bits18_bank t10_mesh: cycles=17944 PASS 
+bits18_bank t24_amo_mesh: cycles=1467 PASS 
+DONE

@@ -138,3 +138,7 @@ Ideas, largest first:
 2. **Adapter `rsp_valid -> link rd_reg` enables** (the unit screen's new worst path, 522 loads over an SLR crossing): one `rsp_valid` register per link stage; and the `q_*` capture enable (ping-pong request register, about 700 flops per outlet, or the legality compare moved to the capture stage).
 3. **Reset**: a second copy for the MMIO / AXI-lite block; the pointers of the 18 dispatch / hand-off / code links on their module's copy.
 
+## 10. Final-RTL re-runs after bits 24 / 25 got registered selects (`evidence/r42/clk3t/gates_final_rtl/`)
+
+The selects of bits 24 / 25 became registers after the first routed screen (t1 -> t1b). Re-run on that RTL (tree `~/r42/clk3t2`, thor): txf lockstep 100 of 100 (TXF 0, 1, 2, 9, 15; 5 engine configurations, 2 seeds, 2 latency settings), 13 of 13 mutants killed (`mut7.log`, including the new ones for the select init, step and `ldf_q`), `core-run2` / `core-r42` at the image parameters with bits 24-27 against the reference mask: 88 / 88 and 136 / 136 identical; at defaults against the base tree: 88 / 88 and 136 / 136 identical; 2x2 top bench masks ref / full / + 24-27 / + 24-30: 18,591 and 1,489 cycles (ref 1,488), with a reset in the middle of the run (full, + 24-30): 18,590 / 1,489; board-top host-protocol bench with all bits (CLKFIX2 2130722759): PASS (23 min 48 s). The tile screens t1b (section 4b) and the outlet / mesh / tile netlists of section 7 are of this RTL (the T2 tile netlist was re-synthesized on it).
+

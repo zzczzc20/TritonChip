@@ -1,0 +1,13 @@
+IMAGE GEOMETRY parameters={'AXI_DATA_W': 512, 'AXI_ID_W': 5, 'AXI_LINE_LUTRAM': 1, 'BAR_EPOCH_W': 38, 'BAR_N': 8, 'BAR_W': 3, 'AXI_OUT_N': 32, 'CACHE_MAINTENANCE': 1, 'CODE_LINK_STAGES': 2, 'DCO_LOCAL
+IMAGE GEOMETRY code upload/readback PASS
+IMAGE GEOMETRY two grids PASS programs=455x2 counters=[{'port': 0, 'read_lines': 38, 'write_lines': 38}, {'port': 1, 'read_lines': 38, 'write_lines': 38}, {'port': 2, 'read_lines': 38, 'write_lines': 
+IMAGE GEOMETRY memory controls 1/1 PASS
+IMAGE GEOMETRY memory controls 1/32 PASS
+IMAGE GEOMETRY memory controls 3/1 PASS
+IMAGE GEOMETRY memory controls 3/32 PASS
+IMAGE GEOMETRY coherent host window and ownership handoff PASS
+IMAGE GEOMETRY PASS sets=32 ways=8 stages=[2] options={'AXI_DATA_W': 512, 'AXI_LINE_LUTRAM': 1, 'AXI_OUT_N': 32, 'AXI_PIPELINED_ISSUE': 1, 'BAR_EPOCH_W': 38, 'BAR_N': 8, 'BAR_W': 3, 'CLKFIX': 26843545
+real	31m43.557s
+user	31m52.733s
+sys	0m7.558s
+EXIT=0

@@ -22,7 +22,8 @@ set -u
 export TNCA_IMAGE_CONFIG="$R40_IMAGE_CONFIG"
 export TNCA_BOARD=u280 VPP_JOBS=2
 # Preserve the prior placement strategy; the hypothesis concerns RTL/geometry.
-export LINK_EXTRA='--vivado.prop run.impl_1.STEPS.PLACE_DESIGN.ARGS.DIRECTIVE=SSI_SpreadSLLs'
+# R42 joint2: R42_LINK_EXTRA, when set, replaces the default (more implementation directives for a faster request); unset keeps the line above's value exactly.
+export LINK_EXTRA="${R42_LINK_EXTRA:---vivado.prop run.impl_1.STEPS.PLACE_DESIGN.ARGS.DIRECTIVE=SSI_SpreadSLLs}"
 date -u +%FT%TZ > "$R40_ATTEMPT_ROOT/build/package.started_utc"
 vivado -mode batch -source flow/fpga/package_xo.tcl -tclargs "$R40_SOURCE_ROOT" "$R40_ATTEMPT_ROOT/xo" xcu280-fsvh2892-2L-e multicore-hbm > "$R40_ATTEMPT_ROOT/build/package.log" 2>&1
 sha256sum "$R40_ATTEMPT_ROOT/xo/tnca_u50.xo" > "$R40_ATTEMPT_ROOT/build/xo.sha256"

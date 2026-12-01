@@ -62,3 +62,46 @@ Reading. (1) The census cones of this task are gone from the top of the list: th
 The first FMA stage costs about +1,150 LUT per tile (+1,024 more for the dont_touch copies in vC) and +4.4 k registers (private operand copies 96 per lane, flags 9, converter copies 78 per lane); the DSP48E2 count is unchanged because the multiplier operand registers are the DSPs' own A / B registers (confirmed: 109 fabric flip-flops per lane in `tnca_fmax_x1`, not 157). The re-staged converter saves 370 LUT per lane (5.9 k per core), more than all the rest costs.
 Synthesis-level depth (unplaced, `synth_endpoints.csv`): first FMA stage 17 levels / 4.81 ns (U21) -> 12 / 3.74 (vA) -> 13 / 3.99 (vB) -> 15 / 4.34 (vC: the copies add levels but remove 1.0-1.8 ns nets after placement); converter stage 1 22 levels / 5.11 ns -> not in the top list (wrapper synthesis of the converter: 12 / 22 levels for `tnca_cvt2_xls`, 6 / 7 for `tnca_cvt2b_xls`; `cvt_variants.txt`).
 The XLS schedules of the converter (period, output delay in ps; same DSLX, same function, same latency): base 2304 (minimum): 1046 LUT, 12 / 22 levels; e = 3000 / 1300 (shipped as `tnca_cvt2b_xls`): 604 LUT, 6 / 7; f = 3300 / 1700: **486 LUT**, 6 / 7 (bit-exact, not screened: a further -1.9 k LUT per core if wanted); g6 = 3000 / 1100: as e; g8 = 3200 / 1300: as f.
+
+## 6. Tile screen at 5.6 ns (the reference of `evidence/r42/clk2/RESULTS.md`, section 2): U21 against vC
+
+Same script (port delays 2.5 ns), U21 = `tscr_u21_p56` of R42-clk, vC = `tscr_vC_p56` (`CLKFIX2` 3358663 on the vC synthesis). Cells: endpoints listed / failing / worst slack (longest path).
+
+| cone | U21 (`CLKFIX2` 16327) | **vC** (`CLKFIX2` 3358663) |
+|---|---|---|
+| first FMA stage | 1,973 / 957 / -0.398 (6.00 ns) | **1,439 / 53 / -0.154 (5.75 ns)** |
+| converter stage 0 | 833 / 127 / -0.360 (5.96 ns) | **56 / 0 / +0.937 (4.66 ns)** |
+| converter stage 1 | 238 / 102 / -0.376 (5.98 ns) | **5 / 0 / +1.147 (4.45 ns)** |
+| FMA stage C + D | 352 / 1 / -0.187 | 354 / 2 / -0.125 |
+| FMA stage E | 235 / 172 / -0.317 | 141 / 30 / -0.152 |
+| R-stage registers | 474 / 0 / +0.361 | 1,096 / 2 / -0.114 |
+| endpoints inside `u_vfpu` failing (all kinds) | 1,204 (worst -0.398) | **66 (worst -0.154)** |
+| **tile** | 66,161 listed, **3,007 failing, WNS -0.430, 6.03 ns** | 64,491 listed, **1,026 failing, WNS -0.336, TNS -100.5, 5.94 ns** |
+
+At 5.6 ns the vector FPU no longer appears among the failing families except `acc_reg -> g_c1.q` (53, -0.154: the reduction residual) and stage E (30, -0.152); the 1,026 failing endpoints of the tile are the port paths `host_wdata / host_addr / host_be -> l_in_flit` (505), the transfer engine (`t_mp -> mul_q` DSP 48, `t_unit` 31), the home pipe, the scoreboard (`sb_s -> pc` 21) and the matrix sequencer: other workers' cones (`screens/tile_families_p56.md`). The U21 reference had 1,204 failing endpoints inside `u_vfpu` (750 of them `x_vb_f -> g_c1.q`, the census cone of this task).
+Reading against the clock (derived, not measured at image level): the census put the unit's estimated image floors at 7.11 (multiplier stage) and 7.33 ns (converter); with these bits the unit's tile paths are at 5.67-5.75 ns (5.2 ns screen: the first stage's reduction paths, C + D, E) or below 4.7 ns (converters), i.e. the vector FPU is no longer the cell-delay-limited cone of the census; what the image does with that depends on the image-to-tile derate (1.4-1.5 earlier, 1.34 measured by link 1c against the 6.0 ns plateau), which only a link measures.
+
+## 7. Cycle price
+
+Zero for every bit (16, 17, 18, 19, 20, 21): `core-run2` and `core-r42` programs are cycle-identical to the image mask run at every mask tried (section 3, `gates/summary.txt`), the top bench cycle counts match, and the stage structure is unchanged (FP latency 2 stays 2). No TLM key is needed. The only option with a price that this work found and did NOT build: registering the reduction operands' flags (one extra cycle per fold level, +4 cycles per FP reduction, 12 -> 16 cycles; the TLM has no separate reduction key: it would have to be added; the stand-in counts of reductions per kernel were not taken).
+
+## 8. What is not done, ranked by expected gain
+
+1. **Stage C + D and stage E of the FMA** (5.67 / 5.70 ns in the 5.2 ns screen, -0.475 / -0.497): with this work they are the vector FPU's remaining worst paths together with the reduction residual. No zero-cycle cut is left in the unit's three stages (total FMA logic about 16 ns over three stages): the remaining options are the FP-latency bits (+7.6 % cycles in the stand-in, rejected) or restructuring (the three 49-bit adds plus select / LZC of C + D, 20 levels with 9 CARRY8; round plus the writeback mux of E, the route to `w_vdata` is 4.5 ns).
+2. **Reduction paths** (`acc_reg`, `red_mod_reg`, `red_busy` -> first stage, 5.69 ns, 656 endpoints in the 5.2 ns screen): a per-lane copy of `red_mod[8]` (16 flops, not built; 224 endpoints at -0.46) and, for the acc operand's flags, either one extra cycle per fold level (price above) or nothing; only worth doing together with item 1.
+3. **R stage hidden-bit decode in front of the DSP48E2 A register** (24 failing endpoints, worst -0.37 ns): bit 19 (X1F, fabric registers in place of the DSP's) is built and gated, not screened.
+4. **Bit 18 (X1K, registered exponent sum)**: built, gated, not screened; the screens show the lane exponent chain closed, so it has no remaining target.
+5. **Converter schedule f (486 LUT)**: bit-exact, not screened; area only (-1.9 k LUT per core).
+6. Optional items of the brief not touched: the scoreboard cone (`u_core/x_rctx / x_sa_q_c -> sb_v / sb_s / pc`, 202-255 endpoints at -0.28 .. -0.6 in the screens, R42-clk's unit: late `x_bar_illegal` and `stall_front` fan-out into 256 scoreboard bits), the SFU interaction (the `x_func -> u_sfu src_reg` family, 405 endpoints in the reference, is not in the top families of the bit-on screens).
+
+## 9. Failures and incidents kept
+
+- Shared x86 host under memory pressure (foreign jobs, free memory 0.2-0.8 GB at 02:51 CST): my own diagnostic `report_timing` job was killed once; every kill of my own processes is logged in `~/r42_clk3v_out/killed_own_pids.txt` (a `v1_syn` started on a stale tree, two `tscr_vA/vB_p56` screens superseded by RTL revisions, the diagnostic job, `chain_b` on thor).
+- vA -> vB got worse in the first FMA stage (262 -> 784 failing): the swap-select copies and the removal of the load enable moved no net where it mattered because synthesis folded the shift amount into the shifter's LUTs and merged the lane control copies; diagnosed on the routed checkpoint (`diag/vB_*.rpt`) and fixed in vC.
+- The three-stage converter (`tnca_cvt3_xls`) was built and proven bit-exact, then dropped: the third stage has no slot (R-stage tail 0.6 ns, W-stage tail 1 ns); the schedule change that moves the register boundary (`tnca_cvt2b_xls`) did what it was meant to do.
+- `make xls --check` (the `r1-check-generated` content) reports `tnca_widen_pair_xls` and the `tnca_mac_*_xls` modules as stale on the base tree 955e0666 as well (the same eight files with the same XLS release): not caused by this work; the new `tnca_cvt2b_xls` and every converter module regenerate identically.
+- The vfpu_miter first compared a stalled cycle's garbage slot (the private control copies deliberately differ there); the miter now masks `vres` of slots whose instruction did not enter X.
+
+## 10. Files
+
+RTL: `rtl/core/tnca_fmax_x1.v` (new, also holds `tnca_x1_shc`, `tnca_x1_shamt`), `tnca_selcopy.v` (new), `tnca_fmax_fma.v`, `tnca_vector_fpu.v`, `tnca_core.v`, `rtl/gen/tnca_cvt2b_xls.v` (generated), `tools/xls/config.json` + `xlsgen.py` (`output_delay_ps`). Benches: `tb/clk3v/` (`x1_miter`, `vfpu_miter`, `cvt_miter`, `lane_wrap`, build scripts). Tools: `tools/r42/clk3v/` (`cone_table.py`, `families.py`, `lut_levels.py`, `cvt_wrap.py`, `gates_thor.sh`, `gates_summary.sh`, `run_top_img.sh`, `tb_tnca_top_img.v`). Evidence: `evidence/r42/clk3v/` (this file, `PROGRESS.md`, `screens/`, `diag/`, `gates/`, `cvt_variants.txt`).

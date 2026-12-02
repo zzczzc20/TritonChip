@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""R42 board A/B: register and queue the 113 original ArchBench points (or the 32 xl points) on the R41 run-3 image.
+"""R42 board A/B: register and queue the 113 original ArchBench points (or the 32 xl points) on an admitted image: the R41
+run-3 image (default) or the R42 link-2 image (`register --image r42-link2`, table IMAGES below).
 
 Local (lead machine; seconds, no torch, no board):
 
@@ -31,8 +32,10 @@ FPGA host (run from the staged registration directory ~/r42/reg/NAME, detached):
    programs the card.
 
 The guard code (auto.py, acceptance_queue.py, program.sh) is always taken from the registered HARNESS tree
-(~/r42/src_base, unchanged main); the measured software tree supplies experiment.py, board_batch.py, ArchBench,
-the compiler and the runtime, as in run 3.
+(~/r42/src_base, unchanged main, for the run-3 image; ~/r42/src_guard4 for the link-2 image, whose guard file hashes are registered
+and checked); the measured software tree supplies experiment.py, board_batch.py, ArchBench, the compiler and the runtime, as in
+run 3. For an image whose clock evidence needs the board counter (link 2) the runner assembles it right after the load
+(qualify_after_load) and runs the registration preflight after that.
 """
 import argparse
 import copy

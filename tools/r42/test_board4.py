@@ -61,6 +61,18 @@ def have_commit(commit):
     return git('cat-file', '-e', commit + '^{commit}').returncode == 0
 
 
+def isolate_imports(case):
+    """board_ab loads the guard tree's modules by plain names (auto, clock_qualify, tnca, ...) from a temporary tree: forget
+    them afterwards so that the next test does not see a deleted tree."""
+    path, modules = sys.path[:], set(sys.modules)
+
+    def restore():
+        sys.path[:] = path
+        for name in set(sys.modules) - modules:
+            del sys.modules[name]
+    case.addCleanup(restore)
+
+
 def unpack_reports(dest):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -355,6 +367,7 @@ class Link2ReviewEndToEnd(unittest.TestCase):
     prints the real `xclbinutil --info` output saved in the repository, and a SYNTHETIC sysfs."""
 
     def setUp(self):
+        isolate_imports(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         tmp = Path(self.tmp.name)
@@ -434,6 +447,7 @@ class Link2CheckOnly(unittest.TestCase):
         self.assertEqual(archive.wait(), 0)
 
     def setUp(self):
+        isolate_imports(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         tmp = Path(self.tmp.name)

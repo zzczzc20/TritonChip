@@ -352,6 +352,9 @@ def image_registration(repo, a, img, commit, registration):
                          'and --guard-commit COMMIT (the commit staged as the guard tree)')
     base = git_out(repo, 'rev-parse', a.derived_from + '^{commit}')
     guard = git_out(repo, 'rev-parse', a.guard_commit + '^{commit}')
+    if base == commit:
+        raise SystemExit(f'the measured commit is the commit it derives from ({base}): the measured tree must carry the '
+                         f'{img["title"]} qualification, i.e. differ in {img["tree_delta"]}')
     changed = git_out(repo, 'diff', '--name-only', base, commit).splitlines()
     if changed != img['tree_delta']:
         raise SystemExit(f'measured commit {commit} differs from {base} in {changed}; the {img["title"]} image admits exactly {img["tree_delta"]}')
@@ -617,7 +620,7 @@ def verify(reg_dir, home):
     return state
 
 
-def qualify_after_load(state, out, record, sysfs, home):
+def qualify_after_load(state, out, record, sysfs, home, env):
     """Capture the loaded image's clock counter and assemble the qualified clock evidence the manifests name, then re-read
     it through the operating-clock module of the measured tree (the check every measured record makes). Existing evidence is
     never overwritten: it is re-read only."""
@@ -627,10 +630,8 @@ def qualify_after_load(state, out, record, sysfs, home):
     hz = spec['clock_mhz']*1_000_000
     if qualified.exists() != capture.exists():
         raise ValueError('clock evidence is half present (qualified_clock.json / board_clock_after_load.json); preserve and inspect it')
-    auto = load_module(harness/'tools/r41/run2_board/auto.py', '_r42_auto_q')
     if not qualified.exists():
         identity = load_module(harness/'tools/r41/run2_board/candidate_identity.py', '_r42_candidate_identity')
-        env = auto.board_environment()
         identity.qualify(state['image'], base/'reports', base/'clock_review.json', base/'cdc_review.json', capture, qualified,
                          sysfs, shutil.which('xclbinutil', path=env['PATH']), qualification=spec['qualification'], clock_hz=hz)
         record('clock-qualified', evidence_sha256=sha(qualified), capture_sha256=sha(capture))
@@ -744,7 +745,7 @@ def run(a):
             sysfs = Path('/sys/bus/pci/devices')
             guarded_load(state, out, record, env, auto, lease_mod.lease_path(DEVICE), sysfs)
             if deferred:
-                qualify_after_load(state, out, record, sysfs, home)
+                qualify_after_load(state, out, record, sysfs, home, env)
                 preflight()
             record('queue-start', command=base)
             with (out/'queue.log').open('a') as f:

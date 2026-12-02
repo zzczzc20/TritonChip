@@ -410,4 +410,5 @@ R42BOARD4 07:17:29 done
 R42BOARD4_ANALYSIS_DONE
 # exit
 INFO: [Common 17-206] Exiting Vivado at Wed Dec  2 15:17:29 2026...
-cat: /home/vivado/r42link2/board4_analysis.d/run.exit: No such file or directory
+vivado exit 0
+2026-12-02T07:18:11Z end

@@ -102,3 +102,23 @@ rewritten: a rerun takes a new NAME. A new R42 image needs its own approval, clo
 - One suite pass is about 1 h 45 min of card time plus the idle waits (15 min before a load, 15 min before the queue).
 - `acceptance_queue.py` caps a queue at 3 h of execution; a stop on budget keeps its records and resumes.
 - Compilation on the FPGA host is single-threaded (`MAX_JOBS=1`); no Vivado, no build, nothing as root.
+
+## 5. The R42 link-2 image (135 MHz): what changes (board4)
+
+`board_ab.py` has an explicit table `IMAGES` (run-3, link-2); `register --image NAME` selects the entry (default
+`r41-run3`: the run-3 registrations regenerate byte for byte, `tools/r42/test_board4.py`). The link-2 entry binds the xclbin
+sha256 `7c148168...fbff0`, UUID `a87b5665-...`, exactly 135 MHz, the guard tree `src_guard4` and the files below `~/r42/link2/`.
+Evidence derivation, staging list, pre-load checks and the comparison in device time are in
+`evidence/r42/board4/PROGRESS.md`; the staging script is `tools/r42/board4_stage.sh` (print mode by default).
+
+- The measured tree of a link-2 registration is **not** `44070eb0`: the measured process imports `tnca.operating_clock` from its
+  own tree, which qualifies only 100 MHz images. The measured commit is `44070eb0` plus `python/tnca/operating_clock.py` only
+  (`git diff 44070eb0 C4` shows that single file); `register` refuses any other delta (`--derived-from`).
+- The clock evidence `qualified_clock.json` needs the board counter capture, so `run` assembles it right after the load from
+  the pre-load reviews (`static_clock_review`: fresh clock review of the raw reports and the xclbin metadata, CDC review vs the
+  raw CDC report, placement, HBM map, qualification table of both trees), re-reads it through the measured tree's module, and
+  only then runs the registration preflight and the queue. `run --check-only` performs the static review and the queue check; the
+  preflight is deferred.
+- Comparison across the two images: `board_compare.py --cross-image`, `board_compare_xl.py --cross-image`,
+  `board_compare_all.py` on their outputs: per point (new_cycles / new_clock_hz) / (old_cycles / old_clock_hz). Without the flag a
+  different clock is refused, as before.

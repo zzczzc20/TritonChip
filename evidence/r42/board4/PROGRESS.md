@@ -44,3 +44,9 @@ Next: final registrations ab-int4 / xl-cand4 (local, untracked), final report.
   the end-to-end ones skip); `tools/r41/run2_board/test_*.py` all OK; `tools/performance_harness` tests: same failing sets as at the
   base commit `1e89a8a9` (missing evidence files in the sparse checkout), see the report.
 - x86: no job running; no PIDs of mine alive. Nothing under `~` except `~/r42link2/board4_*` was written.
+
+## 2026-12-02 10:55 UTC -- follow-up: one-point repeat of the original suite
+- Merged origin/R42 (fast-forward; the lead's ab-int4 / xl-cand4 registrations are byte-identical to the ones generated here).
+- `board_ab.py register --suite original --only POINT --of NAME` (scratch registration `ab-int4r`, not in the repo) and
+  `board_compare.py --new-repeat` (both modes); tests `tools/r42/test_board4_repeat.py` (12 tests) + `test_board4.py` (24): all OK.
+- Guard files unchanged since `01a2b256`; commit `547d79fb` on `origin/R42-board4`.

@@ -122,3 +122,10 @@ Evidence derivation, staging list, pre-load checks and the comparison in device 
 - Comparison across the two images: `board_compare.py --cross-image`, `board_compare_xl.py --cross-image`,
   `board_compare_all.py` on their outputs: per point (new_cycles / new_clock_hz) / (old_cycles / old_clock_hz). Without the flag a
   different clock is refused, as before.
+- A card change can leave a point without any measurement (round 4: `op.matmul/large/fp16-m2048-k2048-n2048`). The original-suite
+  repeat is `board_ab.py register --suite original --only POINT --of NAME ...` (same image, C4 tree, guard tree, knobs; the batch
+  lists the point as an explicit configuration and carries no `coverage`, the only check a subset skips; every point definition
+  sha256 stays checked by `board_batch.py`; no runner file). Merge its records with
+  `board_compare.py [--cross-image] --old ... --new NAME/records.tgz --new-repeat NAME-r/records.tgz`: the repeat's formal record
+  replaces only a point that has none (or a failing one) in `--new`, the merged point is labelled (`new.repeats`,
+  `new.replaced_failures`, `new_from_repeat`), and anything else is refused.

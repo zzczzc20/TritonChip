@@ -1,0 +1,172 @@
+{
+ "schema": "r42-board-combined-comparison/1",
+ "domain": "board (U280), device-cycles-serial-grid per side, compared in device time = cycles / clock_hz of each side",
+ "inputs": {
+  "orig": "evidence/r42/board/ab-int4/comparison_merged.json",
+  "xl": "evidence/r42/board/xl-cand4/comparison.json"
+ },
+ "points": 145,
+ "speedup_geomean": 2.778493167331298,
+ "speedup_geomean_113": 2.942198823316965,
+ "speedup_geomean_xl": 2.269932689068919,
+ "speedup_min": 1.3355135411343895,
+ "speedup_max": 19.079772446536165,
+ "slower_than_2pct": [],
+ "comparison_mode": "cross-image: ratio of device times (cycles / clock_hz per side)",
+ "by_family": {
+  "add": {
+   "points": 6,
+   "speedup_geomean": 3.6280170774374727
+  },
+  "argmax": {
+   "points": 5,
+   "speedup_geomean": 2.198880982768332
+  },
+  "attention_decode": {
+   "points": 7,
+   "speedup_geomean": 1.9479899139950532
+  },
+  "attention_prefill": {
+   "points": 6,
+   "speedup_geomean": 4.485974993273596
+  },
+  "bmm": {
+   "points": 4,
+   "speedup_geomean": 8.57486948460589
+  },
+  "conv2d": {
+   "points": 4,
+   "speedup_geomean": 1.7241808693313185
+  },
+  "copy": {
+   "points": 1,
+   "speedup_geomean": 5.873963932128547
+  },
+  "cumsum": {
+   "points": 3,
+   "speedup_geomean": 3.5447999323187918
+  },
+  "embedding": {
+   "points": 6,
+   "speedup_geomean": 16.9929961033518
+  },
+  "fp8_act_quant": {
+   "points": 2,
+   "speedup_geomean": 1.3491521597276872
+  },
+  "fp8_decoder_decode": {
+   "points": 1,
+   "speedup_geomean": 2.109257798439334
+  },
+  "fp8_decoder_prefill": {
+   "points": 2,
+   "speedup_geomean": 2.762512610380307
+  },
+  "fp8_layer_decode": {
+   "points": 1,
+   "speedup_geomean": 2.241790181655878
+  },
+  "fp8_layer_prefill": {
+   "points": 1,
+   "speedup_geomean": 2.3230321005248875
+  },
+  "fp8_linear": {
+   "points": 13,
+   "speedup_geomean": 1.889023879517822
+  },
+  "gelu_tanh": {
+   "points": 4,
+   "speedup_geomean": 2.5010651051436397
+  },
+  "gemv": {
+   "points": 6,
+   "speedup_geomean": 2.1446028816069878
+  },
+  "gpt2_block": {
+   "points": 4,
+   "speedup_geomean": 2.61773253366135
+  },
+  "layernorm": {
+   "points": 4,
+   "speedup_geomean": 2.981148025037565
+  },
+  "linear": {
+   "points": 6,
+   "speedup_geomean": 1.8024777842195467
+  },
+  "llama_decode": {
+   "points": 5,
+   "speedup_geomean": 3.0735017528598565
+  },
+  "llama_prefill": {
+   "points": 5,
+   "speedup_geomean": 2.543741773046051
+  },
+  "matmul": {
+   "points": 9,
+   "speedup_geomean": 2.4548548616776253
+  },
+  "mlp": {
+   "points": 4,
+   "speedup_geomean": 1.696658119023279
+  },
+  "resnet_block": {
+   "points": 4,
+   "speedup_geomean": 1.7112982044434695
+  },
+  "rmsnorm": {
+   "points": 5,
+   "speedup_geomean": 3.91542842477951
+  },
+  "rmsnorm_residual": {
+   "points": 1,
+   "speedup_geomean": 2.51991890087579
+  },
+  "rope": {
+   "points": 5,
+   "speedup_geomean": 1.8437555758408093
+  },
+  "silu": {
+   "points": 5,
+   "speedup_geomean": 2.3520837830239225
+  },
+  "softmax": {
+   "points": 6,
+   "speedup_geomean": 2.2897620673048653
+  },
+  "swiglu": {
+   "points": 5,
+   "speedup_geomean": 2.319707870313938
+  },
+  "transpose": {
+   "points": 5,
+   "speedup_geomean": 6.434170342968592
+  }
+ },
+ "by_tier": {
+  "hbm": {
+   "points": 12,
+   "speedup_geomean": 3.7882983214894477
+  },
+  "large": {
+   "points": 24,
+   "speedup_geomean": 3.0681822450157035
+  },
+  "medium": {
+   "points": 25,
+   "speedup_geomean": 3.3967815594599764
+  },
+  "small": {
+   "points": 25,
+   "speedup_geomean": 3.072431024385867
+  },
+  "tiny": {
+   "points": 27,
+   "speedup_geomean": 2.1306298570150193
+  },
+  "xl": {
+   "points": 32,
+   "speedup_geomean": 2.269932689068919
+  }
+ }
+}

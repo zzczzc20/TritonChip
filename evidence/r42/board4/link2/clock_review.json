@@ -1,0 +1,55 @@
+{
+  "schema": "tnca-candidate-clock-review/1",
+  "kind": "clock-review",
+  "status": "pass",
+  "image_sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+  "image_uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+  "clocks_mhz": {
+    "hbm_aclk": 450,
+    "DATA_CLK": 135
+  },
+  "original_design_timing": {
+    "wns": 0.016,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_endpoints": 1478945,
+    "whs": 0.001,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_endpoints": 1477094
+  },
+  "kernel_timing": {
+    "wns": 0.053,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "whs": 0.001,
+    "ths": 0.0,
+    "hold_failing": 0
+  },
+  "pulse_width_timing": {
+    "wns": 0.016,
+    "tns": 0.0,
+    "tns_failing": 0,
+    "whs": 0.001,
+    "ths": 0.0,
+    "ths_failing": 0,
+    "wpws": 0.0,
+    "tpws": 0.0,
+    "tpws_failing": 0
+  },
+  "route": {
+    "routable": 1270012,
+    "fully_routed": 1270012,
+    "errors": 0,
+    "unrouted": null
+  },
+  "setup_failures": [],
+  "author_exception": null,
+  "report_sha256": {
+    "timing.rpt": "df9863b3565cce275251e16fe127b4fa7fc0326ec087ece1e1d35405ca8a6ddd",
+    "route_status.rpt": "7717eb98739a15167f6120c0a5ba2bb97d855ff0da0a641cc370dcf8ddbd8bc3",
+    "bus_skew.rpt": "53dcdb1f8626b741b18cbccbe81804a7a0dd2449d96c6db90302d4fc4546e1b5",
+    "failing_setup_all_groups.tsv": "dedf422c0d016a88d1c26b548e64c708f24be7ad1fc58a5c4842286a177e2190"
+  },
+  "scope": "original routed reports and xclbin metadata; CDC, placement and measured board clock remain separate"
+}

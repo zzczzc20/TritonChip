@@ -4,15 +4,21 @@ once for the R41 baseline (b41-run3-base, xl-base) and once for a candidate roun
 
 usage: board_compare_all.py --orig evidence/r42/board/ab-int2/comparison.json --xl evidence/r42/board/xl-cand2/comparison.json [--out F]
 Domain: board (U280), device-cycles-serial-grid, as computed by board_compare.py / board_compare_xl.py. Nothing is typed in.
+
+Inputs made with `--cross-image` (two different images, different clocks) carry device times per point (old_seconds,
+new_seconds = cycles / clock_hz of each side); the combined speed-up is then the ratio of device times. Both inputs must
+be of the same mode: a cycle comparison and a device-time comparison are never mixed. Same-clock behaviour is unchanged.
 """
 import argparse, json, math, sys
 
 def rows_of(path):
     d = json.load(open(path))
+    cross = "comparison_mode" in d
     out = []
     for r in d["rows"]:
         out.append(dict(point=r["point"], family=r.get("family", r["point"].split("/")[0]), tier=r.get("tier", "xl"),
-                        old=r["old_cycles"], new=r["new_cycles"]))
+                        old=r["old_seconds"] if cross else r["old_cycles"],
+                        new=r["new_seconds"] if cross else r["new_cycles"]))
     return d, out
 
 def gm(xs):
@@ -22,16 +28,23 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--orig", required=True); ap.add_argument("--xl", required=True); ap.add_argument("--out")
 a = ap.parse_args()
 d1, r1 = rows_of(a.orig); d2, r2 = rows_of(a.xl)
+if ("comparison_mode" in d1) != ("comparison_mode" in d2):
+    sys.exit("one input is a cross-image (device time) comparison and the other a same-clock (cycles) one: not combinable")
 for d, n in ((d1, a.orig), (d2, a.xl)):
     if d.get("failed_points") or d.get("problems"):
         print("NOT CERTIFIED: failures/problems in", n, file=sys.stderr)
 rows = r1 + r2
 sp = [r["old"] / r["new"] for r in rows]
-res = dict(schema="r42-board-combined-comparison/1", domain="board (U280), device-cycles-serial-grid",
+cross = "comparison_mode" in d1
+res = dict(schema="r42-board-combined-comparison/1",
+           domain="board (U280), device-cycles-serial-grid" if not cross else
+                  "board (U280), device-cycles-serial-grid per side, compared in device time = cycles / clock_hz of each side",
            inputs=dict(orig=a.orig, xl=a.xl), points=len(rows),
            speedup_geomean=gm(sp), speedup_geomean_113=gm([r["old"] / r["new"] for r in r1]),
            speedup_geomean_xl=gm([r["old"] / r["new"] for r in r2]),
            speedup_min=min(sp), speedup_max=max(sp), slower_than_2pct=[r["point"] for r in rows if r["new"] > 1.02 * r["old"]])
+if cross:
+    res["comparison_mode"] = "cross-image: ratio of device times (cycles / clock_hz per side)"
 fam = {}
 for r in rows:
     fam.setdefault(r["family"], []).append(r["old"] / r["new"])

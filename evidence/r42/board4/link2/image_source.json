@@ -1,0 +1,21 @@
+{
+ "schema": "tnca-r42-image-source/1",
+ "image_sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+ "image_uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+ "software_commit": "174b18c155e87d804b0c915f44568b208c2c2f65",
+ "rtl_commit": "a0f3dd9e9952555af3e702b22a81da439b72aa32",
+ "image_parameters": "evidence/r42/clk/images/clk_joint_J1_lf_fwd.tcl",
+ "image_parameters_sha256": "4a211920c417c16d3c7d8e65708607b0422ebf6142c33c5fe7b83968df824769",
+ "build_host_tarball_sha256": "5720360423884ba124d0470aded28de80042fadf979c1a3e797048055de3692c",
+ "compared_files": 200,
+ "mismatched_files": [],
+ "compared_trees": [
+  "rtl",
+  "flow/fpga",
+  "fpga",
+  "evidence/r42/clk/images"
+ ],
+ "vpp_command_line": "v++ --config /home/vivado/r42link2/stage/src_final_174b18c1/fpga/u280_multicore_hbm.cfg --connectivity.nk tnca_u50:1:tnca_u50_1 --connectivity.sp tnca_u50_1.hbm0:HBM[0:31] --connectivity.sp tnca_u50_1.hbm1:HBM[0:31] --connectivity.sp tnca_u50_1.hbm2:HBM[0:31] --input_files /home/vivado/r42link2/link2_135_aggr/xo/tnca_u50.xo --jobs 2 --kernel_frequency 0:135 --link --log_dir /home/vivado/r42link2/link2_135_aggr/xo/vpp_logs --optimize 0 --output /home/vivado/r42link2/link2_135_aggr/xo/tnca_u280.xclbin --platform xilinx_u280_gen3x16_xdma_1_202211_1 --report_level 0 --save-temps --target hw --temp_dir /home/vivado/r42link2/link2_135_aggr/xo/tmp --vivado.prop run.impl_1.STEPS.PLACE_DESIGN.TCL.PRE=/home/vivado/r42link2/stage/src_final_174b18c1/flow/fpga/place_r40_multicore.tcl --vivado.prop run.impl_1.STEPS.PLACE_DESIGN.ARGS.DIRECTIVE=SSI_SpreadSLLs --vivado.prop run.impl_1.STEPS.PHYS_OPT_DESIGN.IS_ENABLED=true --vivado.prop run.impl_1.STEPS.PHYS_OPT_DESIGN.ARGS.DIRECTIVE=AggressiveExplore --vivado.prop run.impl_1.STEPS.ROUTE_DESIGN.ARGS.DIRECTIVE=AggressiveExplore --vivado.prop run.impl_1.STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED=true --vivado.prop run.impl_1.STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE=AggressiveExplore",
+ "info_sha256": "b604844ff28db2ea894d0fcb1e2cc9b31620cf420f872ad876bf59a64ce80a8a",
+ "scope": "ledger: the sha256 of every file of rtl/, flow/fpga/, fpga/ and the image parameter directory of the build host tree used by the link equals the same file of the commit in git, and the xclbin carries the v++ command line that names that tree; it does not reproduce the Vivado build"
+}

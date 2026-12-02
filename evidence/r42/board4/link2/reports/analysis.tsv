@@ -1,0 +1,7 @@
+checkpoint	/home/vivado/r42link2/link2_135_aggr/xo/tmp/link/vivado/vpl/prj/prj.runs/impl_1/level0_wrapper_postroute_physopt.dcp
+requested_mhz	135
+kernel_clock	clk_kernel_00_unbuffered_net
+kernel_period_ns	7.407
+expected_period_ns	7.407407407407407
+hbm_aclk_period_ns	2.222
+scope	unchanged routed netlist at its own constraints (no clock redefinition); no board qualification

@@ -1,0 +1,7 @@
+{
+ "status": "pending",
+ "image_sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+ "image_uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+ "author_decision": null,
+ "template_note": "TEMPLATE, not an approval. board_ab.py verify() accepts only status 'accepted' with a non-empty author_decision. The lead fills status and author_decision with the author's own words (date, question, verbatim answer); the worker that produced this template never writes either field. Delete this note when filling."
+}

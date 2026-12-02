@@ -18,7 +18,8 @@ import clock_qualify
 FILES = ('timing.rpt', 'route_status.rpt', 'bus_skew.rpt', 'failing_setup_all_groups.tsv')
 
 
-def review(image, reports, xclbinutil, waiver=None):
+def review(image, reports, xclbinutil, waiver=None, data_clk_mhz=100):
+    # data_clk_mhz: the DATA_CLK the xclbin metadata must carry (default: the run-3 candidate's 100 MHz; R42 link 2: 135)
     image, reports = Path(image), Path(reports)
     image_sha = auto.sha(image)
     hashes = {n: auto.sha(reports/n) for n in FILES}
@@ -31,7 +32,7 @@ def review(image, reports, xclbinutil, waiver=None):
         if not m:
             raise ValueError('xclbin clock metadata missing: '+name)
         clocks[name] = int(m.group(1))
-    if not u or clocks['DATA_CLK'] != 100:
+    if not u or clocks['DATA_CLK'] != data_clk_mhz:
         raise ValueError('candidate UUID or DATA_CLK missing or incorrect')
     text = (reports/'timing.rpt').read_text()
     design = check_run2.design_summary(text)
@@ -75,9 +76,10 @@ def main():
     p.add_argument('--reports', type=Path, required=True)
     p.add_argument('--xclbinutil', default='xclbinutil')
     p.add_argument('--waiver', type=Path)
+    p.add_argument('--data-clk-mhz', type=int, default=100)
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()
-    result = review(a.image, a.reports, a.xclbinutil, a.waiver)
+    result = review(a.image, a.reports, a.xclbinutil, a.waiver, a.data_clk_mhz)
     with a.out.open('x') as f:
         f.write(json.dumps(result, indent=2)+'\n')
 

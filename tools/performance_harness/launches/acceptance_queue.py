@@ -116,9 +116,11 @@ def main():
         board=queue_board(spec)
         approved={('30e79769c128668ac8f1d0d9017f6ea8d22b8335b8fee18cbe374f4bdef4e5de',100000000),
                   ('a88ebdf59cfbbb2001ebd5b1b2c739c5d8cd33931f1e9202f18cac07c4c83083',90000000),
-                  ('791b8af28f2583e4b29cd4bb191d44e8692bed41b7132c493d86818cb0c7ee09',100000000)}
+                  ('791b8af28f2583e4b29cd4bb191d44e8692bed41b7132c493d86818cb0c7ee09',100000000),
+                  # R42 link 2 (evidence/r42/joint2/link2): this xclbin only, at its one qualified 135 MHz
+                  ('7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0',135000000)}
         if (board['image_sha256'],board['clock_hz']) not in approved:
-            raise ValueError('only approved B40, run-1, or corrected run-2 images are admitted')
+            raise ValueError('only approved B40, run-1, corrected run-2, or R42 link-2 images are admitted')
         specs.append((path,spec))
     if a.check_only:
         print(json.dumps(dict(status='prepared-only',manifests=[str(p) for p,_ in specs],card_access=False)))

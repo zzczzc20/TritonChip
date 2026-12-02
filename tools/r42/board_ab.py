@@ -51,13 +51,54 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
-IMAGE_SHA = '791b8af28f2583e4b29cd4bb191d44e8692bed41b7132c493d86818cb0c7ee09'
-IMAGE_UUID = 'ea1fa1af-cf1a-fda3-a5d2-e4b88a63abe3'
-IMAGE = '{home}/r41run3/tnca_u280.xclbin'
-APPROVAL = '{home}/r41run3/author_approval.json'
-HBM_MAP = '{home}/r41run3/xclbin_hbm_map.json'
+
+# ---- the admitted images ------------------------------------------------------------------------------------
+# An explicit table, one entry per image the card may be loaded with by this runner; nothing is matched by pattern
+# or range. A registration names its image by `register --image NAME` (default r41-run3: the behaviour and the
+# bytes of every R42 registration made before this table existed); `run` finds the entry by the registered sha256
+# and uuid and refuses anything else. An entry binds the sha256, the xclbin UUID, the one frequency the board
+# counter must show, the author's approval record, the HBM map and the guard tree the runner takes its checks from.
+RUN3 = dict(
+    name='r41-run3', title='R41 run-3', policy='run-3 image',
+    sha='791b8af28f2583e4b29cd4bb191d44e8692bed41b7132c493d86818cb0c7ee09',
+    uuid='ea1fa1af-cf1a-fda3-a5d2-e4b88a63abe3',
+    image='{home}/r41run3/tnca_u280.xclbin',
+    approval='{home}/r41run3/author_approval.json',
+    hbm_map='{home}/r41run3/xclbin_hbm_map.json',
+    clock_mhz=100, harness_dir='src_base',
+    capture_after_load=False)
+# R42 link 2: the three-core joint image (R42 174b18c1, RTL a0f3dd9e, evidence/r42/joint2/link2), routed for
+# 135 MHz. Its qualified clock evidence cannot exist before the load (the board counter capture is part of it), so
+# the runner assembles it right after the load from the pre-load reviews and the capture
+# (`capture_after_load`), re-reads it through tnca.operating_clock.qualified_clock of the guard tree and of the
+# measured tree, and only then runs the preflight and the queue. The files below `dir` are staged by the lead
+# (tools/r42/board4_stage.sh); the author's approval record is filled by the lead with the author's own words.
+LINK2_DIR = '{home}/r42/link2'
+LINK2 = dict(
+    name='r42-link2', title='R42 link-2', policy='R42 link-2 image',
+    sha='7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0',
+    uuid='a87b5665-18d9-44ba-a18f-ffe04363ff7a',
+    image=LINK2_DIR + '/tnca_u280.xclbin',
+    approval=LINK2_DIR + '/author_approval.json',
+    hbm_map=LINK2_DIR + '/xclbin_hbm_map.json',
+    hbm_map_repo='evidence/r42/board4/link2/xclbin_hbm_map.json',
+    clock_evidence=LINK2_DIR + '/qualified_clock.json',
+    clock_mhz=135, harness_dir='src_guard4',
+    capture_after_load=True, qualification='r42-link2-135mhz', dir=LINK2_DIR,
+    source_record=LINK2_DIR + '/image_source.json',
+    image_source=dict(commit='174b18c1', rtl_commit='a0f3dd9e', branch='R42',
+                      record=LINK2_DIR + '/image_source.json',
+                      parameters='evidence/r42/clk/images/clk_joint_J1_lf_fwd.tcl',
+                      run='evidence/r42/joint2/link2/ (link.stdout, xclbin_info.txt) and doc/r42_plan.md 2026-12-02'),
+    # the measured tree is the registered software commit; it must differ from the tree of the round-3 software only
+    # by the file that holds the operating-clock qualification, which every measured process imports from its own tree
+    tree_delta=['python/tnca/operating_clock.py'])
+IMAGES = {i['name']: i for i in (RUN3, LINK2)}
+DEFAULT_IMAGE = RUN3['name']
+# Aliases of the run-3 entry (the names this module used before the table).
+IMAGE_SHA, IMAGE_UUID, IMAGE, APPROVAL, HBM_MAP = (RUN3[k] for k in ('sha', 'uuid', 'image', 'approval', 'hbm_map'))
+HARNESS_DIR = RUN3['harness_dir']
 PYTHON = '{home}/tc_env/torchenv/bin/python'
-HARNESS_DIR = 'src_base'
 DEVICE = '0000:04:00.1'
 R3 = 'evidence/r42/board/run3_registration'
 R3_SHA = {'r3-s2-original-suite.json': '1696ea1b9ce6d00d3c6a39a96477c46f6a5773dad22d8c49c1b65e46c35a4d77',
@@ -132,7 +173,58 @@ def commit_tree_identity(repo, commit):
         return tree_identity(tmp)
 
 
-def derive(old, name, kind, knobs, registration, suite='original', xl=None):
+def link2_wording(name, kind, suite):
+    """Hypothesis and expectations of a link-2 registration (the run-3 wording above is not true for it)."""
+    subject = {('original', 'identity'): 'three identity points (before the 113 original ArchBench points',
+               ('original', 'suite'): '113 original ArchBench points (full suite',
+               ('xl', 'identity'): 'three identity points (before the xl suite',
+               ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
+    return dict(
+        hypothesis=(f'R42 {name}: the same compiled code as the round-3 candidate (profile core-vrf-sync-v5-x8-g2c4-dp, default '
+                    f'knobs) on the R42 link-2 image at its qualified 135 MHz: the {subject}) pass their numerical and '
+                    'structural checks, and the device time of every point (serial-grid cycles / 135 MHz) is below its device '
+                    'time on the R41 run-3 image at 100 MHz, i.e. the ratio new / old of device times is below 1 per point.'),
+        competing_explanations=[
+            'memory time is fixed in nanoseconds (HBM, DMA), so a point dominated by memory time gains less than the clock ratio 1.35',
+            'clock-domain effects of the second reset tier (CLKFIX2 bit 29) or of the unreset payload registers (bit 30) '
+            'change cycle counts or numerics at this image',
+            'a workload fails, falls back, times out, or is omitted from its registered checks',
+            'the card is shared: its identity, clock or load changes during the run'],
+        expected_counter_changes=[
+            'cycles per launch are not expected to equal the run-3 image cycles: the image differs in hardware (clock, reset tiers, '
+            'line-engine and forwarding parameters)',
+            'the ratio of device times (cycles / clock_hz) against the same software on the run-3 image is below 1 per point; '
+            'the registered comparison is made in device time, never in cycles across the two clocks',
+            'no host fallback and no upload/download inside resident calls'],
+        expected_observations=[
+            'every registered configuration completes with its numerical and structural checks passing',
+            'the experiment records the observed image, clock (counter capture after the load), software tree and raw results'])
+
+
+def retarget(spec, img, kind):
+    """Bind a derived run-3 manifest to another admitted image: board identity, clock evidence, HBM map, image source."""
+    board = spec['board']
+    board['image'] = img['image']
+    board['image_sha256'] = img['sha']
+    board['image_uuid'] = img['uuid']
+    board['clock_evidence'] = img['clock_evidence']
+    board['clock_hz'] = img['clock_mhz'] * 1_000_000
+    board['backend_args']['xclbin'] = img['image']
+    board['memory_map']['source_sha256'] = img['hbm_map_sha256']
+    board['image_source'] = dict(img['image_source'])
+    old_record = '{home}/r41run3/source_review.json'
+    if sum(s == old_record for s in spec['sources']) != 1:
+        raise SystemExit('unexpected run-3 manifest sources')
+    spec['sources'] = [img['source_record'] if s == old_record else s for s in spec['sources']]
+    for step in spec['steps']:
+        if step['id'] == 'clock':
+            script = '{home}/r42/%s/tools/performance_harness/clock_qualify.py' % img['harness_dir']
+            step['argv'] = ['{python}', script, 'verify', '--evidence', img['clock_evidence'], '--image', img['image'],
+                            '--uuid', img['uuid'], '--clock-hz', str(board['clock_hz']), '--out', '{out}/clock.json']
+            spec['sources'].append(script)
+
+
+def derive(old, name, kind, knobs, registration, suite='original', xl=None, img=RUN3):
     spec = copy.deepcopy(old)
     old_manifest = f'spec/r41/run3/board/{old["id"]}.json'
     new_manifest = f'{{home}}/r42/reg/{name}/{name}{"-identity" if kind == "identity" else ""}.json'
@@ -142,8 +234,8 @@ def derive(old, name, kind, knobs, registration, suite='original', xl=None):
                ('xl', 'identity'): 'three run-3 identity points (before the xl suite',
                ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
     spec['hypothesis'] = (f'R42 {name}: the {subject}) pass their '
-                          'numerical and structural checks on the R41 run-3 image with the registered software '
-                          'tree, and give its serial-grid device cycles at 100 MHz.')
+                          f'numerical and structural checks on the {img["title"]} image with the registered software '
+                          f'tree, and give its serial-grid device cycles at {img["clock_mhz"]} MHz.')
     spec['competing_explanations'] = [
         'the software tree differs from run 3 (compiler, runtime, harness) and changes cycles or numerics',
         'a workload fails, falls back, times out, or is omitted from its registered checks',
@@ -161,10 +253,12 @@ def derive(old, name, kind, knobs, registration, suite='original', xl=None):
     spec['expected_observations'] = [
         'every registered configuration completes with its numerical and structural checks passing',
         'the experiment records the observed image, clock, software tree and raw results']
-    spec['board']['memory_map']['source'] = HBM_MAP
-    spec['board']['load_policy'] = ('approved run-3 image; loaded only by tools/r42/board_ab.py after 15 consecutive '
+    if img['name'] != RUN3['name']:
+        spec.update(link2_wording(name, kind, suite))
+    spec['board']['memory_map']['source'] = img['hbm_map']
+    spec['board']['load_policy'] = (f'approved {img["policy"]}; loaded only by tools/r42/board_ab.py after 15 consecutive '
                                     'idle minutes through program.sh --check/--go; every FPGA step checks identity')
-    spec['sources'] = [HBM_MAP if s == 'spec/r41/run3/xclbin_hbm_map.json' else
+    spec['sources'] = [img['hbm_map'] if s == 'spec/r41/run3/xclbin_hbm_map.json' else
                        new_manifest if s == old_manifest else s for s in spec['sources']
                        if s not in ('tools/r41/run2_board/source_review.py',
                                     'tools/r41/run2_board/candidate_source.py')]
@@ -181,11 +275,15 @@ def derive(old, name, kind, knobs, registration, suite='original', xl=None):
             if row['knobs'] != RUN3_KNOBS:
                 raise SystemExit('run-3 registration has unexpected knobs')
             row['knobs'] = dict(row['knobs'], **knobs)
+    if img['name'] != RUN3['name']:
+        retarget(spec, img, kind)
     if suite == 'xl' and kind == 'suite':
         xl_manifest(spec, name, new_manifest, knobs, xl)
     text = json.dumps({k: v for k, v in spec.items() if k != 'registration'})
     if 'spec/r41/run3' in text or 'candidate_source' in text:
         raise SystemExit('a run-3 path survived the derivation')
+    if img['name'] != RUN3['name'] and ('r41run3' in text or '791b8af2' in text or '8afe58d9' in text):
+        raise SystemExit('a run-3 image path or hash survived the derivation')
     spec['registration'] = dict(registration, derived_from=f'{R3}/{old["id"]}.json',
                                 derived_from_sha256=R3_SHA[old['id']+'.json'],
                                 run3_registration=old['registration'])
@@ -216,6 +314,68 @@ def xl_manifest(spec, name, manifest, knobs, xl):
     spec['sources'] = [s for s in spec['sources'] if s != 'spec/r40/suites'] + [wrapper]
 
 
+def git_out(repo, *args):
+    return subprocess.run(['git', '-C', str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def bind_image(repo, img):
+    """The table entry of a non-default image with what only the repository can say: the HBM map sha256 (the map
+    must equal the run-3 map in everything but its image_sha256 field, because the registered memory window and
+    allocation are the run-3 ones) and the full commit hashes of the image source."""
+    if img['name'] == RUN3['name']:
+        return img
+    new = json.loads((repo/img['hbm_map_repo']).read_text())
+    old = json.loads((repo/R3/'xclbin_hbm_map.json').read_text())
+    if new['image_sha256'] != img['sha'] or any(new[k] != old[k] for k in ('groups', 'allocation_8gib', 'scope')):
+        raise SystemExit(f'{img["hbm_map_repo"]} is not the {img["title"]} image\'s map, or differs from the run-3 map '
+                         'beyond image_sha256: the registered memory window would have to be re-derived')
+    source = dict(img['image_source'])
+    for key in ('commit', 'rtl_commit'):
+        source[key] = git_out(repo, 'rev-parse', source[key] + '^{commit}')
+    return dict(img, hbm_map_sha256=sha(repo/img['hbm_map_repo']), image_source=source)
+
+
+def image_registration(repo, a, img, commit, registration):
+    """Registration fields of a non-default image: the image identity, the measured tree's delta against the software
+    it derives from, the guard tree. Returns the harness note of queue.json."""
+    if not a.derived_from or not a.guard_commit:
+        raise SystemExit(f'image {img["name"]} needs --derived-from COMMIT (the software commit the measured tree derives from) '
+                         'and --guard-commit COMMIT (the commit staged as the guard tree)')
+    base = git_out(repo, 'rev-parse', a.derived_from + '^{commit}')
+    guard = git_out(repo, 'rev-parse', a.guard_commit + '^{commit}')
+    changed = git_out(repo, 'diff', '--name-only', base, commit).splitlines()
+    if changed != img['tree_delta']:
+        raise SystemExit(f'measured commit {commit} differs from {base} in {changed}; the {img["title"]} image admits exactly {img["tree_delta"]}')
+    module = git_out(repo, 'show', f'{commit}:python/tnca/operating_clock.py')
+    if f"'{img['qualification']}'" not in module or img['sha'] not in module:
+        raise SystemExit(f'python/tnca/operating_clock.py of {commit} does not know the {img["title"]} image: the measured '
+                         'process would refuse its clock evidence')
+    registration['image'] = dict(registration['image'], name=img['name'], clock_mhz=img['clock_mhz'], qualification=img['qualification'],
+                                 clock_evidence=img['clock_evidence'], hbm_map_sha256=img['hbm_map_sha256'],
+                                 source=img['image_source'])
+    registration['software']['derived_from'] = dict(
+        commit=base, software_tree=commit_tree_identity(repo, base), changed_files=changed,
+        reason='the measured process imports tnca.operating_clock from its own tree (archbench/platforms/tnca.py), and the '
+               'commit it derives from qualifies only 100 MHz images; everything else (compiler, archbench, spec, rtl, runtime) '
+               'is byte-identical, so the compiled code is the same')
+    registration['guard'] = dict(commit=guard, host_dir='{home}/r42/' + img['harness_dir'],
+                                 software_tree=commit_tree_identity(repo, guard),
+                                 note='guard code (auto.py, acceptance_queue.py, clock_qualify.py, candidate_*, board_ab.py) is taken '
+                                      'from this tree, not from the measured one')
+    registration['changes_against_run3'] = CHANGES + [
+        f'image: {img["title"]} image {img["sha"]} (UUID {img["uuid"]}) at {img["clock_mhz"]} MHz instead of the run-3 image: '
+        'board.image / image_sha256 / image_uuid / clock_evidence / clock_hz / backend_args.xclbin / memory_map.source_sha256 / '
+        'image_source / sources, and the identity manifest\'s clock step (clock_qualify.py of the guard tree with --clock-hz)',
+        f'software: the measured tree is {commit}, derived from {base} by {changed} only, because the operating-clock module '
+        'is imported from the measured tree; compiler, archbench, spec, rtl and runtime are byte-identical',
+        'hypothesis, competing_explanations, expected_*: link-2 wording (device-time comparison against the same software on the run-3 image)',
+        'clock evidence: assembled by the runner right after the load from the pre-load reviews and the board counter capture '
+        '(the capture cannot exist earlier); the registration preflight therefore runs after the load, before the queue']
+    registration['boundary'] = (f'ArchBench protocol 2, device-cycles-serial-grid at the qualified {img["clock_mhz"]} MHz; '
+                                'comparisons across images are made in device time (cycles / clock_hz)')
+    return f'guard tree: R42-board4 commit {guard} (tree identity registered)'
+
+
 def register(a):
     repo = HERE.parents[1]
     name = a.name
@@ -226,7 +386,8 @@ def register(a):
         raise SystemExit('knobs are TNCA_* variables')
     commit = subprocess.run(['git', '-C', str(repo), 'rev-parse', a.commit + '^{commit}'], capture_output=True,
                             text=True, check=True).stdout.strip()
-    out = repo/'spec/r42/board'/name
+    img = bind_image(repo, IMAGES[a.image])
+    out = (a.spec_root or repo/'spec/r42/board')/name
     if out.exists():
         raise SystemExit(f'{out} exists: a registration is never rewritten; choose a new NAME')
     for f, digest in R3_SHA.items():
@@ -255,14 +416,18 @@ def register(a):
                                       software_tree=commit_tree_identity(repo, commit),
                                       staging=f"git archive {commit} -- . ':!evidence' ':!e7c' | tar x"),
                         knobs=dict(RUN3_KNOBS, **knobs), extra_knobs=knobs,
-                        image=dict(sha256=IMAGE_SHA, uuid=IMAGE_UUID),
+                        image=dict(sha256=img['sha'], uuid=img['uuid']),
                         generator='tools/r42/board_ab.py register', changes_against_run3=CHANGES,
                         sampling='unchanged: spec/r41/stage1/plan.json measurement.long_device_tasks (qualification '
                                  'record 0 warm-up + 1 timed call; a point at <= 1 s device time then gets a formal '
                                  'record of 3 timed calls in a new process, else the qualification record is formal)',
-                        boundary='unchanged: ArchBench protocol 2, device-cycles-serial-grid at the qualified 100 MHz')
+                        boundary='unchanged: ArchBench protocol 2, device-cycles-serial-grid at the qualified '
+                                 f'{img["clock_mhz"]} MHz')
+    harness_note = 'unchanged main 4b61abd8 tree'
+    if img['name'] != RUN3['name']:
+        harness_note = image_registration(repo, a, img, commit, registration)
     if xl is not None:
-        registration['changes_against_run3'] = CHANGES + XL_CHANGES + ([
+        registration['changes_against_run3'] = registration['changes_against_run3'] + XL_CHANGES + ([
             f"board_batches.xl: only the point(s) {[p['id'] for p in xl['points']]} (a repeat that completes {xl['subset_of']}: "
             "their only attempt there ended without any measurement because another user loaded a different image); "
             "`coverage` is omitted for this subset (board_batch.py checks full coverage of the suite file only when it is given); "
@@ -275,22 +440,25 @@ def register(a):
             timeout_rule=f'max({XL_TIMEOUT_FLOOR} s, {XL_TIMEOUT_FACTOR} x estimate.seconds_pessimistic of the point in the suite file)',
             timeouts_seconds={p['id']: xl_timeout(p) for p in xl['points']},
             sampling_cap=f'a qualification process above {XL_CAP_SECONDS} s of wall time is the formal record (1 sample)',
-            memory_map=dict(window_bytes=8 << 30, note='unchanged run-3 map (explicit 8 GiB HBM_STRIPED allocation, '
-                            'MBG[0:31]); the run-3 heap capacity is 8 GiB - 4 KiB, above the 3 GiB live cap of the xl '
-                            'points (tools/r42/xl_memory_check.py reads it from the run-3 records)'))
+            memory_map=dict(window_bytes=8 << 30, note=(
+                'unchanged run-3 map' if img['name'] == RUN3['name'] else
+                'the link-2 map, identical to the run-3 map except its image_sha256 field (same MEM_TOPOLOGY bytes, same '
+                'connectivity groups)') + ' (explicit 8 GiB HBM_STRIPED allocation, '
+                'MBG[0:31]); the run-3 heap capacity is 8 GiB - 4 KiB, above the 3 GiB live cap of the xl '
+                'points (tools/r42/xl_memory_check.py reads it from the run-3 records)'))
         registration['sampling'] = (registration['sampling'] + '; xl: additionally the qualification record is the only '
                                     f'formal record when its process took more than {XL_CAP_SECONDS} s of wall time')
     out.mkdir(parents=True)
     manifests = {}
     for kind, source in (('identity', 'r3-s2-identity.json'), ('suite', 'r3-s2-original-suite.json')):
-        spec = derive(json.loads((repo/R3/source).read_text()), name, kind, knobs, registration, a.suite, xl)
+        spec = derive(json.loads((repo/R3/source).read_text()), name, kind, knobs, registration, a.suite, xl, img)
         path = out/(spec['id'] + '.json')
         path.write_text(json.dumps(spec, indent=1) + '\n')
         manifests[kind] = dict(file=path.name, id=spec['id'], sha256=sha(path))
     queue = dict(schema='tnca-r42-board-ab/1', name=name, registration=registration, manifests=manifests,
-                 harness=dict(host_dir='{home}/r42/' + HARNESS_DIR, commit_note='unchanged main 4b61abd8 tree'),
-                 image=dict(path=IMAGE, sha256=IMAGE_SHA, uuid=IMAGE_UUID, approval=APPROVAL, clock_mhz=100,
-                            device=DEVICE),
+                 harness=dict(host_dir='{home}/r42/' + img['harness_dir'], commit_note=harness_note),
+                 image=dict(path=img['image'], sha256=img['sha'], uuid=img['uuid'], approval=img['approval'],
+                            clock_mhz=img['clock_mhz'], device=DEVICE),
                  python=PYTHON, budget_seconds=10800,
                  checks=[dict(manifest='identity', path='identity/batch.json', field=['status'], equals='complete'),
                          dict(manifest='identity', path='identity/batch.json', field=['configurations'], equals=3),
@@ -302,6 +470,8 @@ def register(a):
         queue['files'] = {XL_WRAPPER: sha(out/XL_WRAPPER)}
         queue['checks'][-1] = dict(manifest='suite', path=f'{XL_BATCH}/batch.json', field=['configurations'],
                                    equals=len(xl['points']))
+    if img['name'] != RUN3['name']:
+        queue['harness']['software_tree'] = registration['guard']['software_tree']
     (out/'queue.json').write_text(json.dumps(queue, indent=1) + '\n')
     print(json.dumps(dict(registered=str(out), software_tree=registration['software']['software_tree'],
                           commit=commit, manifests=manifests), indent=1))
@@ -315,6 +485,55 @@ def load_module(path, name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def image_spec(image):
+    """The IMAGES entry of a registered image; anything else is refused (no pattern, no range)."""
+    for spec in IMAGES.values():
+        if (image['sha256'], image['uuid']) == (spec['sha'], spec['uuid']):
+            return spec
+    raise ValueError('only an image of the admitted table IMAGES (run-3 or R42 link-2) is admitted')
+
+
+def static_clock_review(spec, harness, root, home, image_path, env, board_map_sha256):
+    """Pre-load checks of a capture-after-load image, all from raw files: the clock review equals a fresh review of the
+    raw reports and the xclbin metadata; the CDC review covers exactly the critical endpoints of the raw CDC report; the
+    three cores sit in their SLRs; the HBM map equals the xclbin's; the measured tree knows the qualification. Nothing
+    here opens the card. A failure stops the run before any load."""
+    base = Path(spec['dir'].replace('{home}', str(home)))
+    reports = base/'reports'
+    for needed in ('clock_review.json', 'cdc_review.json', 'xclbin_hbm_map.json', 'image_source.json',
+                   'reports/timing.rpt', 'reports/route_status.rpt', 'reports/bus_skew.rpt', 'reports/cdc.rpt',
+                   'reports/actual_cores.rpt', 'reports/failing_setup_all_groups.tsv'):
+        if not (base/needed).is_file():
+            raise ValueError('link-2 evidence file missing: ' + str(base/needed))
+    xclbinutil = shutil.which('xclbinutil', path=env.get('PATH', ''))
+    if xclbinutil is None:
+        raise ValueError('xclbinutil not found in the board environment')
+    candidate_clock = load_module(harness/'tools/r41/run2_board/candidate_clock.py', '_r42_candidate_clock')
+    candidate_map = load_module(harness/'tools/r41/run2_board/candidate_map.py', '_r42_candidate_map')
+    guard_clock = load_module(harness/'python/tnca/operating_clock.py', '_r42_clock_guard')
+    measured_clock = load_module(root/'python/tnca/operating_clock.py', '_r42_clock_measured')
+    hz = spec['clock_mhz']*1_000_000
+    static = candidate_clock.review(image_path, reports, xclbinutil, None, spec['clock_mhz'])
+    if static['image_uuid'] != spec['uuid'] or json.loads((base/'clock_review.json').read_text()) != static:
+        raise ValueError('clock_review.json differs from a fresh review of the raw reports and the xclbin metadata')
+    guard_clock.validate_candidate_cdc(base/'cdc_review.json', reports/'cdc.rpt', spec['sha'])
+    slrs = candidate_clock.clock_qualify.actual_cores((reports/'actual_cores.rpt').read_text())
+    if slrs != {'0': 0, '1': 1, '2': 2}:
+        raise ValueError('physical core placement is not the three-SLR layout')
+    mapping = candidate_map.read_map(image_path)
+    if json.loads((base/'xclbin_hbm_map.json').read_text()) != mapping or sha(base/'xclbin_hbm_map.json') != board_map_sha256:
+        raise ValueError('staged HBM map differs from the xclbin or from the registered map hash')
+    for module, label in ((guard_clock, 'guard'), (measured_clock, 'measured')):
+        rule = module.QUALIFICATIONS.get(spec['qualification'])
+        if (rule is None or rule.get('image_sha256') != spec['sha'] or rule.get('exact_hz') != hz or rule.get('max_hz') != hz
+                or spec['qualification'] not in getattr(module, 'CANDIDATE_QUALIFICATIONS', ())):
+            raise ValueError(f'operating_clock of the {label} tree does not qualify exactly this image at {hz} Hz')
+    return dict(clock_review_sha256=sha(base/'clock_review.json'), cdc_review_sha256=sha(base/'cdc_review.json'),
+                hbm_map_sha256=sha(base/'xclbin_hbm_map.json'), core_slrs=slrs,
+                setup_wns_ns=static['original_design_timing']['wns'], kernel_wns_ns=static['kernel_timing']['wns'],
+                critical_cdc=len(json.loads((base/'cdc_review.json').read_text())['reviewed_critical']))
 
 
 def verify(reg_dir, home):
@@ -333,33 +552,77 @@ def verify(reg_dir, home):
         if sha(reg_dir/file) != digest:
             raise ValueError('registered file missing or changed: ' + file)
     image = queue['image']
-    if (image['sha256'], image['uuid']) != (IMAGE_SHA, IMAGE_UUID):
-        raise ValueError('only the approved run-3 image is admitted')
+    spec = image_spec(image)
+    if (image['path'], image['approval'], image['clock_mhz']) != (spec['image'], spec['approval'], spec['clock_mhz']):
+        raise ValueError('registered image path, approval record or clock differ from the admitted table entry')
     image_path = expand(image['path'])
-    if sha(image_path) != IMAGE_SHA:
-        raise ValueError('image file is not the approved run-3 image')
+    if sha(image_path) != spec['sha']:
+        raise ValueError(f'image file is not the approved {spec["policy"]}')
     approval = json.loads(expand(image['approval']).read_text())
-    if (approval.get('status') != 'accepted' or approval.get('image_sha256') != IMAGE_SHA
-            or approval.get('image_uuid') != IMAGE_UUID or not approval.get('author_decision')):
+    if (approval.get('status') != 'accepted' or approval.get('image_sha256') != spec['sha']
+            or approval.get('image_uuid') != spec['uuid'] or not approval.get('author_decision')):
         raise ValueError('the author approval record does not cover this image')
     root = expand(queue['registration']['software']['host_dir'])
     harness = expand(queue['harness']['host_dir'])
+    if queue['harness']['host_dir'] != '{home}/r42/' + spec['harness_dir']:
+        raise ValueError('registered guard tree is not the admitted one for this image')
     observed = tree_identity(root)
     if observed != queue['registration']['software']['software_tree']:
         raise ValueError(f'staged software tree {observed} is not the registered tree')
-    for needed in ('tools/r41/run2_board/auto.py', 'tools/performance_harness/launches/acceptance_queue.py',
-                   'tools/performance_harness/preflight_board_manifest.py', 'flow/fpga/program.sh'):
-        if not (harness/needed).is_file():
-            raise ValueError('harness tree lacks ' + needed)
-    return dict(queue=queue, manifests=manifests, image=image_path, root=root, harness=harness,
-                python=expand(queue['python']), approval=expand(image['approval']),
-                identity=dict(software_tree=observed, harness_tree=tree_identity(harness),
-                              image_sha256=IMAGE_SHA, approval_sha256=sha(expand(image['approval'])),
-                              runner_sha256=sha(Path(__file__).resolve())))
+    harness_tree = tree_identity(harness)
+    if queue['harness'].get('software_tree') not in (None, harness_tree):
+        raise ValueError(f'staged guard tree {harness_tree} is not the registered guard tree')
+    needed = ['tools/r41/run2_board/auto.py', 'tools/performance_harness/launches/acceptance_queue.py',
+              'tools/performance_harness/preflight_board_manifest.py', 'flow/fpga/program.sh']
+    if spec['capture_after_load']:
+        needed += ['tools/performance_harness/clock_qualify.py', 'tools/r41/run2_board/candidate_clock.py',
+                   'tools/r41/run2_board/candidate_identity.py', 'tools/r41/run2_board/candidate_map.py',
+                   'python/tnca/operating_clock.py']
+    for item in needed:
+        if not (harness/item).is_file():
+            raise ValueError('harness tree lacks ' + item)
+    state = dict(queue=queue, manifests=manifests, image=image_path, root=root, harness=harness,
+                 python=expand(queue['python']), approval=expand(image['approval']), spec=spec,
+                 identity=dict(software_tree=observed, harness_tree=harness_tree,
+                               image_sha256=spec['sha'], approval_sha256=sha(expand(image['approval'])),
+                               runner_sha256=sha(Path(__file__).resolve())))
+    if spec['capture_after_load']:
+        auto = load_module(harness/'tools/r41/run2_board/auto.py', '_r42_auto_static')
+        suite = json.loads(manifests['suite'].read_text())
+        state['static_clock'] = static_clock_review(spec, harness, root, home, image_path, auto.board_environment(),
+                                                    suite['board']['memory_map']['source_sha256'])
+        state['identity']['static_clock'] = state['static_clock']
+    return state
+
+
+def qualify_after_load(state, out, record, sysfs, home):
+    """Capture the loaded image's clock counter and assemble the qualified clock evidence the manifests name, then re-read
+    it through the operating-clock module of the measured tree (the check every measured record makes). Existing evidence is
+    never overwritten: it is re-read only."""
+    spec, harness, root = state['spec'], state['harness'], state['root']
+    base = Path(spec['dir'].replace('{home}', str(home)))
+    qualified, capture = base/'qualified_clock.json', base/'board_clock_after_load.json'
+    hz = spec['clock_mhz']*1_000_000
+    if qualified.exists() != capture.exists():
+        raise ValueError('clock evidence is half present (qualified_clock.json / board_clock_after_load.json); preserve and inspect it')
+    auto = load_module(harness/'tools/r41/run2_board/auto.py', '_r42_auto_q')
+    if not qualified.exists():
+        identity = load_module(harness/'tools/r41/run2_board/candidate_identity.py', '_r42_candidate_identity')
+        env = auto.board_environment()
+        identity.qualify(state['image'], base/'reports', base/'clock_review.json', base/'cdc_review.json', capture, qualified,
+                         sysfs, shutil.which('xclbinutil', path=env['PATH']), qualification=spec['qualification'], clock_hz=hz)
+        record('clock-qualified', evidence_sha256=sha(qualified), capture_sha256=sha(capture))
+    measured = load_module(root/'python/tnca/operating_clock.py', '_r42_clock_measured_q')
+    got = measured.qualified_clock(qualified, spec['sha'])
+    if got['clock_hz'] != hz or got['clock_qualification'] != spec['qualification']:
+        raise ValueError('measured tree re-reads the clock evidence differently')
+    record('clock-evidence-read', clock_hz=got['clock_hz'], qualification=got['clock_qualification'],
+           evidence_sha256=got['operating_clock_evidence_sha256'])
 
 
 def guarded_load(state, out, record, env, auto, lease_path, sysfs, poll=5):
     """Load the registered image, only after the R41 idle rule; never retried."""
+    spec = state['spec']
     tracker = auto.IdleTracker(max_gap=max(15, poll*2.5))
     last_logged = 0
     with lease_path.open('a') as lease:
@@ -372,7 +635,7 @@ def guarded_load(state, out, record, env, auto, lease_path, sysfs, poll=5):
                 record('probe-error', error=str(error))
                 time.sleep(poll)
                 continue
-            if row['uuid'] == IMAGE_UUID:
+            if row['uuid'] == spec['uuid']:
                 record('already-loaded', **row)
                 return False
             ready = tracker.observe(time.monotonic(), row)
@@ -389,7 +652,7 @@ def guarded_load(state, out, record, env, auto, lease_path, sysfs, poll=5):
             if previous.is_file():
                 (out/'program.log.previous_load').write_bytes(previous.read_bytes())
             for mode in ('--check', '--go'):
-                if sha(state['image']) != IMAGE_SHA or sha(state['approval']) != state['identity']['approval_sha256']:
+                if sha(state['image']) != spec['sha'] or sha(state['approval']) != state['identity']['approval_sha256']:
                     raise RuntimeError('image or approval changed before programming')
                 now = auto.probe(sysfs)
                 if not auto.idle(now) or (now['uuid'], now['total execs']) != tracker.identity:
@@ -401,7 +664,7 @@ def guarded_load(state, out, record, env, auto, lease_path, sysfs, poll=5):
             row = auto.probe(sysfs)
             mhz = auto.clock_mhz(sysfs)
             record('loaded', clock_mhz=mhz, **row)
-            if row['uuid'] != IMAGE_UUID or mhz != 100:
+            if row['uuid'] != spec['uuid'] or mhz != spec['clock_mhz']:
                 raise RuntimeError('loaded image UUID or clock differs; stopping')
             if previous.is_file():
                 (out/'program.log.loader').write_bytes(previous.read_bytes())
@@ -416,6 +679,7 @@ def run(a):
     state = verify(reg_dir, home)
     queue = state['queue']
     harness, root, python = state['harness'], state['root'], state['python']
+    deferred = state['spec']['capture_after_load']       # the clock evidence needs the counter after the load
     out.mkdir(parents=True, exist_ok=True)
     log = (out/'events.jsonl').open('a', buffering=1)
 
@@ -431,16 +695,23 @@ def run(a):
     record('queue-check-only', returncode=check.returncode, stdout=check.stdout.strip(), stderr=check.stderr.strip()[-2000:])
     if check.returncode or json.loads(check.stdout).get('status') != 'prepared-only':
         raise SystemExit('acceptance_queue --check-only failed')
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    pre = subprocess.run([str(python), str(harness/'tools/performance_harness/preflight_board_manifest.py'),
-                          '--root', str(root), '--manifest', str(state['manifests']['suite']),
-                          '--out', str(out/('preflight_' + stamp))], cwd=root, capture_output=True, text=True,
-                         env=dict(os.environ, PYTHONPATH=str(root)))
-    record('preflight', returncode=pre.returncode, stdout=pre.stdout.strip()[-1000:], stderr=pre.stderr.strip()[-2000:])
-    if pre.returncode:
-        raise SystemExit('preflight_board_manifest failed')
+
+    def preflight():
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        pre = subprocess.run([str(python), str(harness/'tools/performance_harness/preflight_board_manifest.py'),
+                              '--root', str(root), '--manifest', str(state['manifests']['suite']),
+                              '--out', str(out/('preflight_' + stamp))], cwd=root, capture_output=True, text=True,
+                             env=dict(os.environ, PYTHONPATH=str(root)))
+        record('preflight', returncode=pre.returncode, stdout=pre.stdout.strip()[-1000:], stderr=pre.stderr.strip()[-2000:])
+        if pre.returncode:
+            raise SystemExit('preflight_board_manifest failed')
+
+    if not deferred:
+        preflight()
     if a.check_only:
-        print(json.dumps(dict(status='prepared-only', card_access=False, **state['identity']), indent=1))
+        print(json.dumps(dict(status='prepared-only', card_access=False,
+                              preflight='deferred until after the load: it reads the qualified clock evidence, which needs '
+                                        'the board counter capture' if deferred else 'done', **state['identity']), indent=1))
         return
     with (out/'runner.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -450,6 +721,9 @@ def run(a):
             env = auto.board_environment()
             sysfs = Path('/sys/bus/pci/devices')
             guarded_load(state, out, record, env, auto, lease_mod.lease_path(DEVICE), sysfs)
+            if deferred:
+                qualify_after_load(state, out, record, sysfs, home)
+                preflight()
             record('queue-start', command=base)
             with (out/'queue.log').open('a') as f:
                 result = subprocess.run(base, cwd=root, env=env, stdout=f, stderr=subprocess.STDOUT)
@@ -485,6 +759,15 @@ def main():
                    help='xl suite only: register just this point id (repeatable). A repeat of points whose only attempt '
                         'in an earlier registration (--of NAME) ended without a measurement because the card changed hands')
     r.add_argument('--of', default=None, help='with --only: the earlier registration NAME this repeat completes')
+    r.add_argument('--image', choices=sorted(IMAGES), default=DEFAULT_IMAGE,
+                   help='the admitted image (table IMAGES; default r41-run3: unchanged behaviour). A non-default image needs '
+                        '--derived-from and --guard-commit')
+    r.add_argument('--derived-from', default=None,
+                   help='non-default image: the software commit the measured COMMIT derives from; the two may differ only in the '
+                        "image's tree_delta (the operating-clock module the measured process imports)")
+    r.add_argument('--guard-commit', default=None,
+                   help='non-default image: the commit staged as the guard tree (its tree identity is registered and checked)')
+    r.add_argument('--spec-root', type=Path, default=None, help=argparse.SUPPRESS)
     q = sub.add_parser('run')
     q.add_argument('--reg', type=Path, required=True)
     q.add_argument('--out', type=Path, required=True)

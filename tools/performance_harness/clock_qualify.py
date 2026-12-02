@@ -206,6 +206,8 @@ def main():
     v.add_argument('--uuid', required=True)
     v.add_argument('--sysfs', type=Path, default=Path('/sys/bus/pci/devices'))
     v.add_argument('--xclbinutil', default='xclbinutil')
+    v.add_argument('--clock-hz', type=int, default=CLOCK_HZ,
+                   help='the frequency the evidence and the live counter must show (default: the run-1 100 MHz)')
     v.add_argument('--out', type=Path, required=True)
     args = ap.parse_args()
     if args.cmd == 'capture':
@@ -236,9 +238,9 @@ def main():
         problems = []
         if row['xclbinutil_uuid'] is None or canonical_uuid(row['xclbinutil_uuid']) != canonical_uuid(args.uuid):
             problems.append(f'xclbinutil UUID {row["xclbinutil_uuid"]} is not {args.uuid}')
-        if row['xclbinutil_data_clk_mhz'] != 100:
+        if row['xclbinutil_data_clk_mhz'] != args.clock_hz // 1_000_000 or args.clock_hz % 1_000_000:
             problems.append(f'xclbin DATA_CLK {row["xclbinutil_data_clk_mhz"]} MHz')
-        if now['clock_hz'] != got['clock_hz'] or now['clock_hz'] != CLOCK_HZ:
+        if now['clock_hz'] != got['clock_hz'] or now['clock_hz'] != args.clock_hz:
             problems.append(f'counter now {now["clock_hz"]} Hz')
         row.update(status='pass' if not problems else 'fail', problems=problems)
         args.out.parent.mkdir(parents=True, exist_ok=True)

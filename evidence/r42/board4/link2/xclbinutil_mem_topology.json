@@ -1,0 +1,294 @@
+{
+    "mem_topology": {
+        "m_count": "41",
+        "m_mem_data": [
+            {
+                "m_type": "MEM_HBM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[0]",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[1]",
+                "m_base_address": "0x10000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[2]",
+                "m_base_address": "0x20000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[3]",
+                "m_base_address": "0x30000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[4]",
+                "m_base_address": "0x40000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[5]",
+                "m_base_address": "0x50000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[6]",
+                "m_base_address": "0x60000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[7]",
+                "m_base_address": "0x70000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[8]",
+                "m_base_address": "0x80000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[9]",
+                "m_base_address": "0x90000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[10]",
+                "m_base_address": "0xa0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[11]",
+                "m_base_address": "0xb0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[12]",
+                "m_base_address": "0xc0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[13]",
+                "m_base_address": "0xd0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[14]",
+                "m_base_address": "0xe0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[15]",
+                "m_base_address": "0xf0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[16]",
+                "m_base_address": "0x100000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[17]",
+                "m_base_address": "0x110000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[18]",
+                "m_base_address": "0x120000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[19]",
+                "m_base_address": "0x130000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[20]",
+                "m_base_address": "0x140000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[21]",
+                "m_base_address": "0x150000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[22]",
+                "m_base_address": "0x160000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[23]",
+                "m_base_address": "0x170000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[24]",
+                "m_base_address": "0x180000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[25]",
+                "m_base_address": "0x190000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[26]",
+                "m_base_address": "0x1a0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[27]",
+                "m_base_address": "0x1b0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[28]",
+                "m_base_address": "0x1c0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[29]",
+                "m_base_address": "0x1d0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[30]",
+                "m_base_address": "0x1e0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "1",
+                "m_sizeKB": "0x40000",
+                "m_tag": "HBM[31]",
+                "m_base_address": "0x1f0000000"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "bank0",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "bank1",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "PLRAM[0]",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "PLRAM[1]",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "PLRAM[2]",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "PLRAM[3]",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "PLRAM[4]",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "PLRAM[5]",
+                "m_base_address": "0x0"
+            },
+            {
+                "m_type": "MEM_DRAM",
+                "m_used": "0",
+                "m_sizeKB": "0x0",
+                "m_tag": "HOST[0]",
+                "m_base_address": "0x0"
+            }
+        ]
+    }
+}

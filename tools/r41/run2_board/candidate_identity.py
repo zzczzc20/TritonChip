@@ -15,12 +15,15 @@ import stage
 from tnca.operating_clock import qualified_clock, validate_candidate_cdc
 
 
-def qualify(image, reports, clock_review_path, cdc_review, capture_path, qualified_path, sysfs, xclbinutil, waiver=None):
+def qualify(image, reports, clock_review_path, cdc_review, capture_path, qualified_path, sysfs, xclbinutil, waiver=None,
+            qualification='r41-corrected-candidate-100mhz', clock_hz=100_000_000):
+    # qualification / clock_hz: the registered entry of tnca.operating_clock.QUALIFICATIONS and its exact frequency
+    # (defaults: the corrected run-3 candidate; R42 link 2: 'r42-link2-135mhz', 135_000_000)
     image, reports, clock_review_path, cdc_review = map(Path, (image,reports,clock_review_path,cdc_review))
     capture_path, qualified_path = Path(capture_path), Path(qualified_path)
     if capture_path.exists() or qualified_path.exists():
         raise ValueError('candidate clock evidence already exists')
-    static = candidate_clock.review(image, reports, xclbinutil, waiver)
+    static = candidate_clock.review(image, reports, xclbinutil, waiver, clock_hz//1_000_000)
     if json.loads(clock_review_path.read_text()) != static:
         raise ValueError('candidate clock review differs from the current reports')
     image_sha = auto.sha(image)
@@ -29,8 +32,8 @@ def qualify(image, reports, clock_review_path, cdc_review, capture_path, qualifi
     if slrs != {'0':0,'1':1,'2':2}:
         raise ValueError('candidate physical core placement is not the reviewed layout')
     capture = clock_qualify.capture(sysfs, image, static['image_uuid'])
-    if capture['clock_hz'] != 100_000_000:
-        raise ValueError('candidate board clock is not 100 MHz')
+    if capture['clock_hz'] != clock_hz:
+        raise ValueError(f'candidate board clock is not {clock_hz//1_000_000} MHz')
     with capture_path.open('x') as f:
         f.write(json.dumps(capture, indent=2)+'\n')
     files = {name: dict(path=str((reports/file).resolve()), sha256=auto.sha(reports/file)) for name,file in (
@@ -42,7 +45,7 @@ def qualify(image, reports, clock_review_path, cdc_review, capture_path, qualifi
     design, kernel = static['original_design_timing'], static['kernel_timing']
     excepted = bool(design['wns'] < 0 or design['setup_failing'] or static['clocks_mhz']['hbm_aclk'] != 450)
     row = dict(schema='tnca-qualified-operating-clock/1', image_sha256=image_sha,
-               qualification='r41-corrected-candidate-100mhz', clock_hz=100_000_000,
+               qualification=qualification, clock_hz=clock_hz,
                clock_source='measured-board-counter', physical_core_slrs=slrs,
                setup_scope='kernel-clock' if excepted else 'full-design',
                setup_wns_ns=kernel['wns'] if excepted else design['wns'],

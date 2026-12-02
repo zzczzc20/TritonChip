@@ -1,0 +1,6 @@
+{
+ "status": "accepted",
+ "image_sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+ "image_uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+ "author_decision": "2026-12-02 author, answer to the question dialog 'R42 的 link-2 镜像（3 核，135 MHz，布线后时序收敛 WNS +0.016 ns，推算 2.7–2.85x，尚无板测）要不要装到共享 U280 板卡上做 145 点板测？板卡主机 acf3019 只能经 GB10 跳板访问，而你说过这两天尽量不要访问 GB10 和 Thor。' — selected option, verbatim: 批准装载，且允许为此用 GB10（推荐）"
+}

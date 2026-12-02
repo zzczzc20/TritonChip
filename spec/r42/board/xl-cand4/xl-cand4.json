@@ -1,0 +1,688 @@
+{
+ "schema": "tnca-experiment-spec/1",
+ "id": "xl-cand4",
+ "allowed_hosts": [
+  "acf3019"
+ ],
+ "hypothesis": "R42 xl-cand4: the same compiled code as the round-3 candidate (profile core-vrf-sync-v5-x8-g2c4-dp, default knobs) on the R42 link-2 image at its qualified 135 MHz: the 32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite) pass their numerical and structural checks, and the device time of every point (serial-grid cycles / 135 MHz) is below its device time on the R41 run-3 image at 100 MHz, i.e. the ratio new / old of device times is below 1 per point.",
+ "competing_explanations": [
+  "memory time is fixed in nanoseconds (HBM, DMA), so a point dominated by memory time gains less than the clock ratio 1.35",
+  "clock-domain effects of the second reset tier (CLKFIX2 bit 29) or of the unreset payload registers (bit 30) change cycle counts or numerics at this image",
+  "a workload fails, falls back, times out, or is omitted from its registered checks",
+  "the card is shared: its identity, clock or load changes during the run"
+ ],
+ "expected_counter_changes": [
+  "cycles per launch are not expected to equal the run-3 image cycles: the image differs in hardware (clock, reset tiers, line-engine and forwarding parameters)",
+  "the ratio of device times (cycles / clock_hz) against the same software on the run-3 image is below 1 per point; the registered comparison is made in device time, never in cycles across the two clocks",
+  "no host fallback and no upload/download inside resident calls"
+ ],
+ "expected_observations": [
+  "every registered configuration completes with its numerical and structural checks passing",
+  "the experiment records the observed image, clock (counter capture after the load), software tree and raw results"
+ ],
+ "board": {
+  "image": "{home}/r42/link2/tnca_u280.xclbin",
+  "image_sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+  "image_uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+  "clock_evidence": "{home}/r42/link2/qualified_clock.json",
+  "clock_hz": 135000000,
+  "device": "0000:04:00.1",
+  "mgmt_device": "0000:04:00.0",
+  "backend": "fpga-u280-multicore",
+  "backend_args": {
+   "xclbin": "{home}/r42/link2/tnca_u280.xclbin",
+   "image_profile": "core-vrf-sync-v5-x8-g2c4-dp",
+   "core_count": 3,
+   "memory_ports": 3,
+   "hbm_dma": true,
+   "hbm_bytes": 8589934592,
+   "device_clock": true
+  },
+  "profile": "core-vrf-sync-v5-x8-g2c4-dp",
+  "transport": {
+   "deadline_cycles": 200000000000,
+   "host_timeout_seconds": 28800,
+   "source": "evidence/r40/v3/campaign_fe1b/campaign.json transport"
+  },
+  "memory_map": {
+   "window_base": 0,
+   "window_bytes": 8589934592,
+   "local_limit": 131072,
+   "bank": "MBG[0:31]",
+   "physical_pcs": "PC0-PC31",
+   "source": "{home}/r42/link2/xclbin_hbm_map.json",
+   "source_sha256": "9c1bd7a7de4aad00999b1bd4e5eeaf98f52bc4fc1ed6609c016df0b63931515b"
+  },
+  "image_source": {
+   "commit": "174b18c155e87d804b0c915f44568b208c2c2f65",
+   "rtl_commit": "a0f3dd9e9952555af3e702b22a81da439b72aa32",
+   "branch": "R42",
+   "record": "{home}/r42/link2/image_source.json",
+   "parameters": "evidence/r42/clk/images/clk_joint_J1_lf_fwd.tcl",
+   "run": "evidence/r42/joint2/link2/ (link.stdout, xclbin_info.txt) and doc/r42_plan.md 2026-12-02"
+  },
+  "load_policy": "approved R42 link-2 image; loaded only by tools/r42/board_ab.py after 15 consecutive idle minutes through program.sh --check/--go; every FPGA step checks identity"
+ },
+ "sources": [
+  "tools/performance_harness",
+  "archbench",
+  "python/tnca",
+  "compiler/python",
+  "compiler/targets",
+  "tools/asm",
+  "isa",
+  "{home}/r42/link2/xclbin_hbm_map.json",
+  "{home}/r42/link2/image_source.json",
+  "archbench",
+  "spec/r41/stage1/plan.json",
+  "{home}/r42/reg/xl-cand4/xl-cand4.json",
+  "{home}/r42/reg/xl-cand4/xl_board_batch.py"
+ ],
+ "env": {
+  "MAX_JOBS": "1",
+  "OMP_NUM_THREADS": "1",
+  "MKL_NUM_THREADS": "1",
+  "CUDA_VISIBLE_DEVICES": "",
+  "PYTHONFAULTHANDLER": "1",
+  "PYTHONPATH": "{root}:{root}/python:{root}/compiler/python:{root}/tools/asm",
+  "TRITON_CACHE_DIR": "{out}/caches/triton",
+  "TORCHINDUCTOR_CACHE_DIR": "{out}/caches/inductor",
+  "TORCH_EXTENSIONS_DIR": "{out}/caches/torch-extensions"
+ },
+ "registration": {
+  "status": "registered-not-run",
+  "registered_utc": "2026-12-02T07:29:10.711226+00:00",
+  "round": "R42",
+  "name": "xl-cand4",
+  "software": {
+   "commit": "d91b692f8e7542cae3b26c6385f3985145844f2c",
+   "host_dir": "{home}/r42/src_int4",
+   "software_tree": "files:abaca113e7ad5b057f38eb037ad8fd1c472f879905e971ab5e4a6145f8bfd2f9",
+   "staging": "git archive d91b692f8e7542cae3b26c6385f3985145844f2c -- . ':!evidence' ':!e7c' | tar x",
+   "derived_from": {
+    "commit": "44070eb06d67468ccf208643c5a0e93f89d8bfdf",
+    "software_tree": "files:aaab5ffcdaa086f6043fcc22fc18626228ec5027c3608e010315ee779e415394",
+    "changed_files": [
+     "python/tnca/operating_clock.py"
+    ],
+    "reason": "the measured process imports tnca.operating_clock from its own tree (archbench/platforms/tnca.py), and the commit it derives from qualifies only 100 MHz images; everything else (compiler, archbench, spec, rtl, runtime) is byte-identical, so the compiled code is the same"
+   }
+  },
+  "knobs": {
+   "TNCA_ACTIVE_CORES": "3",
+   "TNCA_TORCH_DEVICE": "native",
+   "TNCA_TRANSFER_POLICY": "resident"
+  },
+  "extra_knobs": {},
+  "image": {
+   "sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+   "uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+   "name": "r42-link2",
+   "clock_mhz": 135,
+   "qualification": "r42-link2-135mhz",
+   "clock_evidence": "{home}/r42/link2/qualified_clock.json",
+   "hbm_map_sha256": "9c1bd7a7de4aad00999b1bd4e5eeaf98f52bc4fc1ed6609c016df0b63931515b",
+   "source": {
+    "commit": "174b18c155e87d804b0c915f44568b208c2c2f65",
+    "rtl_commit": "a0f3dd9e9952555af3e702b22a81da439b72aa32",
+    "branch": "R42",
+    "record": "{home}/r42/link2/image_source.json",
+    "parameters": "evidence/r42/clk/images/clk_joint_J1_lf_fwd.tcl",
+    "run": "evidence/r42/joint2/link2/ (link.stdout, xclbin_info.txt) and doc/r42_plan.md 2026-12-02"
+   }
+  },
+  "generator": "tools/r42/board_ab.py register",
+  "changes_against_run3": [
+   "id, hypothesis, competing_explanations, expected_*: R42 wording",
+   "registration: R42 block (software commit, tree identity, knobs); the run-3 block is kept as derived_from",
+   "steps[].argv --manifest and sources: the manifest is read from {home}/r42/reg/NAME/ (outside the measured tree, so the tree stays byte-equal to its commit) instead of spec/r41/run3/board/",
+   "estimates: removed (only --dry-run reads them; evidence/ is not staged)",
+   "board.load_policy: R42 wording",
+   "optional --knob entries are added to every configuration (none for the baseline)",
+   "board.memory_map.source and sources: the staged map of the new image (same MEM_TOPOLOGY bytes and connectivity groups as the run-3 map; only its image_sha256 field, hence its file sha256, differs) instead of the run-3 file",
+   "identity manifest: the `source` step (review of the frozen RTL image source archive, an R41 delivery check) and its two tool sources are removed (the build-ledger record image_source.json replaces it as a hashed source); the three identity points are unchanged; the clock step reads the new image's evidence",
+   "image: R42 link-2 image 7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0 (UUID a87b5665-18d9-44ba-a18f-ffe04363ff7a) at 135 MHz instead of the run-3 image: board.image / image_sha256 / image_uuid / clock_evidence / clock_hz / backend_args.xclbin / memory_map.source_sha256 / image_source / sources, and the identity manifest's clock step (clock_qualify.py of the guard tree with --clock-hz)",
+   "software: the measured tree is d91b692f8e7542cae3b26c6385f3985145844f2c, derived from 44070eb06d67468ccf208643c5a0e93f89d8bfdf by ['python/tnca/operating_clock.py'] only, because the operating-clock module is imported from the measured tree; compiler, archbench, spec, rtl and runtime are byte-identical",
+   "hypothesis, competing_explanations, expected_*: link-2 wording (device-time comparison against the same software on the run-3 image)",
+   "clock evidence: assembled by the runner right after the load from the pre-load reviews and the board counter capture (the capture cannot exist earlier); the registration preflight therefore runs after the load, before the queue",
+   "board_batches: the batch `xl` lists the points of archbench/suites/xl.json in file order (coverage-checked against the same file) instead of the 113 original points; the suite file sha256 is registered in `suites`",
+   "steps[0]: id `xl`, run through the registered copy of tools/r42/xl_board_batch.py (a subclass of board_batch.Batch) instead of board_batch.py directly; outputs under {out}/xl",
+   "configurations[].timeout_seconds: per-point process timeout, max(1200 s, 4 x the point estimate.seconds_pessimistic of xl.json, the larger of the two planning estimates there: the nominal one assumes an FP8 efficiency that no board run has confirmed); the run-3 value was the plan budget (28800 s) for every point",
+   "sampling: the device rule is unchanged (a qualification record, then 3 timed samples in a new process for points at <= 1 s device time); in addition a point whose qualification process took more than 300 s of wall time keeps the qualification record as its only formal record",
+   "hypothesis / expected_*: xl wording"
+  ],
+  "sampling": "unchanged: spec/r41/stage1/plan.json measurement.long_device_tasks (qualification record 0 warm-up + 1 timed call; a point at <= 1 s device time then gets a formal record of 3 timed calls in a new process, else the qualification record is formal); xl: additionally the qualification record is the only formal record when its process took more than 300 s of wall time",
+  "boundary": "ArchBench protocol 2, device-cycles-serial-grid at the qualified 135 MHz; comparisons across images are made in device time (cycles / clock_hz)",
+  "guard": {
+   "commit": "01a2b256870c086ecf510546270bc53b4158d8cf",
+   "host_dir": "{home}/r42/src_guard4",
+   "software_tree": "files:ff0edbb57e9246496caba312eb7be0111652ce548253c4b34dd00062144eafde",
+   "files": {
+    "tools/r41/run2_board/auto.py": "39b76fb5da696c28c9a191d17b0e08ada468a0cf7e135265ea8329068778ff44",
+    "tools/r41/run2_board/candidate_clock.py": "34baa8e768cf3f417e95e0a0d462ad0de9114d59bdce8fcf313c4c99b1a832fc",
+    "tools/r41/run2_board/candidate_identity.py": "71e43d0beb430387d429465d7e36f941b5cb2df25393f2d59c33567f6d03834c",
+    "tools/r41/run2_board/candidate_map.py": "7773818cf451b98fbb350c2c3238f287e80816173c6807c2ddea709770167948",
+    "tools/r41/run2_board/stage.py": "c8155e97af36d188eb9dd558acdf9bd1b2ed0eb226f4ef74dbedc21384221323",
+    "tools/r41/run2_postlink/check_run2.py": "606982f5c10a11a9602f62f0859840b3ec23dab1b2e618ea2339b34785746cfa",
+    "tools/performance_harness/launches/acceptance_queue.py": "b93073017c04249b247781d89fac38deeb238ee6a9956219241ca9316e09a0f0",
+    "tools/performance_harness/experiment.py": "0eed868d71096def9feb4612a3f904502f91fc7f56902f65fa9fbd4a74c1947a",
+    "tools/performance_harness/preflight_board_manifest.py": "371ec4c568b857a70e42606b12a8af8580a596de33bc4bb207bacedb3e93553f",
+    "tools/performance_harness/clock_qualify.py": "e31044dedb9790d6d81294c818967a41bc1b6a676d71e0e7dd03b4eabbdb4932",
+    "tools/tritonchip_fpga_harness/board_lease.py": "708828b3cf09aaac19f3113a09989bfea812757da9a3797bdddebfc2f5f36c96",
+    "flow/fpga/program.sh": "04299518ca42830ee0c410da1db337bc24e198636d099998a7e17221bda5df06",
+    "flow/fpga/boards.sh": "ad9ca859b398df8f54f0f6fa5e98d4d22e23ad449bb15e8cc26968feda83ed43",
+    "python/tnca/operating_clock.py": "05bc6a9291c93c634f3bbe675d385063724bb62360080c9be935d7ab184b2128",
+    "python/tnca/backends/u50.py": "1e82b0a8b1e2255a9e13034cdae8d204e2d4c44253e747575239f08d30bda517"
+   },
+   "note": "guard code (auto.py, acceptance_queue.py, clock_qualify.py, candidate_*, board_ab.py) is taken from this tree, not from the measured one"
+  },
+  "suite": {
+   "name": "xl",
+   "file": "archbench/suites/xl.json",
+   "file_sha256": "42dd79b5939c72a8eb26deb4ff97d65dee84373deb7f23b97d10dbd060b4bd16",
+   "suite_sha256_field": "2fd48cb3da4817c1129e4fef95e6ea6ef177c6d791da68bc5f4dd0c0cd8779d2",
+   "points": 32,
+   "fp8_matmul_points": 18,
+   "max_live_bytes": 2293153224,
+   "memory_cap_bytes": 3221225472,
+   "plan": "doc/r42_plan.md section 4",
+   "tolerances": "the frozen per-point tolerances of the suite file; none changed",
+   "timeout_rule": "max(1200 s, 4 x estimate.seconds_pessimistic of the point in the suite file)",
+   "timeouts_seconds": {
+    "model.fp8_decoder_decode/xl/fp8-b1-p2048-layers28": 1200,
+    "model.fp8_decoder_prefill/xl/fp8-b1-s2048-layers4": 5843,
+    "model.fp8_decoder_prefill/xl/fp8-b1-s512-layers28": 7911,
+    "model.fp8_layer_decode/xl/fp8-b1-p2048-layers1": 1200,
+    "model.fp8_layer_prefill/xl/fp8-b1-s512-layers1": 1200,
+    "op.argmax/xl/fp16-r16-v151936": 1200,
+    "op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128": 1200,
+    "op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128": 1200,
+    "op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128": 1200,
+    "op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128": 1200,
+    "op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128": 1200,
+    "op.embedding/xl/fp16-v151936-d2048-t2048": 1200,
+    "op.fp8_act_quant/xl/fp8-m2048-k2048": 1200,
+    "op.fp8_act_quant/xl/fp8-m2048-k6144": 1200,
+    "op.fp8_linear/xl/fp8-m1-k2048-n12288": 1200,
+    "op.fp8_linear/xl/fp8-m1-k2048-n151936": 1200,
+    "op.fp8_linear/xl/fp8-m1-k2048-n4096": 1200,
+    "op.fp8_linear/xl/fp8-m1-k6144-n2048": 1200,
+    "op.fp8_linear/xl/fp8-m16-k2048-n12288": 1200,
+    "op.fp8_linear/xl/fp8-m16-k2048-n151936": 1200,
+    "op.fp8_linear/xl/fp8-m16-k6144-n2048": 1200,
+    "op.fp8_linear/xl/fp8-m2048-k2048-n12288": 1200,
+    "op.fp8_linear/xl/fp8-m2048-k2048-n2048": 1200,
+    "op.fp8_linear/xl/fp8-m2048-k2048-n4096": 1200,
+    "op.fp8_linear/xl/fp8-m2048-k6144-n2048": 1200,
+    "op.fp8_linear/xl/fp8-m512-k2048-n12288": 1200,
+    "op.fp8_linear/xl/fp8-m512-k6144-n2048": 1200,
+    "op.gemv/xl/fp16-k2048-n151936": 1200,
+    "op.linear/xl/fp16-m2048-k2048-n6144-bias0": 1200,
+    "op.rmsnorm_residual/xl/fp16-r2048-d2048": 1200,
+    "op.rope/xl/fp16-b1-h16-s2048-d128": 1200,
+    "op.swiglu/xl/fp16-r2048-i6144": 1200
+   },
+   "sampling_cap": "a qualification process above 300 s of wall time is the formal record (1 sample)",
+   "memory_map": {
+    "window_bytes": 8589934592,
+    "note": "the link-2 map, identical to the run-3 map except its image_sha256 field (same MEM_TOPOLOGY bytes, same connectivity groups) (explicit 8 GiB HBM_STRIPED allocation, MBG[0:31]); the run-3 heap capacity is 8 GiB - 4 KiB, above the 3 GiB live cap of the xl points (tools/r42/xl_memory_check.py reads it from the run-3 records)"
+   }
+  },
+  "derived_from": "evidence/r42/board/run3_registration/r3-s2-original-suite.json",
+  "derived_from_sha256": "1696ea1b9ce6d00d3c6a39a96477c46f6a5773dad22d8c49c1b65e46c35a4d77",
+  "run3_registration": {
+   "status": "registered-not-run",
+   "derived_from": "spec/r41/stage2/board/s2-original-suite.json",
+   "derived_from_sha256": "aae3c4de48fad32ae497a58309af9160a178f865fd2e59600a0c1a8ad9b0a8e1",
+   "generator": "tools/r41/run2_board/manifests.py",
+   "image_source_commit": "8d237223b9ab9cf6afc4228d6bc7149bf4a96086",
+   "source_scope": "frozen image source separately verified; runtime tree recorded by experiment.py",
+   "inherited_expected_observations": [
+    "113 configurations pass numerically (max_rel_err <= tol), evidence_level measured-board",
+    "device cycles per point recorded for the S2-01 cycles/wall-time report vs B40"
+   ],
+   "inherited_registration": {
+    "status": "registered-not-run",
+    "registered_utc": "2026-10-23",
+    "contract": "doc/r41_tasks_and_acceptance.md S2-01 (S2-04/S2-05 board items)",
+    "launch": "evidence/r41/stage2/board/launches/board_queue.sh",
+    "generator": "tools/performance_harness/stage2_board.py",
+    "expected_board_hours": 2.0,
+    "coverage": "spec/r40/suites/hbm.json (113 unique points) as existing.json + hbm-tier.json + large.json",
+    "order": "native tiny/small/medium, HBM tier, large (longest last)",
+    "sampling_rule": "plan.json measurement.long_device_tasks: qualification record (0 warm-up, 1 timed call); when every configuration of a group qualifies at <= 1 s, a formal record with 3 timed calls, else the qualification record is formal (1 timed call); anchors: 3 independent interleaved processes; borderline rechecks (3 more samples per arm, at most 2 blocks) only by a later registered judgement, never by repeating until significant",
+    "knobs": {
+     "TNCA_ACTIVE_CORES": "3",
+     "TNCA_TORCH_DEVICE": "native",
+     "TNCA_TRANSFER_POLICY": "resident"
+    },
+    "reference": "Stage 1 B40 board records of the same points and knobs (evidence/r41/stage1, evidence/r40/v3/R40-04.hbm/board_run_fe1b)"
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "xl",
+   "kind": "fpga",
+   "argv": [
+    "{python}",
+    "{home}/r42/reg/xl-cand4/xl_board_batch.py",
+    "--manifest",
+    "{home}/r42/reg/xl-cand4/xl-cand4.json",
+    "--batch",
+    "xl",
+    "--root",
+    "{root}",
+    "--out",
+    "{out}/xl",
+    "--python",
+    "{python}"
+   ],
+   "timeout_seconds": 259200,
+   "timing_boundary": "ArchBench protocol 2: cold call untimed; registered warm-up/timed steady calls; device-cycles-serial-grid and device-graph-makespan from first accepted launch to last device completion (MMIO common-clock endpoints); request-latency recorded, not ranked",
+   "cache_state": "fresh experiment-local Triton/Inductor/extension caches under {out}/caches; one ArchBench process per run",
+   "outputs": [
+    "{out}/xl/batch.json",
+    "{out}/xl/formal.jsonl"
+   ]
+  }
+ ],
+ "plan": "spec/r41/stage1/plan.json",
+ "plan_sha256": "6eb1a3d3d0a629ecf1db637689248177cbb1ea4382e3c5d62838ea5df90f8030",
+ "measurement": {
+  "long_device_tasks": {
+   "qualification_samples": 1,
+   "short_threshold_seconds": 1,
+   "short_timed_samples": 3,
+   "long_timed_samples": 1,
+   "anchor_stability_samples": 3
+  },
+  "host_latency": {
+   "warmup": 5,
+   "timed": 30,
+   "blocks": 3,
+   "order": "interleaved seeded A/B"
+  },
+  "borderline_device_recheck": {
+   "additional_samples_per_arm": 3,
+   "max_recheck_blocks": 2
+  },
+  "bootstrap": {
+   "resamples": 2000,
+   "seed": 20261020,
+   "alpha": 0.05
+  },
+  "overall_nonregression_budget": 0.05,
+  "report_point_regression_above": 0.05,
+  "confirmed_new_default_regression_block": 0.1
+ },
+ "suites": [
+  {
+   "path": "archbench/suites/xl.json",
+   "sha256": "42dd79b5939c72a8eb26deb4ff97d65dee84373deb7f23b97d10dbd060b4bd16"
+  }
+ ],
+ "board_batches": {
+  "xl": {
+   "sampling": "device-rule",
+   "configurations": [
+    {
+     "id": "model.fp8_decoder_decode/xl/fp8-b1-p2048-layers28",
+     "point": "model.fp8_decoder_decode/xl/fp8-b1-p2048-layers28",
+     "point_sha256": "31d06b57df86119b7227171310d82bc8052fc703034c073b4bf9796a5450a160",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "model.fp8_decoder_prefill/xl/fp8-b1-s2048-layers4",
+     "point": "model.fp8_decoder_prefill/xl/fp8-b1-s2048-layers4",
+     "point_sha256": "e6f3ab3429eb841d926b5c4682551f4724ac075c6ac866788bf084178ead3a21",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 5843
+    },
+    {
+     "id": "model.fp8_decoder_prefill/xl/fp8-b1-s512-layers28",
+     "point": "model.fp8_decoder_prefill/xl/fp8-b1-s512-layers28",
+     "point_sha256": "706a882afdc50e9f438812765aa8ce456820ec906c897fdf3f0af3dbec51d3f2",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 7911
+    },
+    {
+     "id": "model.fp8_layer_decode/xl/fp8-b1-p2048-layers1",
+     "point": "model.fp8_layer_decode/xl/fp8-b1-p2048-layers1",
+     "point_sha256": "154cebd2f54b4120f5dfd8edfc98cc0971068d3591a4d368c4364685054232b9",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "model.fp8_layer_prefill/xl/fp8-b1-s512-layers1",
+     "point": "model.fp8_layer_prefill/xl/fp8-b1-s512-layers1",
+     "point_sha256": "d0d6bc105d461851fd5e903bbc1219f8b763a53ab60aec1e03ace080626aac8d",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.argmax/xl/fp16-r16-v151936",
+     "point": "op.argmax/xl/fp16-r16-v151936",
+     "point_sha256": "177dbcda727575d007402b026732e324512ff6750ed4e7f7dc7de25f49cd9184",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128",
+     "point": "op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128",
+     "point_sha256": "919f0bc578929bfd3edb09a2cc8e17e3c157e803b71ca3d2e00af5ad4c389b2e",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128",
+     "point": "op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128",
+     "point_sha256": "fdbd8009cf7f7ba251aa06178a6088f67eccb6b3d87a220104a0b025efdbecfd",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128",
+     "point": "op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128",
+     "point_sha256": "f208cc72607767eae0713c3ca72ae0f45062e16d473964e9bcd29a9dc606e0dc",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128",
+     "point": "op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128",
+     "point_sha256": "d98d9b3e9982f2b6aebcb419f1b7e89b456e7a1b8c7b147991aef0bbf3c4de8b",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128",
+     "point": "op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128",
+     "point_sha256": "aac61a910b2acb27ef42a365fe430d42a43813ecc1ed1d0baaf3ae764dbc97c6",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.embedding/xl/fp16-v151936-d2048-t2048",
+     "point": "op.embedding/xl/fp16-v151936-d2048-t2048",
+     "point_sha256": "ee1fd5113fcf6150f4123973ea42b442f9a5f8d7470eb8f01071d291f9ac5e7f",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_act_quant/xl/fp8-m2048-k2048",
+     "point": "op.fp8_act_quant/xl/fp8-m2048-k2048",
+     "point_sha256": "8a2ec384ac3de2a4a14715b5e97852d3f6019a58a10a1fa80dae2c11926ac0f8",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_act_quant/xl/fp8-m2048-k6144",
+     "point": "op.fp8_act_quant/xl/fp8-m2048-k6144",
+     "point_sha256": "03133e5f67ae8b9c5db94576d49c53246f5d6d313c9c0c565718c75ef86f63c5",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m1-k2048-n12288",
+     "point": "op.fp8_linear/xl/fp8-m1-k2048-n12288",
+     "point_sha256": "15911313ef57875f40cc0fac4789603f01a76fc5d8315bff3990548e963c1fa2",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m1-k2048-n151936",
+     "point": "op.fp8_linear/xl/fp8-m1-k2048-n151936",
+     "point_sha256": "0203308e11757d663ae934bf8fb030485e177eca623fa4f8ec3e41c4baa2e0a0",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m1-k2048-n4096",
+     "point": "op.fp8_linear/xl/fp8-m1-k2048-n4096",
+     "point_sha256": "15da736bea87d9e3a743ad7c76fad926f38ea50d5ee3b9eadf09f5a9fd0038b7",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m1-k6144-n2048",
+     "point": "op.fp8_linear/xl/fp8-m1-k6144-n2048",
+     "point_sha256": "45a8f1faada427eccf968fdf4d01e1d98203eb3223f5ccb30c31d3cee97e7ada",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m16-k2048-n12288",
+     "point": "op.fp8_linear/xl/fp8-m16-k2048-n12288",
+     "point_sha256": "9ec66448679d1cfc90376d647695adf9681b0a633fab65370f519efb5372b0e7",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m16-k2048-n151936",
+     "point": "op.fp8_linear/xl/fp8-m16-k2048-n151936",
+     "point_sha256": "393aefe8d652e4b5964cf849ca1e38fb8edca53c13a3f71c3a95906eee5da93e",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m16-k6144-n2048",
+     "point": "op.fp8_linear/xl/fp8-m16-k6144-n2048",
+     "point_sha256": "c67f1591f965117c51068db4de405eb4e8cd403a13a1b7eb0e9dd3c9ed5c97fd",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m2048-k2048-n12288",
+     "point": "op.fp8_linear/xl/fp8-m2048-k2048-n12288",
+     "point_sha256": "22a5dce846e071c04fbd3edcadf613b27fbb2edb4731dde47dc70b64a98e0410",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m2048-k2048-n2048",
+     "point": "op.fp8_linear/xl/fp8-m2048-k2048-n2048",
+     "point_sha256": "b13e6a796e6dea3389bd9737c5bbce9473eaada75066613c82dbc132a12dc6fc",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m2048-k2048-n4096",
+     "point": "op.fp8_linear/xl/fp8-m2048-k2048-n4096",
+     "point_sha256": "9b3cfa8a19e9aff1fbf995ba8ccdc2ddb1355fd5a35a0ead830d5e0510e2fab7",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m2048-k6144-n2048",
+     "point": "op.fp8_linear/xl/fp8-m2048-k6144-n2048",
+     "point_sha256": "660d244e9261ca32d82dc40b89e6393d00a3e1b977169f6515ab004208012c83",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m512-k2048-n12288",
+     "point": "op.fp8_linear/xl/fp8-m512-k2048-n12288",
+     "point_sha256": "bfbfd2099bc44d5704025f9ad2e2a93860d169f66d0994ee0a6aaef9612d12bc",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.fp8_linear/xl/fp8-m512-k6144-n2048",
+     "point": "op.fp8_linear/xl/fp8-m512-k6144-n2048",
+     "point_sha256": "49ee5e8c31716478c815832a3fef42799f54f20dd94b3d6e3a1550802062dbf3",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.gemv/xl/fp16-k2048-n151936",
+     "point": "op.gemv/xl/fp16-k2048-n151936",
+     "point_sha256": "1515c5e68d528438da6a4cf12202ce9e593259cfc1ea426e3903a7eb8074fffb",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.linear/xl/fp16-m2048-k2048-n6144-bias0",
+     "point": "op.linear/xl/fp16-m2048-k2048-n6144-bias0",
+     "point_sha256": "3d50cb30e3e6d7d57030682ffa0857d79343d80543f334021428d249ca2bed81",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.rmsnorm_residual/xl/fp16-r2048-d2048",
+     "point": "op.rmsnorm_residual/xl/fp16-r2048-d2048",
+     "point_sha256": "0fee763e28d951843e6325cc3d4aff44483b83cc823ae7dd6fe291de38351511",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.rope/xl/fp16-b1-h16-s2048-d128",
+     "point": "op.rope/xl/fp16-b1-h16-s2048-d128",
+     "point_sha256": "9b1dc9aa7718bf1f42d3dec58ff805f482f792e7317a1f4f4c16493aab921cc0",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    },
+    {
+     "id": "op.swiglu/xl/fp16-r2048-i6144",
+     "point": "op.swiglu/xl/fp16-r2048-i6144",
+     "point_sha256": "b8f2e4d6541cf1a41d51518719cb1b6c057bbc3ffb0fcdc0a9882ca8cf561bb4",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     },
+     "timeout_seconds": 1200
+    }
+   ],
+   "coverage": {
+    "suite": "archbench/suites/xl.json",
+    "sha256": "42dd79b5939c72a8eb26deb4ff97d65dee84373deb7f23b97d10dbd060b4bd16"
+   }
+  }
+ }
+}

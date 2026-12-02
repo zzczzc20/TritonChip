@@ -11,6 +11,10 @@ from pathlib import Path
 # any reviewed image. R41 Stage 2 run 1: the 100 MHz routed image 30e79769...
 # (evidence/r41/stage2/run1), its raw reports and a counter capture after load
 # (tools/performance_harness/clock_qualify.py assembles and re-checks them).
+# R42 board4: the three-core link-2 image 7c148168... (evidence/r42/joint2/link2, request 135 MHz, DATA_CLK 135 MHz
+# in the xclbin metadata). The entry is bound to that one sha256 and that one frequency; the candidate-image checks
+# of validate_candidate_clock apply to it exactly as to the corrected run-3 candidate, with the frequency taken from
+# the entry's exact_hz instead of the literal 100 MHz.
 QUALIFICATIONS={
     'conditional-r40v2-20261018':dict(image_sha256=None,max_hz=91_000_000),
     'r41s2-run1-100mhz':dict(image_sha256='30e79769c128668ac8f1d0d9017f6ea8d22b8335b8fee18cbe374f4bdef4e5de',
@@ -18,7 +22,12 @@ QUALIFICATIONS={
     'r41-run2-100mhz-hbm441':dict(image_sha256='1bf769fdbfbeb93586be86561664d43e785af3a01a739d19a3882647132d2d13',
                                   max_hz=100_000_000,exact_hz=100_000_000),
     'r41-corrected-candidate-100mhz':dict(image_sha256=None,max_hz=100_000_000,exact_hz=100_000_000),
+    'r42-link2-135mhz':dict(image_sha256='7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0',
+                            max_hz=135_000_000,exact_hz=135_000_000),
 }
+# Qualifications reviewed as a complete candidate image (clock review, individual CDC review, placement audit and a
+# board counter capture after the load): validate_candidate_clock applies to each of them.
+CANDIDATE_QUALIFICATIONS=('r41-corrected-candidate-100mhz','r42-link2-135mhz')
 
 RUN2_RAW={
     'timing':'cd4c6254c960f5f368ea38f4a9e86b606747fba5d467fc4ac07c00f17971f577',
@@ -75,7 +84,11 @@ def validate_candidate_cdc(review_path,cdc_path,image_sha256):
     return review
 
 
-def validate_candidate_clock(data,path,image_sha256,files):
+def validate_candidate_clock(data,path,image_sha256,files,clock_hz=100_000_000):
+    # clock_hz is the exact_hz of the qualification being validated (default: the corrected run-3 candidate).
+    if type(clock_hz) is not int or clock_hz<=0 or clock_hz%1_000_000:
+        raise ValueError('candidate clock must be a positive whole number of MHz')
+    mhz=clock_hz//1_000_000
     def file(name):
         f=Path(files[name]['path']);return f if f.is_absolute() else path.parent/f
     review=json.loads(file('clock_review').read_text())
@@ -88,7 +101,7 @@ def validate_candidate_clock(data,path,image_sha256,files):
             raise ValueError('candidate clock review refers to different raw reports')
     clocks=review['clocks_mhz'];design=review['original_design_timing'];kernel=review['kernel_timing']
     route=review['route'];pulse=review['pulse_width_timing']
-    if (clocks['DATA_CLK']!=100 or kernel['wns']<0 or kernel['whs']<0 or kernel['setup_failing']
+    if (clocks['DATA_CLK']!=mhz or kernel['wns']<0 or kernel['whs']<0 or kernel['setup_failing']
             or kernel['hold_failing'] or design['whs']<0 or design['hold_failing']
             or pulse['wpws']<0 or pulse['tpws_failing'] or not route['routable']
             or route['fully_routed']!=route['routable'] or route['errors']!=0 or route['unrouted']):
@@ -119,8 +132,8 @@ def validate_candidate_clock(data,path,image_sha256,files):
         raise ValueError('candidate placement audit does not show three matching SLRs')
     capture=json.loads(file('board_clock').read_text());samples=capture.get('counter_samples',[])
     if (capture.get('image_sha256')!=image_sha256 or capture.get('loaded_xclbin_uuid')!=review['image_uuid']
-            or capture.get('clock_hz')!=100_000_000 or len(samples)!=3
-            or any(not x.get('frequencies_mhz') or x['frequencies_mhz'][0]!=100 for x in samples)):
+            or capture.get('clock_hz')!=clock_hz or len(samples)!=3
+            or any(not x.get('frequencies_mhz') or x['frequencies_mhz'][0]!=mhz for x in samples)):
         raise ValueError('candidate board counter capture differs')
 
 
@@ -135,7 +148,7 @@ def qualified_clock(path,image_sha256):
     if type(hz) is not int or not 0<hz<=rule['max_hz']:raise ValueError(f"conditional clock must be positive and <={rule['max_hz']//1_000_000} MHz")
     if rule.get('exact_hz') not in (None,hz):raise ValueError(f"this review qualifies exactly {rule['exact_hz']} Hz")
     run2=data.get('qualification')=='r41-run2-100mhz-hbm441'
-    candidate=data.get('qualification')=='r41-corrected-candidate-100mhz'
+    candidate=data.get('qualification') in CANDIDATE_QUALIFICATIONS
     if run2 and (data.get('setup_scope')!='kernel-clock' or data.get('original_design_setup_wns_ns')!=-0.045
                  or data.get('hbm_metadata_mhz')!=441 or data.get('setup_wns_ns')!=0.038
                  or data.get('hold_whs_ns')!=0.001 or data.get('pulse_width_wpws_ns')!=0.0):
@@ -166,7 +179,7 @@ def qualified_clock(path,image_sha256):
                 or capture.get('clock_hz')!=100_000_000 or len(samples)!=3
                 or any(not x.get('frequencies_mhz') or x['frequencies_mhz'][0]!=100 for x in samples)):
             raise ValueError('run-2 board clock capture is incomplete or mismatched')
-    if candidate:validate_candidate_clock(data,path,image_sha256,files)
+    if candidate:validate_candidate_clock(data,path,image_sha256,files,hz)
     return dict(clock_hz=hz,clock_policy=f'{hz}Hz-undivided-conditional',
                 clock_qualification=data['qualification'],
                 operating_clock_evidence_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),

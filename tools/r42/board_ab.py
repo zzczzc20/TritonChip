@@ -100,6 +100,15 @@ IMAGE_SHA, IMAGE_UUID, IMAGE, APPROVAL, HBM_MAP = (RUN3[k] for k in ('sha', 'uui
 HARNESS_DIR = RUN3['harness_dir']
 PYTHON = '{home}/tc_env/torchenv/bin/python'
 DEVICE = '0000:04:00.1'
+# The guard code a non-default image's run takes from the guard tree. The tree identity (TREE_DIRS) does not cover tools/ or
+# flow/, so the sha256 of each of these files is registered and checked on the host as well.
+GUARD_FILES = (
+    'tools/r41/run2_board/auto.py', 'tools/r41/run2_board/candidate_clock.py', 'tools/r41/run2_board/candidate_identity.py',
+    'tools/r41/run2_board/candidate_map.py', 'tools/r41/run2_board/stage.py', 'tools/r41/run2_postlink/check_run2.py',
+    'tools/performance_harness/launches/acceptance_queue.py', 'tools/performance_harness/experiment.py',
+    'tools/performance_harness/preflight_board_manifest.py', 'tools/performance_harness/clock_qualify.py',
+    'tools/tritonchip_fpga_harness/board_lease.py', 'flow/fpga/program.sh', 'flow/fpga/boards.sh',
+    'python/tnca/operating_clock.py', 'python/tnca/backends/u50.py')
 R3 = 'evidence/r42/board/run3_registration'
 R3_SHA = {'r3-s2-original-suite.json': '1696ea1b9ce6d00d3c6a39a96477c46f6a5773dad22d8c49c1b65e46c35a4d77',
           'r3-s2-identity.json': '1c15dbbc8563e0f1922634e791db3a6d6c41f81966a421efd4d639ccf649e7aa'}
@@ -358,11 +367,20 @@ def image_registration(repo, a, img, commit, registration):
         reason='the measured process imports tnca.operating_clock from its own tree (archbench/platforms/tnca.py), and the '
                'commit it derives from qualifies only 100 MHz images; everything else (compiler, archbench, spec, rtl, runtime) '
                'is byte-identical, so the compiled code is the same')
+    guard_files = {path: hashlib.sha256(subprocess.run(['git', '-C', str(repo), 'show', f'{guard}:{path}'], capture_output=True,
+                                                       check=True).stdout).hexdigest() for path in GUARD_FILES}
     registration['guard'] = dict(commit=guard, host_dir='{home}/r42/' + img['harness_dir'],
-                                 software_tree=commit_tree_identity(repo, guard),
+                                 software_tree=commit_tree_identity(repo, guard), files=guard_files,
                                  note='guard code (auto.py, acceptance_queue.py, clock_qualify.py, candidate_*, board_ab.py) is taken '
                                       'from this tree, not from the measured one')
-    registration['changes_against_run3'] = CHANGES + [
+    # the run-3 wording of two entries is not true for another image: replaced, not kept
+    kept = [c for c in CHANGES if not c.startswith(('board.memory_map.source and sources', 'identity manifest:'))]
+    registration['changes_against_run3'] = kept + [
+        'board.memory_map.source and sources: the staged map of the new image (same MEM_TOPOLOGY bytes and connectivity groups as the '
+        'run-3 map; only its image_sha256 field, hence its file sha256, differs) instead of the run-3 file',
+        'identity manifest: the `source` step (review of the frozen RTL image source archive, an R41 delivery check) and its two tool '
+        'sources are removed (the build-ledger record image_source.json replaces it as a hashed source); the three identity points '
+        'are unchanged; the clock step reads the new image\'s evidence',
         f'image: {img["title"]} image {img["sha"]} (UUID {img["uuid"]}) at {img["clock_mhz"]} MHz instead of the run-3 image: '
         'board.image / image_sha256 / image_uuid / clock_evidence / clock_hz / backend_args.xclbin / memory_map.source_sha256 / '
         'image_source / sources, and the identity manifest\'s clock step (clock_qualify.py of the guard tree with --clock-hz)',
@@ -472,6 +490,7 @@ def register(a):
                                    equals=len(xl['points']))
     if img['name'] != RUN3['name']:
         queue['harness']['software_tree'] = registration['guard']['software_tree']
+        queue['harness']['files'] = registration['guard']['files']
     (out/'queue.json').write_text(json.dumps(queue, indent=1) + '\n')
     print(json.dumps(dict(registered=str(out), software_tree=registration['software']['software_tree'],
                           commit=commit, manifests=manifests), indent=1))
@@ -572,6 +591,9 @@ def verify(reg_dir, home):
     harness_tree = tree_identity(harness)
     if queue['harness'].get('software_tree') not in (None, harness_tree):
         raise ValueError(f'staged guard tree {harness_tree} is not the registered guard tree')
+    for item, digest in (queue['harness'].get('files') or {}).items():
+        if item not in GUARD_FILES or not (harness/item).is_file() or sha(harness/item) != digest:
+            raise ValueError('staged guard file is not the registered one: ' + item)
     needed = ['tools/r41/run2_board/auto.py', 'tools/performance_harness/launches/acceptance_queue.py',
               'tools/performance_harness/preflight_board_manifest.py', 'flow/fpga/program.sh']
     if spec['capture_after_load']:

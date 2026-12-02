@@ -1,0 +1,10 @@
+schema tnca-r40-actual-core-placement/1
+checkpoint /home/vivado/r42link2/link2_135_aggr/xo/tmp/link/vivado/vpl/prj/prj.runs/impl_1/level0_wrapper_postroute_physopt.dcp
+core 0 primitive_count 383031 placed 382510 unplaced 0 excluded_constants 521 actual_slrs {SLR0} expected SLR0 pass 1
+core 1 primitive_count 383000 placed 382481 unplaced 0 excluded_constants 519 actual_slrs {SLR1} expected SLR1 pass 1
+core 2 primitive_count 381931 placed 381411 unplaced 0 excluded_constants 520 actual_slrs {SLR2} expected SLR2 pass 1
+local_tmu 0 primitive_count 10893 placed 10889 unplaced 0 actual_slrs {SLR0} expected SLR0 pass 1
+local_tmu 1 primitive_count 10893 placed 10889 unplaced 0 actual_slrs {SLR1} expected SLR1 pass 1
+local_tmu 2 primitive_count 10893 placed 10889 unplaced 0 actual_slrs {SLR2} expected SLR2 pass 1
+local_tmu_replica_count 3
+failing_cores {}

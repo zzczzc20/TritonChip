@@ -13,6 +13,18 @@ and then the geometric mean is labelled as covering the common passing points on
 
 When --old is the run-3 archive its medians are also checked against
 evidence/r41/hbm_bw/g4/run3/board/original113_comparison.json (`new_cycles`).
+
+Two modes:
+
+  default       both runs must have the same qualified clock; the ratio is in cycles (= in device time, same clock).
+                A run with another clock is refused.
+  --cross-image the two runs are of two different registered images with different clocks (for example the R41 run-3
+                image at 100 MHz and the R42 link-2 image at 135 MHz). Device time = cycles / clock_hz of that side's
+                own record (checked against that side's batch board clock), and per point
+                    new_over_old = (new_cycles / new_clock_hz) / (old_cycles / old_clock_hz)
+                (speedup = old over new). Rows then also carry old_seconds, new_seconds and both clocks. Refused when the
+                two sides ran the same image (use the default mode) and when a point's clock differs from its side's
+                batch clock. Same-clock output is unchanged.
 """
 import argparse
 import collections
@@ -89,6 +101,8 @@ def main():
     ap.add_argument('--new', type=Path, required=True)
     ap.add_argument('--out', type=Path)
     ap.add_argument('--threshold', type=float, default=0.02)
+    ap.add_argument('--cross-image', action='store_true',
+                    help='compare two different registered images in device time (cycles / clock_hz); see the module docstring')
     a = ap.parse_args()
     old, new = read_side(a.old), read_side(a.new)
     notes = []
@@ -98,8 +112,20 @@ def main():
         if mismatch or len(ref) != len(old['points']):
             raise SystemExit(f'run-3 records disagree with original113_comparison.json: {mismatch[:5]}')
         notes.append('old medians equal original113_comparison.json new_cycles for all 113 points')
-    if old['clock_hz'] != new['clock_hz']:
-        raise SystemExit('the two runs have different clocks; cycles are not comparable as device time')
+    cross = a.cross_image
+    if cross:
+        if old['image_sha256'] == new['image_sha256']:
+            raise SystemExit('--cross-image compares two different images, but both sides ran the same image: drop the flag')
+        for tag, side in (('old', old), ('new', new)):
+            if type(side['clock_hz']) is not int or side['clock_hz'] <= 0:
+                raise SystemExit(f'{tag} side: the batch board clock_hz is not a positive integer')
+            odd = sorted(p for p, r in side['points'].items() if r['clock_hz'] != side['clock_hz'])
+            if odd:
+                raise SystemExit(f"{tag} side: the clock of {odd[:3]} differs from its batch board clock {side['clock_hz']} Hz")
+        notes.append('cross-image: device time = cycles / clock_hz of each side (old %d Hz, new %d Hz)' % (old['clock_hz'], new['clock_hz']))
+    elif old['clock_hz'] != new['clock_hz']:
+        raise SystemExit('the two runs have different clocks; cycles are not comparable as device time '
+                         '(for two different registered images use --cross-image)')
     rows, problems = [], []
     for point in sorted(set(old['points']) | set(new['points'])):
         o, n = old['points'].get(point), new['points'].get(point)
@@ -115,13 +141,18 @@ def main():
             problems.append(dict(point=point, problem='not a passing record in ' + '+'.join(bad)))
             continue
         spread = lambda r: (max(r['samples'])-min(r['samples']))/r['cycles'] if len(r['samples']) > 1 else None
-        rows.append(dict(point=point, point_sha256=o['point_sha256'], family=o['family'], tier=o['tier'],
+        row = dict(point=point, point_sha256=o['point_sha256'], family=o['family'], tier=o['tier'],
                          old_cycles=o['cycles'], new_cycles=n['cycles'], new_over_old=n['cycles']/o['cycles'],
                          old_samples=o['samples'], new_samples=n['samples'],
                          old_spread=spread(o), new_spread=spread(n),
                          same_artifacts=o['artifacts'] == n['artifacts'],
                          old_launches=o['launches'], new_launches=n['launches'],
-                         old_max_rel_err=o['max_rel_err'], new_max_rel_err=n['max_rel_err'], tol=n['tol']))
+                         old_max_rel_err=o['max_rel_err'], new_max_rel_err=n['max_rel_err'], tol=n['tol'])
+        if cross:
+            row.update(old_clock_hz=o['clock_hz'], new_clock_hz=n['clock_hz'],
+                       old_seconds=o['cycles']/o['clock_hz'], new_seconds=n['cycles']/n['clock_hz'])
+            row['new_over_old'] = row['new_seconds']/row['old_seconds']
+        rows.append(row)
 
     def group(key):
         g = collections.defaultdict(list)
@@ -136,7 +167,9 @@ def main():
     spreads = [s for r in rows for s in (r['old_spread'], r['new_spread']) if s is not None]
     complete = (not problems and len(rows) == 113 and old['batch_status'] == new['batch_status'] == 'complete')
     summary = dict(
-        schema='r42-board-original113-comparison/1', domain='board (U280), device-cycles-serial-grid',
+        schema='r42-board-original113-comparison/1',
+        domain=('board (U280), device-cycles-serial-grid' if not cross else
+                'board (U280), device-cycles-serial-grid per side; compared in device time = cycles / clock_hz of each side'),
         scope='complete: all 113 points pass on both sides' if complete else
               'INCOMPLETE: geometric means cover only the points that pass on both sides; see problems',
         old={k: v for k, v in old.items() if k != 'points'}, new={k: v for k, v in new.items() if k != 'points'},
@@ -158,11 +191,17 @@ def main():
                                          max=max(spreads, default=None),
                                          meaning='(max-min)/median of the 3 samples of one formal record'),
         by_tier=group('tier'), by_family=group('family'), rows=rows)
+    if cross:
+        summary.update(comparison_mode='cross-image: ratio of device times (cycles / clock_hz per side)',
+                       old_clock_hz=old['clock_hz'], new_clock_hz=new['clock_hz'],
+                       old_total_seconds=sum(r['old_seconds'] for r in rows), new_total_seconds=sum(r['new_seconds'] for r in rows))
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(summary, indent=1) + '\n')
     print(summary['scope'])
     print(f"old tree {old['software_tree']}  new tree {new['software_tree']}  same image {summary['same_image']}")
+    if cross:
+        print(f"cross-image, device time: old {old['clock_hz']} Hz, new {new['clock_hz']} Hz")
     print(f"points compared {len(rows)}  problems {len(problems)}")
     if ratios:
         print(f"geomean new/old {summary['geomean_new_over_old']:.4f}  median {summary['median_new_over_old']:.4f}  "

@@ -34,3 +34,13 @@ Finished (all local or x86; nothing touched thor, GB10, the FPGA host or the car
   `tools/r42/test_board4.py` (23 tests), `tools/r42/board4_stage.sh`, `tools/r42/board4_clock.py`.
 - C4 = `R42-board4-sw` (44070eb0 + python/tnca/operating_clock.py only), local ref, pushed with the final report.
 Next: final registrations ab-int4 / xl-cand4 (local, untracked), final report.
+
+## 2026-12-02 07:45 UTC -- final
+- Pushed: `origin/R42-board4` (guard commit `01a2b256870c086ecf510546270bc53b4158d8cf`; later commits change only tests and this file)
+  and `origin/R42-board4-sw` = C4 `d91b692f8e7542cae3b26c6385f3985145844f2c` (44070eb0 + python/tnca/operating_clock.py only).
+- Local, untracked, not pushed (the lead commits them just before the launch): `spec/r42/board/ab-int4/` and `spec/r42/board/xl-cand4/`
+  in this worktree (`/home/ubuntu/r42-wt/board4`), registered on C4 with `--derived-from 44070eb0 --guard-commit 01a2b256`.
+- Tests: `python3 -m unittest tools/r42/test_board4.py` 24 tests OK (with `R42_LINK2_XCLBIN` set to a local copy of the xclbin; 19 without,
+  the end-to-end ones skip); `tools/r41/run2_board/test_*.py` all OK; `tools/performance_harness` tests: same failing sets as at the
+  base commit `1e89a8a9` (missing evidence files in the sparse checkout), see the report.
+- x86: no job running; no PIDs of mine alive. Nothing under `~` except `~/r42link2/board4_*` was written.

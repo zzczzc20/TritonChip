@@ -511,6 +511,18 @@ class Link2CheckOnly(unittest.TestCase):
         self.assertEqual(events[1]['returncode'], 0)
         self.assertEqual(json.loads(events[1]['stdout'])['status'], 'prepared-only')
 
+    def test_xl_registration_check_only(self):
+        with patch('sys.stdout', new=io.StringIO()):
+            board_ab.register(argparse.Namespace(name='t-xl4', commit=self.c4, src_dir='src_int4', knob=[], suite='xl', only=[], of=None,
+                                                 image='r42-link2', derived_from='44070eb0', guard_commit=self.guard,
+                                                 spec_root=self.reg.parent))
+        self.reg = self.reg.parent/'t-xl4'
+        result = self.check_only()
+        self.assertEqual((result['status'], result['card_access']), ('prepared-only', False))
+        queue = json.loads((self.reg/'queue.json').read_text())
+        self.assertEqual(queue['suite_batch'], 'xl')
+        self.assertEqual(queue['checks'][-1]['equals'], 32)
+
     def test_refusals_before_any_card_access(self):
         self.approval.write_text(json.dumps(dict(status='pending', image_sha256=LINK2_SHA, image_uuid=LINK2_UUID, author_decision=None)))
         with self.assertRaisesRegex(ValueError, 'approval record'):

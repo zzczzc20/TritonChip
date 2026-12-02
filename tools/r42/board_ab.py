@@ -185,12 +185,21 @@ def commit_tree_identity(repo, commit):
         return tree_identity(tmp)
 
 
-def link2_wording(name, kind, suite):
+def subset_subject(subset, kind):
+    """Subject of the hypothesis of a one-point repeat of the original suite."""
+    ids = [p['id'] for p in subset['points']]
+    if kind == 'identity':
+        return f'three identity points (before the repeat of {len(ids)} original ArchBench point{"s" if len(ids) != 1 else ""}'
+    return f'{len(ids)} original ArchBench point{"s" if len(ids) != 1 else ""} {ids} (a repeat that completes {subset["of"]}'
+
+
+def link2_wording(name, kind, suite, subset=None):
     """Hypothesis and expectations of a link-2 registration (the run-3 wording above is not true for it)."""
-    subject = {('original', 'identity'): 'three identity points (before the 113 original ArchBench points',
-               ('original', 'suite'): '113 original ArchBench points (full suite',
-               ('xl', 'identity'): 'three identity points (before the xl suite',
-               ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
+    subject = subset_subject(subset, kind) if subset else {
+        ('original', 'identity'): 'three identity points (before the 113 original ArchBench points',
+        ('original', 'suite'): '113 original ArchBench points (full suite',
+        ('xl', 'identity'): 'three identity points (before the xl suite',
+        ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
     return dict(
         hypothesis=(f'R42 {name}: the same compiled code as the round-3 candidate (profile core-vrf-sync-v5-x8-g2c4-dp, default '
                     f'knobs) on the R42 link-2 image at its qualified 135 MHz: the {subject}) pass their numerical and '
@@ -236,15 +245,16 @@ def retarget(spec, img, kind):
             spec['sources'].append(script)
 
 
-def derive(old, name, kind, knobs, registration, suite='original', xl=None, img=RUN3):
+def derive(old, name, kind, knobs, registration, suite='original', xl=None, img=RUN3, subset=None):
     spec = copy.deepcopy(old)
     old_manifest = f'spec/r41/run3/board/{old["id"]}.json'
     new_manifest = f'{{home}}/r42/reg/{name}/{name}{"-identity" if kind == "identity" else ""}.json'
     spec['id'] = name + ('-identity' if kind == 'identity' else '')
-    subject = {('original', 'identity'): '113 original ArchBench points (three identity points first',
-               ('original', 'suite'): '113 original ArchBench points (full suite',
-               ('xl', 'identity'): 'three run-3 identity points (before the xl suite',
-               ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
+    subject = subset_subject(subset, kind) if subset else {
+        ('original', 'identity'): '113 original ArchBench points (three identity points first',
+        ('original', 'suite'): '113 original ArchBench points (full suite',
+        ('xl', 'identity'): 'three run-3 identity points (before the xl suite',
+        ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
     spec['hypothesis'] = (f'R42 {name}: the {subject}) pass their '
                           f'numerical and structural checks on the {img["title"]} image with the registered software '
                           f'tree, and give its serial-grid device cycles at {img["clock_mhz"]} MHz.')
@@ -266,7 +276,7 @@ def derive(old, name, kind, knobs, registration, suite='original', xl=None, img=
         'every registered configuration completes with its numerical and structural checks passing',
         'the experiment records the observed image, clock, software tree and raw results']
     if img['name'] != RUN3['name']:
-        spec.update(link2_wording(name, kind, suite))
+        spec.update(link2_wording(name, kind, suite, subset))
     spec['board']['memory_map']['source'] = img['hbm_map']
     spec['board']['load_policy'] = (f'approved {img["policy"]}; loaded only by tools/r42/board_ab.py after 15 consecutive '
                                     'idle minutes through program.sh --check/--go; every FPGA step checks identity')
@@ -291,6 +301,8 @@ def derive(old, name, kind, knobs, registration, suite='original', xl=None, img=
         retarget(spec, img, kind)
     if suite == 'xl' and kind == 'suite':
         xl_manifest(spec, name, new_manifest, knobs, xl)
+    if subset and kind == 'suite':
+        original_subset_manifest(spec, subset, knobs)
     text = json.dumps({k: v for k, v in spec.items() if k != 'registration'})
     if 'spec/r41/run3' in text or 'candidate_source' in text:
         raise SystemExit('a run-3 path survived the derivation')
@@ -300,6 +312,40 @@ def derive(old, name, kind, knobs, registration, suite='original', xl=None, img=
                                 derived_from_sha256=R3_SHA[old['id']+'.json'],
                                 run3_registration=old['registration'])
     return spec
+
+
+def original_subset(repo, commit, only):
+    """The registered original-suite points named by --only, read from the frozen suite files of COMMIT (each file's sha256
+    must be the one registered in the run-3 manifest). Order: the registered batch order."""
+    base = json.loads((repo/R3/'r3-s2-original-suite.json').read_text())
+    points = {}
+    for expansion in base['board_batches']['original']['expand']:
+        if expansion.get('prefix'):
+            raise SystemExit('unexpected prefix in the registered expansion')
+        text = subprocess.run(['git', '-C', str(repo), 'show', f'{commit}:{expansion["suite"]}'], capture_output=True,
+                              check=True).stdout
+        if hashlib.sha256(text).hexdigest() != expansion['sha256']:
+            raise SystemExit(f'{expansion["suite"]} of {commit} is not the registered frozen suite file')
+        for point in json.loads(text)['points']:
+            if point['id'] in points:
+                raise SystemExit(f'point {point["id"]} is defined twice in the registered expansion')
+            points[point['id']] = dict(id=point['id'], sha256=point['sha256'], suite=expansion['suite'],
+                                       suite_sha256=expansion['sha256'])
+    unknown = sorted(set(only) - set(points))
+    if unknown or len(set(only)) != len(only):
+        raise SystemExit(f'--only names points that are not in the registered original suite (or twice): {unknown or only}')
+    return [points[i] for i in points if i in set(only)]
+
+
+def original_subset_manifest(spec, subset, knobs):
+    """The derived suite manifest of the original suite reduced to the subset's points: the batch lists them as explicit
+    configurations (same knobs, same device-rule sampling, same steps and process timeout) and carries no `coverage`, the only
+    check a subset skips; board_batch.py still compares every point definition sha256 with the frozen suite files in `suites`."""
+    batch = spec['board_batches']
+    if list(batch) != ['original'] or batch['original'].get('sampling') != 'device-rule' or 'configurations' in batch['original']:
+        raise SystemExit('unexpected run-3 suite manifest')
+    batch['original'] = dict(sampling='device-rule', configurations=[
+        dict(id=p['id'], point=p['id'], point_sha256=p['sha256'], knobs=dict(RUN3_KNOBS, **knobs)) for p in subset['points']])
 
 
 def xl_timeout(point):
@@ -418,8 +464,11 @@ def register(a):
         if sha(repo/R3/f) != digest:
             raise SystemExit('run-3 registration copy changed: ' + f)
     xl = None
-    if a.only and (a.suite != 'xl' or not a.of):
-        raise SystemExit('--only needs --suite xl and --of NAME')
+    if a.only and not a.of:
+        raise SystemExit('--only needs --of NAME')
+    subset = None
+    if a.suite == 'original' and a.only:
+        subset = dict(of=a.of, points=original_subset(repo, commit, a.only))
     if a.suite == 'xl':
         text = subprocess.run(['git', '-C', str(repo), 'show', f'{commit}:{XL_SUITE}'], capture_output=True,
                               check=True).stdout
@@ -472,10 +521,24 @@ def register(a):
                 'points (tools/r42/xl_memory_check.py reads it from the run-3 records)'))
         registration['sampling'] = (registration['sampling'] + '; xl: additionally the qualification record is the only '
                                     f'formal record when its process took more than {XL_CAP_SECONDS} s of wall time')
+    if subset:
+        ids = [p['id'] for p in subset['points']]
+        registration['changes_against_run3'] = registration['changes_against_run3'] + [
+            f"board_batches.original: only the point(s) {ids} as explicit configurations (a repeat that completes {subset['of']}: "
+            "their only attempt there ended without any measurement because another user loaded a different image); the knobs, the "
+            "device-rule sampling, the step and the process timeout are those of the full suite; `coverage` is omitted for this subset "
+            "(board_batch.py checks full coverage of the suite file only when it is given); the frozen suite files (`suites`) and every "
+            "point definition sha256 are still registered and checked",
+            f"hypothesis: the subset wording (the point(s) {ids} only)"]
+        registration['subset'] = dict(
+            of=subset['of'], suite='original', points=ids, point_sha256={p['id']: p['sha256'] for p in subset['points']},
+            source_suite_files={p['id']: dict(path=p['suite'], sha256=p['suite_sha256']) for p in subset['points']},
+            coverage='omitted for the subset', runner='board_batch.py of the measured tree, unchanged (no wrapper: the full-suite '
+            'process timeout applies, as in the run this repeat completes)')
     out.mkdir(parents=True)
     manifests = {}
     for kind, source in (('identity', 'r3-s2-identity.json'), ('suite', 'r3-s2-original-suite.json')):
-        spec = derive(json.loads((repo/R3/source).read_text()), name, kind, knobs, registration, a.suite, xl, img)
+        spec = derive(json.loads((repo/R3/source).read_text()), name, kind, knobs, registration, a.suite, xl, img, subset)
         path = out/(spec['id'] + '.json')
         path.write_text(json.dumps(spec, indent=1) + '\n')
         manifests[kind] = dict(file=path.name, id=spec['id'], sha256=sha(path))
@@ -494,6 +557,9 @@ def register(a):
         queue['files'] = {XL_WRAPPER: sha(out/XL_WRAPPER)}
         queue['checks'][-1] = dict(manifest='suite', path=f'{XL_BATCH}/batch.json', field=['configurations'],
                                    equals=len(xl['points']))
+    if subset:
+        queue['checks'][-1] = dict(manifest='suite', path='original/batch.json', field=['configurations'],
+                                   equals=len(subset['points']))
     if img['name'] != RUN3['name']:
         queue['harness']['software_tree'] = registration['guard']['software_tree']
         queue['harness']['files'] = registration['guard']['files']
@@ -782,7 +848,7 @@ def main():
     r.add_argument('--suite', choices=('original', 'xl'), default='original',
                    help='the 113 original points (default) or the points of archbench/suites/xl.json of COMMIT')
     r.add_argument('--only', action='append', default=[],
-                   help='xl suite only: register just this point id (repeatable). A repeat of points whose only attempt '
+                   help='register just this point id (repeatable; the xl suite or the original suite). A repeat of points whose only attempt '
                         'in an earlier registration (--of NAME) ended without a measurement because the card changed hands')
     r.add_argument('--of', default=None, help='with --only: the earlier registration NAME this repeat completes')
     r.add_argument('--image', choices=sorted(IMAGES), default=DEFAULT_IMAGE,

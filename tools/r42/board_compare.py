@@ -25,6 +25,14 @@ Two modes:
                 (speedup = old over new). Rows then also carry old_seconds, new_seconds and both clocks. Refused when the
                 two sides ran the same image (use the default mode) and when a point's clock differs from its side's
                 batch clock. Same-clock output is unchanged.
+
+--new-repeat RECORDS (repeatable; works in both modes) merges the formal records of a one-point repeat registration
+(`board_ab.py register --suite original --only POINT --of NAME`) into the --new side. A point that has no formal record in
+--new (the batch lists it as failed or missing, or its formal record does not pass) takes the row of the repeat; the merged
+points are labelled in the output (`new.repeats`, `new.replaced_failures`, `new_from_repeat` on their rows). Refused: a repeat
+that is not of the same image, clock, clock evidence, backend arguments, software tree and knobs as --new; a repeat that
+registers a configuration the --new run does not have; a point that already has a passing formal record in --new (it is never
+replaced); a point that --new neither lists as failed/missing nor records as failing. Without the flag nothing changes.
 """
 import argparse
 import collections
@@ -49,13 +57,14 @@ def geo(xs):
 def read_side(path):
     """{relative name: bytes} of formal.jsonl and batch.json of the suite batch."""
     path = Path(path)
-    found = {}
+    found, queue_id = {}, None
     if path.is_dir():
         for name in ('formal.jsonl', 'batch.json'):
             hits = sorted(path.glob(f'**/original/{name}'))
             if len(hits) != 1:
                 raise SystemExit(f'{path}: expected one original/{name}, found {len(hits)}')
             found[name] = hits[0].read_bytes()
+            queue_id = hits[0].parts[-3]
         digest = None
     else:
         with tarfile.open(path) as tar:
@@ -65,6 +74,7 @@ def read_side(path):
                         if name in found:
                             raise SystemExit(f'{path}: more than one original/{name}')
                         found[name] = tar.extractfile(member).read()
+                        queue_id = member.name.split('/')[-3]
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if set(found) != {'formal.jsonl', 'batch.json'}:
         raise SystemExit(f'{path}: no original/formal.jsonl + batch.json')
@@ -92,7 +102,54 @@ def read_side(path):
                 configurations=batch['configurations'], failed_configurations=batch['failed_configurations'],
                 missing_formal=batch['missing_formal'], software_tree=batch['software_tree'],
                 image_sha256=batch['board']['image_sha256'], clock_hz=batch['board']['clock_hz'],
-                board_wall_seconds=batch.get('board_wall_seconds'), points=points)
+                board_wall_seconds=batch.get('board_wall_seconds'), points=points,
+                _queue_id=queue_id, _batch=batch)
+
+
+def passing(r):
+    """The test board_compare applies to a formal record on either side."""
+    return not (r['status'] != 'pass' or r['fallbacks'] or r['max_rel_err'] is None or r['max_rel_err'] > r['tol'])
+
+
+def merge_repeats(new, paths):
+    """Merge the formal records of one-point repeat registrations into the --new side (see the module docstring)."""
+    batch = new['_batch']
+    registered = set(batch['formal'])
+    unmeasured = set(batch['failed_configurations']) | set(batch['missing_formal'])
+    main_knobs = {json.dumps(p['knobs'], sort_keys=True) for p in new['points'].values()}
+    identity = lambda side: (side['clock_hz'], side['image_sha256'], side['software_tree'],
+                             side['_batch']['board'].get('clock_evidence_sha256'), side['_batch']['board'].get('backend_args'),
+                             side['_batch']['board'].get('memory_map'), side['_batch']['board'].get('backend'))
+    new['repeats'], taken_all = [], []
+    for path in paths:
+        rep = read_side(path)
+        if identity(rep) != identity(new):
+            raise SystemExit(f'{path}: a repeat must share image, clock, clock evidence, backend arguments, memory map and '
+                             'software tree with the --new side')
+        outside = sorted(set(rep['_batch']['formal']) - registered)
+        if outside:
+            raise SystemExit(f'{path}: registers configurations the --new run does not have: {outside[:3]}')
+        taken = []
+        for point, row in rep['points'].items():
+            if json.dumps(row['knobs'], sort_keys=True) not in main_knobs or len(main_knobs) != 1:
+                raise SystemExit(f'{path}: {point} was run with other knobs than the --new run')
+            if point in taken_all:
+                raise SystemExit(f'{path}: {point} is also taken from an earlier repeat')
+            have = new['points'].get(point)
+            if have is not None and passing(have):
+                raise SystemExit(f'{path}: {point} already has a passing formal record in the --new run; it is never replaced')
+            if have is None and point not in unmeasured:
+                raise SystemExit(f'{path}: {point} is neither failed nor missing in the --new run')
+            new.setdefault('replaced_failures', {})[point] = dict(
+                listed_failed_or_missing=point in unmeasured,
+                formal_record=None if have is None else dict(status=have['status'], fallbacks=have['fallbacks'],
+                                                             max_rel_err=have['max_rel_err'], tol=have['tol']))
+            new['points'][point] = dict(row, from_repeat=rep['_queue_id'])
+            taken.append(point)
+            taken_all.append(point)
+        new['repeats'].append(dict(path=str(path), queue_id=rep['_queue_id'], archive_sha256=rep['archive_sha256'],
+                                   batch_status=rep['batch_status'], configurations=rep['configurations'],
+                                   failed_configurations=rep['failed_configurations'], points_taken=taken))
 
 
 def main():
@@ -101,6 +158,10 @@ def main():
     ap.add_argument('--new', type=Path, required=True)
     ap.add_argument('--out', type=Path)
     ap.add_argument('--threshold', type=float, default=0.02)
+    ap.add_argument('--new-repeat', type=Path, action='append', default=[],
+                    help='records of a one-point repeat registration (`board_ab.py register --suite original --only POINT --of NAME`) '
+                         'of the --new side: its formal record replaces a point that has none (or a failing one) in --new; see the '
+                         'module docstring for what is refused')
     ap.add_argument('--cross-image', action='store_true',
                     help='compare two different registered images in device time (cycles / clock_hz); see the module docstring')
     a = ap.parse_args()
@@ -113,6 +174,8 @@ def main():
             raise SystemExit(f'run-3 records disagree with original113_comparison.json: {mismatch[:5]}')
         notes.append('old medians equal original113_comparison.json new_cycles for all 113 points')
     cross = a.cross_image
+    if a.new_repeat:
+        merge_repeats(new, a.new_repeat)
     if cross:
         if old['image_sha256'] == new['image_sha256']:
             raise SystemExit('--cross-image compares two different images, but both sides ran the same image: drop the flag')
@@ -148,6 +211,8 @@ def main():
                          same_artifacts=o['artifacts'] == n['artifacts'],
                          old_launches=o['launches'], new_launches=n['launches'],
                          old_max_rel_err=o['max_rel_err'], new_max_rel_err=n['max_rel_err'], tol=n['tol'])
+        if n.get('from_repeat'):
+            row['new_from_repeat'] = n['from_repeat']
         if cross:
             row.update(old_clock_hz=o['clock_hz'], new_clock_hz=n['clock_hz'],
                        old_seconds=o['cycles']/o['clock_hz'], new_seconds=n['cycles']/n['clock_hz'])
@@ -165,14 +230,18 @@ def main():
     same = [r for r in rows if r['same_artifacts']]
     changed = [r for r in rows if not r['same_artifacts']]
     spreads = [s for r in rows for s in (r['old_spread'], r['new_spread']) if s is not None]
-    complete = (not problems and len(rows) == 113 and old['batch_status'] == new['batch_status'] == 'complete')
+    new_complete = new['batch_status'] == 'complete' or (
+        bool(new.get('repeats')) and all(r['batch_status'] == 'complete' for r in new['repeats']))
+    complete = (not problems and len(rows) == 113 and old['batch_status'] == 'complete' and new_complete)
     summary = dict(
         schema='r42-board-original113-comparison/1',
         domain=('board (U280), device-cycles-serial-grid' if not cross else
                 'board (U280), device-cycles-serial-grid per side; compared in device time = cycles / clock_hz of each side'),
-        scope='complete: all 113 points pass on both sides' if complete else
+        scope=('complete: all 113 points pass on both sides' + ('; %d of them from a repeat registration (labelled in new.repeats)'
+               % sum(len(r['points_taken']) for r in new['repeats']) if new.get('repeats') else '')) if complete else
               'INCOMPLETE: geometric means cover only the points that pass on both sides; see problems',
-        old={k: v for k, v in old.items() if k != 'points'}, new={k: v for k, v in new.items() if k != 'points'},
+        old={k: v for k, v in old.items() if k not in ('points', '_queue_id', '_batch')},
+        new={k: v for k, v in new.items() if k not in ('points', '_queue_id', '_batch')},
         same_image=old['image_sha256'] == new['image_sha256'], same_software_tree=old['software_tree'] == new['software_tree'],
         knobs_old=sorted({json.dumps(p['knobs'], sort_keys=True) for p in old['points'].values()}),
         knobs_new=sorted({json.dumps(p['knobs'], sort_keys=True) for p in new['points'].values()}),

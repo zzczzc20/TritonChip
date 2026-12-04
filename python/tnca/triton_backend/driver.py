@@ -76,6 +76,10 @@ class _Sessions:
     @classmethod
     def get(cls, profile):
         from tnca.runtime import Session
+        # TNCA_SESSION_PROFILE names the machine when it is not the profile the kernels are compiled
+        # for: an image with added capabilities that executes their artifacts (spec/r1_profiles.json,
+        # `executes_artifacts_of`; Session.load checks each artifact against it).
+        profile = os.environ.get('TNCA_SESSION_PROFILE') or profile
         backend, kwargs = backend_choice()
         key = (profile, backend, json.dumps(kwargs, sort_keys=True),
                os.environ.get('TNCA_ACTIVE_CORES'))

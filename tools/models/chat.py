@@ -16,6 +16,13 @@ W8A8 route is an independent teacher-forced reference, never a device fallback.
 import time
 _MODULE_STARTED = time.perf_counter()
 
+if __name__ == '__main__':
+    import os as _os
+    import sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import hash_seed
+    hash_seed.pin()  # replaces this process unless string hashing is already fixed
+
 import argparse
 import gc
 import json
@@ -34,6 +41,12 @@ from chat_timing import (compiler_delta, compiler_snapshot, finalize_user_visibl
 
 
 CORE_PORT_BYTES_PER_SECOND = 2_400_000_000
+BUCKET_LADDER = (64, 128, 256, 512, 1024, 2048, 4096, 8192)
+# Where the device EOS guard and its early stop have been run against the
+# card: the author's profile (2026-10-31) and the harness's board variant of
+# it (2026-11-24, Qwen3-VL fact prompt: one decode step executed of twelve
+# requested, same answer).
+EOS_MEASURED_PROFILES = ('core-vrf-sync-v5-x8-g2c4-dp', 'core-vrf-sync-v5-x8-g2c4-dp-board')
 CORE_PORT_SOURCE = "doc/r40_tasks_and_acceptance.md: 8 B/cycle/core, three cores at 100 MHz"
 
 
@@ -215,10 +228,22 @@ def code_store_counters():
     except ImportError:
         return None
     sessions = list(driver._Sessions.open.values())
-    return dict(loaded_total=int(driver.loaded), evicted_total=int(driver.evicted),
+    try:
+        from tnca import hostpath
+        host_path = hostpath.snapshot()
+    except ImportError:
+        host_path = None
+    return dict(loaded_total=int(driver.loaded), evicted_total=int(driver.evicted), host_path=host_path,
                 loaded_modules=len(driver._loaded),
                 code_words_written=sum(getattr(getattr(s, 'dev', None), 'code_words_written', 0) for s in sessions),
                 code_words_skipped=sum(getattr(getattr(s, 'dev', None), 'code_words_skipped', 0) for s in sessions))
+
+
+def _host_path_delta(before, after):
+    if before is None or after is None:
+        return None
+    from tnca import hostpath
+    return hostpath.delta(before, after)
 
 
 def _counter_delta(before, after):
@@ -228,6 +253,7 @@ def _counter_delta(before, after):
                 evicted=after["evicted_total"] - before["evicted_total"], loaded_modules=after["loaded_modules"],
                 code_bytes_written=8 * (after.get('code_words_written', 0) - before.get('code_words_written', 0)),
                 code_bytes_unchanged=8 * (after.get('code_words_skipped', 0) - before.get('code_words_skipped', 0)),
+                host_path=_host_path_delta(before.get('host_path'), after.get('host_path')),
                 scope='process-wide successful code loads and evictions')
 
 
@@ -266,7 +292,7 @@ class Session:
                                     already_placed=decode_stage.model is prefill_stage.model)
         if ddev != pdev:
             raise ValueError("prefill and decode must use the same device")
-        self.cache = L.make_cache(model, bucket, pdev)
+        self.cache = L.make_cache(model, bucket, pdev, packed_attention=True)
         self.vision = None
         self.cached = []          # token ids whose state the cache holds, in order
         self._cache_tokens = 0    # host metadata; never read a device tensor
@@ -302,6 +328,7 @@ class Session:
             if not (self.device == 'tnca' and os.environ.get('TNCA_DEVICE_ZERO') == '1'
                     and clear_static_attention_cache(self.cache)):
                 self.cache.reset()
+            L.attention_touched(self.cache)
             self.cached, self.last_position = [], None
             self._cache_tokens = 0
             self._warm_prefill = None
@@ -426,6 +453,35 @@ class Session:
             raise ValueError("pixel rows do not match image_grid_thw")
         return per_image, calls
 
+    def _chunk_code_trace(self, kind, tokens):
+        """The lookahead code-store policy for a prompt chunk.
+
+        Chunks of one size run one launch sequence, as decode steps do, so the
+        previous chunk of that size is the forecast for this one. It changes
+        which finished modules stay in the code store, nothing else, and falls
+        back to LRU by itself when the sequence differs.
+        """
+        import contextlib
+        if getattr(self, 'device', None) != 'tnca' or os.environ.get('TNCA_PREFILL_CODE_TRACE', '1') != '1':
+            return contextlib.nullcontext()
+        from tnca.code_residency import RepeatedCodeTrace
+        traces = self.__dict__.setdefault('_chunk_code_traces', {})
+        return traces.setdefault((kind, tokens), RepeatedCodeTrace()).step()
+
+    def _prefill_body_enabled(self):
+        return (getattr(self, 'device', None) == 'tnca' and getattr(self, 'chunk', 0) > 0
+                and os.environ.get('TNCA_PREFILL_BODY', '1') == '1')
+
+    def _call_prefill_body(self, ids, positions):
+        """A chunk that is not the prompt's last: fill the cache, skip the vocabulary projection."""
+        if getattr(self, 'prefill_body', None) is None:
+            self.prefill_body, _ = L.place(L.PrefillBodyStage(self.model), self.device, "eager",
+                                           already_placed=True)
+        ids = ids.clone(memory_format=torch.contiguous_format)
+        positions = positions.clone(memory_format=torch.contiguous_format)
+        L.attention_touched(self.cache)
+        return self.prefill_body(ids.to(self.dev), positions.to(self.dev), self.cache)
+
     def _call_prefill(self, ids, positions, vision):
         # Canonical strides: a slice of the whole prompt keeps the prompt length as the stride of its size-1 batch
         # dimension, and the compiled graph is guarded on input strides, so every new prompt length recompiled
@@ -433,6 +489,7 @@ class Session:
         # evidence/r41/chat/p3/graphcount.tgz).
         ids = ids.clone(memory_format=torch.contiguous_format)
         positions = positions.clone(memory_format=torch.contiguous_format)
+        L.attention_touched(self.cache)
         result = self.prefill(ids.to(self.dev), positions.to(self.dev), self.cache,
                               None if vision is None else vision)
         return result[0][0, -1]
@@ -454,6 +511,9 @@ class Session:
             positions = positions.as_strided(positions.shape, tuple(reversed(strides)))
         else:
             positions = positions.clone(memory_format=torch.contiguous_format)
+        # one token: attention reads the packed caches (TNCA_GEMV attention); whatever else wrote the cache
+        # since the last token left them stale
+        L.pack_attention(self.cache)
         return self.decode(ids.to(self.dev), positions.to(self.dev), self.cache)[0]
 
     def prefill_prompt(self, inputs, per_image):
@@ -556,8 +616,11 @@ class Session:
                         new_checkpoint = saved
             graphs = counters["stats"]["unique_graphs"]
             started = time.perf_counter()
-            with torch.no_grad():
-                if kind == "prefill":
+            headless = (kind == "prefill" and b < len(full) and vision is None and self._prefill_body_enabled())
+            with torch.no_grad(), self._chunk_code_trace("body" if headless else kind, b - a):
+                if headless:
+                    out = self._call_prefill_body(ids[:, a:b], positions[..., a:b])
+                elif kind == "prefill":
                     out = self._call_prefill(ids[:, a:b], positions[..., a:b], vision)
                 else:
                     out = self._call_decode(ids[:, a:b], positions[..., a:b])
@@ -732,10 +795,10 @@ def use_device_eos_guard(environ, new_tokens, forced_tokens, eos):
         raise ValueError('TNCA_DEVICE_EOS_GUARD must be 0 or 1')
     if new_tokens <= 1 or forced_tokens or not eos or requested == '0':
         return False
-    # Automatic activation is limited to the board/profile pair exercised by
-    # the EOS comparison. Other targets can still opt in explicitly.
+    # Automatic activation is limited to the board/profile pairs exercised by
+    # an EOS comparison. Other targets can still opt in explicitly.
     if automatic and (environ.get('TNCA_BACKEND') != 'fpga-u280-multicore'
-                      or environ.get('TNCA_PROFILE') != 'core-vrf-sync-v5-x8-g2c4-dp'):
+                      or environ.get('TNCA_PROFILE') not in EOS_MEASURED_PROFILES):
         return False
     compatible = (environ.get('TNCA_TRANSFER_POLICY', 'resident') == 'resident'
                   and environ.get('TNCA_LAUNCH') != 'skip'
@@ -758,7 +821,7 @@ def use_device_eos_completion_probe(environ, *, guard_enabled, queue_steps):
     if requested == '1':
         return True
     return (environ.get('TNCA_BACKEND') == 'fpga-u280-multicore'
-            and environ.get('TNCA_PROFILE') == 'core-vrf-sync-v5-x8-g2c4-dp')
+            and environ.get('TNCA_PROFILE') in EOS_MEASURED_PROFILES)
 
 
 def use_hybrid_prefix_checkpoint(environ, *, keep_history, device, chunk):
@@ -868,6 +931,7 @@ def clear_static_attention_cache(cache):
                 or not length.is_contiguous() or length.storage_offset() != 0
                 or length.untyped_storage().nbytes() != length.element_size()):
             return False
+    L.attention_touched(cache)
     for layer in layers:
         layer.keys.zero_()
         layer.values.zero_()
@@ -962,6 +1026,7 @@ def rewind_attention_cache(cache, valid_length, *, dirty_length=None, length_alr
         return False
     # Validate every layer before mutating any. Keep the marked static device
     # addresses; replacing the tensors would invalidate compiled graphs.
+    L.attention_touched(cache)
     _clear_static_tail(tails)
     if not length_already_valid:
         _write_static_lengths(lengths, valid_length)
@@ -1141,6 +1206,7 @@ def restore_hybrid_prefill(snapshot, *, dirty_length=None):
         for old, new in zip(before[2], after[2], strict=True):
             if old[:2] != new[:2] or old[2] is not new[2] or old[3:] != new[3:]:
                 return False
+    L.attention_touched(snapshot['cache'])
     for tensor, saved in zip(snapshot['tensors'], snapshot['copies'], strict=True):
         tensor.copy_(saved)
     _clear_static_tail(tails)
@@ -1785,6 +1851,8 @@ class ChatApplication:
         if self.session is None:
             L.install_fp8_route("reference" if self.args.device == "cpu" else "official", dot="exact",
                                 scale_div="ieee")
+            if self.args.device == "tnca" and os.environ.get("TNCA_GEMV") == "1":
+                self.load_report["gemv"] = L.install_gemv(self.model)
             self.session = Session(self.model, self.spec, self.args.device, self.args.bucket,
                                    self.args.prefill_chunk)
         return self.session
@@ -1822,6 +1890,13 @@ class ChatApplication:
         args = self.args
         messages = (self.history if keep_history else []) + [user_message(prompt, images)]
         inputs, text = make_inputs(self.spec, self.processor, messages)
+        if args.bucket == 0:
+            # Every attention kernel works over the whole static bucket, used
+            # or not, so the bucket is device time. Pick the smallest step of
+            # the ladder that holds this prompt and its new tokens; the choice
+            # is made once, before the first session exists.
+            need = int(inputs["input_ids"].shape[-1]) + args.new_tokens
+            args.bucket = next((size for size in BUCKET_LADDER if size >= need), need)
         if keep_history:
             inputs = self.continuation(messages, inputs, text) or inputs
         reference = scale_floor = None
@@ -1913,10 +1988,17 @@ class ChatApplication:
         # prompt while avoiding an unnecessary vocabulary download here.
         other = self.generate(prompt, check=False, retain_logits=False)
         again = self.generate(first_prompt, first_images, forced=first["generated_tokens"])
-        mismatched = [i for i, (x, y) in enumerate(zip(first["logits"], again["logits"], strict=True))
+        # A first run that stopped at EOS kept logits for its returned tokens
+        # only; the forced repeat runs every requested step. The rows the
+        # first run has are the ones compared, and the repeat must have them.
+        expected = len(first["logits"])
+        if len(again["logits"]) < expected:
+            raise RuntimeError("the repeated prompt returned fewer logit rows than the first run")
+        mismatched = [i for i, (x, y) in enumerate(zip(first["logits"], again["logits"][:expected], strict=True))
                       if not torch.equal(x.view(torch.int16) if x.dtype == torch.bfloat16 else x,
                                          y.view(torch.int16) if y.dtype == torch.bfloat16 else y)]
-        passed = (not mismatched and again["candidate_tokens"] == first["candidate_tokens"] and
+        passed = (not mismatched and
+                  again["candidate_tokens"][:len(first["candidate_tokens"])] == first["candidate_tokens"] and
                   all(r["status"] == "pass" for r in (first, other, again)))
         return dict(passed=passed, other_prompt=prompt, other=public_report(other), repeat=public_report(again),
                     bitwise_logit_mismatch_steps=mismatched,
@@ -2035,7 +2117,10 @@ def parser():
                     help="run the interactive session from this file (one prompt or /command per line) and write "
                          "a transcript report to --out")
     ap.add_argument("--new-tokens", type=int, default=32)
-    ap.add_argument("--bucket", type=int, default=256)
+    ap.add_argument("--bucket", type=int, default=256,
+                    help="static context capacity in tokens. 0 picks the smallest of 64, 128, 256, ... that "
+                         "holds the first prompt plus --new-tokens; a later turn that outgrows it is refused, "
+                         "as with a fixed bucket")
     ap.add_argument("--layers", type=int, help="reduced-depth proof only; not a full-model run")
     ap.add_argument("--sample", action="store_true")
     ap.add_argument("--temperature", type=float, default=1.0)

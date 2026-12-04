@@ -148,7 +148,14 @@ module tnca_tensor #(
     // R42 clk3t (CLKFIX2 bit 27, TXF_MULSPLIT; needs TXF_MULOP and MUL_PIPE): the product register of the starting-address multiplier holds the three partial products of the low 64 bits
     // (a_l * b_l, and the low 32 bits of a_l * b_h and a_h * b_l) instead of the 64-bit result, each a 32 x 32 multiply that maps to a two-block DSP cascade (the 64 x 64 product was a cascade of
     // four blocks); the S_TMUL add takes them in one three-operand add (t_acc + pp_ll + ((pp_lh + pp_hl) << 32)). Same stage, same cycle count; the low 64 bits are equal by algebra.
-    parameter TXF_MULSPLIT = 0
+    parameter TXF_MULSPLIT = 0,
+    // The matrix stream (needs LINE_ENGINE). A load with layout 1 (mod[4:3])
+    // has no window: its lines leave on ms_*, one at a time in the order they
+    // were issued, for the matrix unit's m.mmv.dp.async stream form. A line in
+    // flight then holds a line buffer and no vector register, which is what
+    // bounds a windowed weight load (a context names 64 registers and a line
+    // takes 50-90 cycles). The command completes when its last line has left.
+    parameter MTX_STREAM = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -179,7 +186,7 @@ module tnca_tensor #(
     input  wire [5:0]               cmd_sb,      // which register Sb is
     input  wire [2:0]               cmd_esz,     // log2 element bytes
     input  wire                     cmd_xpose,   // mod[5]
-    input  wire [1:0]               cmd_layout,  // mod[4:3]; only 0 exists
+    input  wire [1:0]               cmd_layout,  // mod[4:3]; 0, and 1 with MTX_STREAM
     input  wire                     cmd_bar_en,
     input  wire [BAR_W-1:0]         cmd_bar,
     input  wire [RCTX_W-1:0]        cmd_rctx,
@@ -241,7 +248,12 @@ module tnca_tensor #(
 
     // ---- R41 G4 (LINE_ENGINE): anything in flight, and per issuing context ----
     output wire                     busy_any,
-    output wire [(1<<RCTX_W)-1:0]   inflight_rctx
+    output wire [(1<<RCTX_W)-1:0]   inflight_rctx,
+
+    // ---- matrix stream (MTX_STREAM): the next line, held until taken ----
+    output wire                     ms_valid,
+    output wire [VLEN*ELEN-1:0]     ms_data,
+    input  wire                     ms_take
 );
 
     integer i;
@@ -386,6 +398,21 @@ module tnca_tensor #(
     reg                  pf_v;
     reg [VLEN*ELEN-1:0]  sr_next;
     reg  [LSLOT_N-1:0]   ls_v, ls_rdy, ls_st;
+    // Matrix stream: which slots hold stream lines (they are not written to a
+    // window), the slots in issue order, and the registered line on offer.
+    localparam MS = (MTX_STREAM != 0) && (LINE_ENGINE != 0);
+    reg                  t_ms;               // the command being walked is a stream load
+    reg  [LSLOT_N-1:0]   ls_ms;
+    reg  [LSLOT_W-1:0]   mq [0:LSLOT_N-1];
+    reg  [LSLOT_W-1:0]   mq_rd, mq_wr;
+    reg  [LSLOT_W:0]     mq_cnt;
+    reg                  mo_v;
+    reg  [VLEN*ELEN-1:0] mo_data;
+    wire [LSLOT_W-1:0]   mq_head  = mq[mq_rd];
+    wire                 mq_ready = MS && (mq_cnt != {(LSLOT_W+1){1'b0}}) && ls_v[mq_head] && ls_rdy[mq_head];
+    wire                 mo_load  = mq_ready && (!mo_v || ms_take);
+    assign ms_valid = MS && mo_v;
+    assign ms_data  = mo_data;
     reg  [CMD_W-1:0]     ls_cid  [0:LSLOT_N-1];
     reg  [7:0]           ls_vreg [0:LSLOT_N-1];
     reg  [RCTX_W-1:0]    ls_rctx [0:LSLOT_N-1];
@@ -431,7 +458,7 @@ module tnca_tensor #(
         lrdy_slot = {LSLOT_W{1'b0}}; lrdy_have = 1'b0;
         for (i = LSLOT_N-1; i >= 0; i = i - 1) begin
             if (!ls_v[i]) begin lfree = i[LSLOT_W-1:0]; lfree_have = 1'b1; end
-            if (ls_v[i] && ls_rdy[i]) begin lrdy_slot = i[LSLOT_W-1:0]; lrdy_have = 1'b1; end
+            if (ls_v[i] && ls_rdy[i] && !ls_ms[i]) begin lrdy_slot = i[LSLOT_W-1:0]; lrdy_have = 1'b1; end
         end
         cfree = {CMD_W{1'b0}}; cfree_have = 1'b0;
         cdone = {CMD_W{1'b0}}; cdone_have = 1'b0;
@@ -1219,8 +1246,9 @@ module tnca_tensor #(
         // The contiguous dimension contiguous. (Base and outer strides may
         // have any alignment; see the header.)
         (t_s4 != (64'd1 << t_esz)) ||
-        // ISA sec 9D.2: the window is the bounds check.
-        (g_box > g_win) ||
+        // ISA sec 9D.2: the window is the bounds check. (A stream load has
+        // no window; its box is bounded by the block dimensions alone.)
+        (!t_ms && (g_box > g_win)) ||
         // TRANSPOSED WRITE: a 2-D tile of 16-bit (or, with HAS_XPOSE >= 2,
         // 1-byte) elements with 4, 8 or 16 source rows, so every destination row is whole lanes inside ONE
         // register, and every source row starting on an 8-byte boundary with
@@ -1331,6 +1359,12 @@ module tnca_tensor #(
             sr_v       <= 1'b0;
             ls_v       <= {LSLOT_N{1'b0}};
             ls_rdy     <= {LSLOT_N{1'b0}};
+            ls_ms      <= {LSLOT_N{1'b0}};
+            t_ms       <= 1'b0;
+            mq_rd      <= {LSLOT_W{1'b0}};
+            mq_wr      <= {LSLOT_W{1'b0}};
+            mq_cnt     <= {(LSLOT_W+1){1'b0}};
+            mo_v       <= 1'b0;
             cm_v       <= {CMD_N{1'b0}};
             cm_open    <= {CMD_N{1'b0}};
         end else begin
@@ -1423,9 +1457,27 @@ module tnca_tensor #(
                     ls_v[lrdy_slot]   <= 1'b0;
                     ls_rdy[lrdy_slot] <= 1'b0;
                 end
+                // Matrix stream: the oldest stream line, once it is back, moves
+                // to the output register as that empties; its buffer is free.
+                if (MS) begin
+                    if (mo_load) begin
+                        mo_v    <= 1'b1;
+                        mo_data <= ls_data[mq_head];
+                        ls_v[mq_head]   <= 1'b0;
+                        ls_rdy[mq_head] <= 1'b0;
+                        mq_rd   <= mq_rd + 1'b1;
+                    end else if (ms_take)
+                        mo_v    <= 1'b0;
+                    if (l_fire && t_ms) begin
+                        mq[mq_wr] <= lfree;
+                        mq_wr     <= mq_wr + 1'b1;
+                    end
+                    mq_cnt <= mq_cnt + ((l_fire && t_ms) ? 1'b1 : 1'b0) - (mo_load ? 1'b1 : 1'b0);
+                end
                 if (l_fire) begin
                     ls_v[lfree]    <= 1'b1;
                     ls_rdy[lfree]  <= 1'b0;
+                    ls_ms[lfree]   <= MS && t_ms;
                     ls_st[lfree]   <= (st == S_LSRUN);
                     ls_cid[lfree]  <= t_cid;
                     ls_vreg[lfree] <= l_vreg;
@@ -1440,7 +1492,8 @@ module tnca_tensor #(
                     cm_cnt[c] <= cm_cnt[c]
                                + ((l_fire && (t_cid == c)) ? 10'd1 : 10'd0)
                                - ((l_ack && (ls_cid[l_rsp_slot] == c)) ? 10'd1 : 10'd0)
-                               - ((lw_fire && (ls_cid[lrdy_slot] == c)) ? 10'd1 : 10'd0);
+                               - ((lw_fire && (ls_cid[lrdy_slot] == c)) ? 10'd1 : 10'd0)
+                               - ((mo_load && (ls_cid[mq_head] == c)) ? 10'd1 : 10'd0);
                 // A finished line command signals its barrier when the walk is
                 // not signalling one of its own this cycle.
                 if (cdone_have && !(st == S_DONE) && !(st == S_FAULT)) begin
@@ -1503,7 +1556,13 @@ module tnca_tensor #(
                     // refused: the encoding exists, the machine does not
                     // execute it, and running it anyway would transfer the
                     // tile in some other shape and call it done.
-                    if ((cmd_layout != 2'd0) || (cmd_xpose && (HAS_XPOSE == 0))) begin
+                    // Layout 1, the matrix stream: a load, not transposed, and
+                    // not predicated off (the matrix command that takes the
+                    // lines would wait for them forever).
+                    t_ms     <= MS && (cmd_layout == 2'd1);
+                    if (((cmd_layout != 2'd0) &&
+                         !(MS && (cmd_layout == 2'd1) && !cmd_store && !cmd_xpose && cmd_active)) ||
+                        (cmd_xpose && (HAS_XPOSE == 0))) begin
                         t_fcode <= `TNCA_TRAP_ILLEGAL;
                         st      <= S_FAULT;
                     end else
@@ -1684,6 +1743,9 @@ module tnca_tensor #(
                     end else if (le_elig || le_half) begin
                         // a line command waits for a free record
                         st <= S_TMUL;
+                    end else if (t_ms) begin
+                        // the stream moves whole lines inside the tensor only
+                        st <= S_FAULT;
                     end else
                         st <= t_store ? S_SRUN : S_TRUN;
                 end

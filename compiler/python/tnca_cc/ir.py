@@ -482,9 +482,9 @@ class Builder:
         return out
 
     # ---- control ----------------------------------------------------------
-    def loop(self, counter, limit, body_label='loop'):
-        """A counted loop. Returns a context manager over the body."""
-        return _Loop(self, counter, limit, body_label)
+    def loop(self, counter, limit, body_label='loop', step=1):
+        """A counted loop (the counter advances by `step`). Returns a context manager over the body."""
+        return _Loop(self, counter, limit, body_label, step)
 
     def label(self, name):
         self._emit('label', [], [], name=name)
@@ -627,7 +627,7 @@ class Builder:
         self._emit('barrier_arrive', [], [barrier])
 
     def dma_load(self, window, desc, coords, token, *, dtype='f16',
-                 mask=None, transpose=False):
+                 mask=None, transpose=False, to_matrix=False):
         """An asynchronous tile load into a window.
 
         The coordinates must live in consecutive scalar registers (ISA
@@ -642,7 +642,7 @@ class Builder:
         e = self._value(EVENT, 'i1', hint='e')
         self._emit('dma_load', [e], [window, desc, token] + list(coords),
                    dtype=dtype, rank=len(coords), mask=mask,
-                   transpose=transpose)
+                   transpose=transpose, to_matrix=to_matrix)
         return e
 
     def dma_store(self, window, desc, coords, token, *, dtype='f16',
@@ -670,6 +670,37 @@ class Builder:
                    dtype=dtype, k=k)
         return e
 
+    def mmv_async(self, acc, x_window, w_window, token, *, dtype='e4m3',
+                  w_dtype=None, groups=2, chunk=0, stream=0):
+        """m.mmv.dp.async: C[16x16] += x[K] . W[16][K][16] (capability matrix_mv).
+
+        The matrix-vector form of the grouped dot product: `x_window`'s first
+        register holds the activations (this command's K = groups * G elements
+        are chunk `chunk` of it), `w_window` holds 16 * groups registers of
+        weights, register m * groups + s being group s of output row m in the
+        layout of an m.mma.dp B register. To every pass it is a matrix command
+        with two source windows and one accumulator; only the emitted opcode
+        and the size of the two fragments differ.
+        """
+        if stream:
+            # The streamed form (capability matrix_stream): x is `stream` whole registers of `x_window`
+            # (sixteen groups each) and the weights are the next 16 * 16 * stream lines of the matrix
+            # stream, which a `dma_load(..., to_matrix=True)` feeds; `w_window` is not read.
+            if not 1 <= stream <= 8:
+                raise ValueError('a streamed m.mmv.dp takes 1..8 activation registers')
+            e = self._value(EVENT, 'i1', hint='e')
+            self._emit('mma_async', [e], [acc, x_window, w_window, token],
+                       dtype=dtype, k='k16', mv_groups=1, mv_chunk=0, mv_stream=stream,
+                       mv_w_dtype=w_dtype or dtype)
+            return e
+        if groups not in (1, 2, 4) or not 0 <= chunk < 16:
+            raise ValueError('m.mmv.dp takes 1, 2 or 4 groups and a chunk of 0..15')
+        e = self._value(EVENT, 'i1', hint='e')
+        self._emit('mma_async', [e], [acc, x_window, w_window, token],
+                   dtype=dtype, k='k16', mv_groups=groups, mv_chunk=chunk,
+                   mv_w_dtype=w_dtype or dtype)
+        return e
+
     def acc_write(self, acc, row, value):
         """One row of a vector value into an accumulator (ISA 0x01).
 
@@ -695,11 +726,12 @@ class Builder:
 
 
 class _Loop:
-    def __init__(self, builder, counter, limit, label):
+    def __init__(self, builder, counter, limit, label, step=1):
         self.b = builder
         self.counter = counter
         self.limit = limit
         self.label = label
+        self.step = step
 
     def __enter__(self):
         self.b.label(self.label)
@@ -709,7 +741,7 @@ class _Loop:
         if exc[0] is not None:
             return False
         b = self.b
-        nxt = b.sbini('add', self.counter, 1)
+        nxt = b.sbini('add', self.counter, self.step)
         b._emit('assign', [], [self.counter, nxt])
         # An int becomes a constant; a Value is already one. `b.const` used
         # to accept a Value and format its repr as an immediate, so

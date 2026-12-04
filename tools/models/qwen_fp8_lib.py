@@ -387,6 +387,95 @@ def install_fp8_route(kind, *, dot="exact", scale_div="ieee", fma=False):
     raise ValueError(kind)
 
 
+class GemvHead(nn.Module):
+    """The vocabulary projection with a packed copy of its weight: one row of activations on the tnca device takes
+    the matrix-vector kernel (tnca.gemv_linear), anything else the projection as it was."""
+
+    def __init__(self, linear, packed):
+        super().__init__()
+        self.linear = linear
+        self.register_buffer("tnca_gemv_packed", packed, persistent=False)
+        self.register_buffer("tnca_gemv_scales", torch.zeros(2, dtype=torch.float32), persistent=False)
+
+    @property
+    def weight(self):
+        return self.linear.weight
+
+    @property
+    def bias(self):
+        return self.linear.bias
+
+    def forward(self, input):
+        from tnca import gemv_linear as G
+        if (input.device.type == "tnca" and input.dtype == torch.bfloat16
+                and input.numel() == input.shape[-1]):
+            out = G.linear(input.contiguous(), self.tnca_gemv_packed, self.tnca_gemv_scales,
+                           self.linear.out_features, G.KIND_BF16)
+            return out if self.linear.bias is None else out + self.linear.bias
+        return self.linear(input)
+
+
+def install_gemv(model):
+    """TNCA_GEMV=1 on an image with the matrix-vector opcode: the block-scaled FP8 linear layers and the
+    vocabulary projection run tnca.gemv_linear when they are given one row (token-by-token decode). Each such
+    layer gets a second, packed copy of its weight, placed on the device with the model; prefill chunks of
+    several rows keep the Hub kernel and the weight as it is. Call before the model is placed.
+
+    TNCA_GEMV_LAYERS selects what takes the path: a comma-separated subset of 'fp8', 'head', 'attention' and
+    'norm' (the RMS norms of one row: `install_gemv_norm`); 'all' (default) is the four, 'linear' the first two. With 'attention', the attention of one token over a
+    cache made by `make_cache(..., packed_attention=True)` is one launch of tnca.gemv_attention
+    (`install_gemv_attention`)."""
+    from tnca import gemv_attention as A
+    from tnca import gemv_linear as G
+    from transformers.integrations import finegrained_fp8 as tf_fp8
+    which = A.layers()
+    G.operator()
+    report = dict(layers=sorted(which), fp8_layers=0, fp8_skipped=[], packed_bytes=0, head=None)
+    if "attention" in which:
+        report["attention"] = install_gemv_attention(model)
+    if "norm" in which:
+        report["norm"] = install_gemv_norm(model)
+    if "fp8" in which:
+        for name, m in fp8_modules(model).items():
+            ok = (type(m) is tf_fp8.FP8Linear and m.weight.dtype == torch.float8_e4m3fn
+                  and tuple(m.block_size or ()) == (128, 128) and m.activation_scale is None
+                  and m.weight_scale_inv.dtype in (torch.float32, torch.bfloat16, torch.float16)
+                  and m.in_features % 128 == 0 and m.in_features <= 16384 and m.weight.device.type == "cpu")
+            if not ok:
+                report["fp8_skipped"].append(name)
+                continue
+            m.register_buffer("tnca_gemv_packed", G.pack_fp8(m.weight), persistent=False)
+            m.register_buffer("tnca_gemv_scales", G.scale_table(m.weight_scale_inv, m.out_features),
+                              persistent=False)
+            report["fp8_layers"] += 1
+            report["packed_bytes"] += m.tnca_gemv_packed.numel()
+        if not getattr(tf_fp8.FP8Linear, "_tnca_gemv_forward", False):
+            original = tf_fp8.FP8Linear.forward
+
+            def forward(self, input):
+                packed = getattr(self, "tnca_gemv_packed", None)
+                if (packed is not None and input.device.type == "tnca" and input.dtype == torch.bfloat16
+                        and input.numel() == input.shape[-1]):
+                    out = G.linear(input.contiguous(), packed, self.tnca_gemv_scales, self.out_features, G.KIND_FP8)
+                    return out if self.bias is None else out + self.bias
+                return original(self, input)
+            tf_fp8.FP8Linear.forward = forward
+            tf_fp8.FP8Linear._tnca_gemv_forward = True
+    if "head" in which:
+        head = model.get_output_embeddings()
+        # an nn.Linear, or an FP8Linear shell left holding a tied BF16 weight (fp8_modules)
+        if (isinstance(head, nn.Linear) and head.weight.dtype == torch.bfloat16 and head.in_features % 32 == 0
+                and head.in_features <= 8192 and head.weight.device.type == "cpu"):
+            wrapped = GemvHead(head, G.pack_bf16(head.weight))
+            model.lm_head = wrapped
+            report["head"] = dict(out_features=head.out_features, in_features=head.in_features,
+                                  packed_bytes=wrapped.tnca_gemv_packed.numel())
+            report["packed_bytes"] += wrapped.tnca_gemv_packed.numel()
+        else:
+            report["head"] = dict(skipped=type(head).__name__)
+    return report
+
+
 def fp8_route_in_use():
     from transformers.integrations import finegrained_fp8 as tf_fp8
     b = tf_fp8._FINEGRAINED_FP8
@@ -482,6 +571,138 @@ def encoder_outputs(vision, cls):
     return {"image": cls(**kw)}
 
 
+GEMV_ATTENTION_CLASSES = ("Qwen3VLTextAttention",)
+
+
+GEMV_NORM_CLASSES = ("Qwen3VLTextRMSNorm",)
+
+
+def install_gemv_norm(model):
+    """The RMS norms of one row on tnca.gemv_norm. The forward of each norm class named in GEMV_NORM_CLASSES is
+    replaced: one row of bfloat16 hidden states on the tnca device, as wide as the weight and a width the kernel
+    is planned for, is one launch of the hand-written kernel; anything else (a prefill of several rows, the
+    per-head norms of the attention, another device or type) takes the forward as it was."""
+    from tnca import gemv_norm as N
+    N.operator()
+    report = dict(classes=[], modules=0)
+    for m in model.modules():
+        cls = type(m)
+        if cls.__name__ not in GEMV_NORM_CLASSES or not N.supported(m.weight.numel()):
+            continue
+        report["modules"] += 1
+        if getattr(cls, "_tnca_gemv_forward", False):
+            continue
+        original = cls.forward
+
+        def forward(self, hidden_states, _original=original):
+            width = self.weight.numel()
+            if (hidden_states.device.type != "tnca" or hidden_states.dtype != torch.bfloat16
+                    or self.weight.dtype != torch.bfloat16 or hidden_states.shape[-1] != width
+                    or hidden_states.numel() != width or not N.supported(width)):
+                return _original(self, hidden_states)
+            return N.rms_norm(hidden_states.contiguous(), self.weight, float(self.variance_epsilon))
+        cls.forward = forward
+        cls._tnca_gemv_forward = True
+        report["classes"].append(cls.__name__)
+    return report
+
+
+def install_gemv_attention(model):
+    """The decoder's attention at one token on tnca.gemv_attention. The forward of each attention class named
+    in GEMV_ATTENTION_CLASSES is replaced: one row of hidden states on the tnca device, with a cache layer that
+    carries packed caches (`make_cache(..., packed_attention=True)`), runs the three projections as before, then
+    one launch that takes them through the query and key norms and the rotary embedding, writes the token's row
+    into the caches and returns the attention output; the layer's length is advanced in the graph as
+    `StaticLayer.update` advances it. Anything else (a prefill of several rows, a cache without packed caches,
+    another device) takes the forward as it was."""
+    from tnca import gemv_attention as A
+    A.operator()
+    report = dict(classes=[], modules=0, skipped=[])
+    for name, m in model.named_modules():
+        cls = type(m)
+        if not all(hasattr(m, attr) for attr in ("q_proj", "k_proj", "v_proj", "o_proj", "layer_idx")):
+            continue
+        norms = [getattr(m, "q_norm", None), getattr(m, "k_norm", None)]
+        if (cls.__name__ not in GEMV_ATTENTION_CLASSES
+                or any(type(n).__name__ != "Qwen3VLTextRMSNorm" or n.weight.numel() != m.head_dim for n in norms)
+                or norms[0].variance_epsilon != norms[1].variance_epsilon):
+            report["skipped"].append(f"{name}: {cls.__name__}")
+            continue
+        report["modules"] += 1
+        if getattr(cls, "_tnca_gemv_forward", False):
+            continue
+        original = cls.forward
+
+        def forward(self, hidden_states, position_embeddings, attention_mask, past_key_values=None,
+                    _original=original, **kwargs):
+            layers = getattr(past_key_values, "layers", None)
+            layer = layers[self.layer_idx] if layers is not None else None
+            packed_keys = getattr(layer, "tnca_gemv_keys", None)
+            cos, sin = position_embeddings
+            if (packed_keys is None or hidden_states.device.type != "tnca" or hidden_states.dtype != torch.bfloat16
+                    or hidden_states.numel() != hidden_states.shape[-1] or cos.dtype != torch.bfloat16
+                    or cos.numel() != self.head_dim):
+                return _original(self, hidden_states, position_embeddings, attention_mask, past_key_values, **kwargs)
+            out = A.attention(self.q_proj(hidden_states), self.k_proj(hidden_states), self.v_proj(hidden_states),
+                              self.q_norm.weight, self.k_norm.weight, cos.contiguous(), sin.contiguous(),
+                              layer.keys, layer.values, packed_keys, layer.tnca_gemv_values,
+                              layer.cumulative_length, float(self.q_norm.variance_epsilon))
+            layer.cumulative_length.add_(1)
+            return self.o_proj(out.reshape(*hidden_states.shape[:-1], -1)), None
+        cls.forward = forward
+        cls._tnca_gemv_forward = True
+        report["classes"].append(cls.__name__)
+    return report
+
+
+def attach_packed_attention(cache, model):
+    """Packed key and value caches beside every attention layer of a static cache on the tnca device, for
+    `install_gemv_attention`; the report says what was attached and what the kernels are not planned for."""
+    from tnca import gemv_attention as A
+    from tnca_cc.diagnostics import Diagnostic
+    cfg = model.config.get_text_config(decoder=True)
+    report = dict(layers=0, packed_bytes=0, skipped=None)
+    for layer in getattr(cache, "layers", ()):
+        keys = getattr(layer, "keys", None)
+        if not torch.is_tensor(keys) or keys.dim() != 4 or keys.device.type != "tnca":
+            continue
+        try:
+            layer.tnca_gemv_keys, layer.tnca_gemv_values = A.packed_caches(cfg.num_attention_heads, keys)
+        except Diagnostic as refusal:
+            report["skipped"] = str(refusal).splitlines()[0]
+            break
+        layer.tnca_gemv_heads = cfg.num_attention_heads
+        report["layers"] += 1
+        report["packed_bytes"] += layer.tnca_gemv_keys.numel() + layer.tnca_gemv_values.numel()
+    cache.tnca_gemv_packed_current = False
+    cache.tnca_gemv_attention = report
+    return report
+
+
+def attention_touched(cache):
+    """Something other than a token-by-token step wrote the cache (a prefill, a reset, a rewind, a restore):
+    the packed caches are stale until `pack_attention`."""
+    if getattr(cache, "tnca_gemv_packed_current", None):
+        cache.tnca_gemv_packed_current = False
+
+
+def pack_attention(cache):
+    """Before a token-by-token step: bring stale packed caches up to the model's caches. One launch a layer,
+    nothing read back; returns the number of launches."""
+    if getattr(cache, "tnca_gemv_packed_current", None) is not False:
+        return 0
+    from tnca import gemv_attention as A
+    launches = 0
+    for layer in cache.layers:
+        packed_keys = getattr(layer, "tnca_gemv_keys", None)
+        if packed_keys is not None:
+            A.pack(layer.keys, layer.values, packed_keys, layer.tnca_gemv_values, layer.cumulative_length,
+                   layer.tnca_gemv_heads)
+            launches += 1
+    cache.tnca_gemv_packed_current = True
+    return launches
+
+
 class PrefillStage(nn.Module):
     """The whole model on the prompt (image features already computed), filling the static cache."""
 
@@ -499,6 +720,21 @@ class PrefillStage(nn.Module):
         return (out.logits, *hs)
 
 
+class PrefillBodyStage(nn.Module):
+    """A text chunk of the prompt that is not its last: the decoder layers fill the static cache, and the
+    vocabulary projection is not run because nothing reads logits before the final chunk (one projection is as
+    much device work as it is in a decode step). The value returned is a placeholder on the stage's device."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, input_ids, position_ids, cache):
+        out = self.model.model(input_ids=input_ids, position_ids=position_ids, past_key_values=cache,
+                               use_cache=True)
+        return out.last_hidden_state[:, -1, :1]
+
+
 class DecodeStage(nn.Module):
     """One token through the model and the same static cache (fixed bucket)."""
 
@@ -512,15 +748,23 @@ class DecodeStage(nn.Module):
         return out.logits[:, -1, :]
 
 
-def make_cache(model, bucket, device, dtype=torch.bfloat16):
+def make_cache(model, bucket, device, dtype=torch.bfloat16, *, packed_attention=False):
     """transformers' StaticCache (hybrid models get their linear-attention layers from the config); attention
-    layers allocated up front on the stage device, linear-attention states on first use."""
+    layers allocated up front on the stage device, linear-attention states on first use.
+
+    `packed_attention` (with TNCA_GEMV attention installed, on the tnca device) adds the packed caches of
+    `attach_packed_attention`. The caller then owns their freshness: `attention_touched(cache)` after any
+    write to the cache that is not a token-by-token step, `pack_attention(cache)` before such a step."""
     from transformers import StaticCache
     cfg = model.config.get_text_config(decoder=True)
     cache = StaticCache(config=model.config, max_cache_len=bucket)
     head_dim = getattr(cfg, "head_dim", None) or cfg.hidden_size // cfg.num_attention_heads
     cache.early_initialization(batch_size=1, num_heads=cfg.num_key_value_heads, head_dim=head_dim, dtype=dtype,
                                device=device)
+    if packed_attention and device.type == "tnca" and dtype == torch.bfloat16:
+        from tnca import gemv_attention as A
+        if A.selected():
+            attach_packed_attention(cache, model)
     return cache
 
 

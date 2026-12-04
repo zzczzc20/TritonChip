@@ -711,6 +711,20 @@ module tnca_decoder (
                 bad = bad | (f_mod[1:0] == 2'd3)        // K reserved
                           | (f_mod[4] && (f_c[5:0] == 6'd63));
             end
+            `TNCA_M_MMVDP: begin
+                // m.mmv.dp.async: m.mma.dp.async's fields, with mod[1:0]
+                // counting k groups (1, 2, 4) instead of naming K, and
+                // {mod[4], mod[9:7]} the chunk of register Va that x starts
+                // at. It has no source-free event.
+                `TNCA_DEC_DST_A `TNCA_DEC_SRC_SC
+                o_va_idx = f_a; u_a = 1'b1;
+                // mod[1:0] = 3 is the stream form (MTX_GEMV 2, checked by the
+                // core): the weights come from the matrix stream and the Vb
+                // field counts the registers of x, 1..8.
+                o_vb_idx = f_b; u_b = 1'b1;
+                u_mod = 10'h3ff;
+                bad = bad | ((f_mod[1:0] == 2'd3) && ((f_b == 8'd0) || (f_b > 8'd8)));
+            end
             `TNCA_M_MMADP: begin
                 // ISA sec 9C.4 (approved 2026-10-29): m.mma.async's fields, plus
                 // mod[6:5] = B format (any of the four; A is mod[3:2]).
@@ -837,7 +851,10 @@ module tnca_decoder (
         `TNCA_MAJ_TXFER: begin
             o_fu = `TNCA_FU_TXFER;
             u_mod = 10'h03f;
-            bad = bad | (f_mod[2:0] > `TNCA_SZ_D) | (f_mod[4:3] != 2'd0);
+            // mod[4:3], the window layout: 0, and on a load 1 (the matrix
+            // stream; the engine refuses it where it is not built).
+            bad = bad | (f_mod[2:0] > `TNCA_SZ_D) | f_mod[4] |
+                  (f_mod[3] && (f_func != `TNCA_T_LD));
             case (f_func)
             `TNCA_T_LD, `TNCA_T_ST: begin
                 // d = window (destination for a load, source for a store),

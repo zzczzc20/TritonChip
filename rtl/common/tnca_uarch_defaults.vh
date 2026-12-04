@@ -125,3 +125,6 @@
 `ifndef TNCA_UARCH_MAC_F32
 `define TNCA_UARCH_MAC_F32 0
 `endif
+`ifndef TNCA_UARCH_MTX_GEMV
+`define TNCA_UARCH_MTX_GEMV 0
+`endif

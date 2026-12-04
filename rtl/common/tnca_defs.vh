@@ -438,6 +438,7 @@
 `define TNCA_M_MMA           8'h01
 `define TNCA_M_MMADP         8'h02   // ISA sec 9C.4, gated by CAPABILITY0.MATRIX_DP
 `define TNCA_M_MMAF32        8'h03   // ISA sec 9C.5, gated by CAPABILITY0.MATRIX_F32
+`define TNCA_M_MMVDP         8'h04   // m.mmv.dp.async: one activation row against 16 weight rows (MTX_GEMV)
 
 `define TNCA_MMA_K16         2'd0
 `define TNCA_MMA_K32         2'd1

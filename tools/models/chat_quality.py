@@ -13,6 +13,13 @@ tuned to a model or an answer.
 import time
 _MODULE_STARTED = time.perf_counter()
 
+if __name__ == '__main__':
+    import os as _os
+    import sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import hash_seed
+    hash_seed.pin()  # replaces this process unless string hashing is already fixed
+
 import argparse
 import hashlib
 import json

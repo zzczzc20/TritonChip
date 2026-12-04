@@ -264,6 +264,23 @@ if {$VARIANT eq "multicore-hbm"} {
 }
 tnca_busparam $clk_if FREQ_HZ $AP_CLK_HZ user
 
+# HBM reads in flight. An AXI master that declares nothing is given NUM_READ_OUTSTANDING 2 and one read
+# thread, and v++ then sizes the SmartConnect between an outlet and its HBM port for it: 16 reads in flight
+# and no ID toward HBM, whatever AXI_OUT_N the outlet has (measured on the R42 links' own netlist,
+# doc/r42_gemv_decode.md, "The memory stand-in calibrated to the card": 0.45-0.55 line a cycle through it at
+# the card's latency, 0.99 when it is regenerated with 32). TNCA_HBM_READ_OUTSTANDING / _WRITE_OUTSTANDING
+# declare the outlets' figures; unset, the packaging is as it was.
+if {$VARIANT eq "multicore-hbm"} {
+    foreach {var name} {TNCA_HBM_READ_OUTSTANDING NUM_READ_OUTSTANDING TNCA_HBM_WRITE_OUTSTANDING NUM_WRITE_OUTSTANDING} {
+        if {[info exists ::env($var)] && $::env($var) ne ""} {
+            foreach bus {m_axi_hbm0 m_axi_hbm1 m_axi_hbm2} {
+                puts "TNCA_PKG_PARAM $bus:"
+                tnca_busparam [ipx::get_bus_interfaces $bus -of_objects $core] $name $::env($var)
+            }
+        }
+    }
+}
+
 # A device profile other than the RTL defaults: TNCA_IMAGE_CONFIG names a Tcl
 # file that sets TNCA_IMAGE_PARAMS, a dict of the wrapper's parameters and
 # their values (written by the FPGA harness, or by R40's

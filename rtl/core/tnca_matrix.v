@@ -127,7 +127,39 @@ module tnca_matrix #(
     //             scalar register file's valid bits). Nothing reads them before a command has set st; no cycle changes.
     parameter OPREG    = 0,
     parameter WREG     = 0,
-    parameter CAPFREE  = 0
+    parameter CAPFREE  = 0,
+    // m.mmv.dp.async: C[16x16] += x[K] . W[16][K][16], one activation row
+    // against sixteen weight rows. A matrix-vector product has one real row,
+    // so m.mma.dp spends fifteen of its sixteen row cycles on padding and
+    // takes at most four weight bytes a cycle; here every row cycle reads a
+    // fresh register of weights (64 bytes) and the activation group is the
+    // operand that is held. Row m still returns sixteen cycles later, so the
+    // accumulate feedback is as before. Each element is the same sequence of
+    // group sums and roundings as m.mma.dp's (sec 9C.4).
+    //   x: register Va, K = S*G elements flat from byte 0
+    //   W: register Vb + m*S + s holds group s of row m, 16 lanes x G elements
+    //      in the layout of an m.mma.dp B register (element (j, n) at (j*16+n))
+    //   mod[1:0]: S = 1, 2, 4 groups
+    //   {mod[4], mod[9:7]}: x starts at chunk c of register Va, a chunk
+    //             being the K elements of one command, so one loaded register
+    //             of activations serves up to sixteen consecutive commands.
+    //             There is no source-free event (mod[4] is the chunk's top bit).
+    //
+    // GEMV >= 2 adds the STREAM FORM, mod[1:0] = 3: the weights are not
+    // registers but the next lines of the transfer engine's matrix stream
+    // (a t.ld.async with layout 1), one line a row cycle as they arrive, in
+    // the same order (group s outer, row m inner: line s*16 + m). The Vb field
+    // is then a count: x is registers Va .. Va+Vb-1 (1..8, sixteen groups
+    // each), read into the buffer first; the chunk field is not used.
+    parameter GEMV     = 0,
+    // m.mmv.dp reads a different register every row cycle. With the
+    // request/response handshake of the other commands that is three cycles
+    // a row on a registered file (request, bank read, capture). STREAM issues
+    // the reads ahead, one a cycle as the file accepts them (`vrf_accept`),
+    // and consumes the responses in order as they arrive, so the sweep runs
+    // at one row a cycle. Only for a file that answers a cycle or more after
+    // it accepts (the banked one); 0 keeps the handshake.
+    parameter GEMV_STREAM = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -144,6 +176,8 @@ module tnca_matrix #(
     input  wire                     cmd_dp,          // m.mma.dp.async (sec 9C.4)
     input  wire [1:0]               cmd_bdt,         // its B format, mod[6:5]
     input  wire                     cmd_f32,         // m.mma.f32.async (sec 9C.5)
+    input  wire                     cmd_gv,          // m.mmv.dp.async (GEMV)
+    input  wire [3:0]               cmd_xoff,        // its x chunk, {mod[4], mod[9:7]}
     input  wire                     cmd_bar_en,
     input  wire [BAR_W-1:0]         cmd_bar,
     // ISA sec 9C: the SECOND event. `free` fires when the fragments have been
@@ -189,6 +223,16 @@ module tnca_matrix #(
     // reference implementation bit-identical.
     output wire                     vrf_req,
     input  wire                     vrf_valid,
+    // GEMV_STREAM: `vrf_stream` says requests are issued ahead of their
+    // responses (the core must not hold them back while one is pending);
+    // `vrf_accept` says this cycle's request was taken.
+    output wire                     vrf_stream,
+    input  wire                     vrf_accept,
+
+    // ---- matrix stream (GEMV >= 2): weight lines from the transfer engine ----
+    input  wire                     ms_valid,
+    input  wire [VLEN*ELEN-1:0]     ms_data,
+    output wire                     ms_take,
 
     // ---- accumulator read, for a.vread --------------------------------------
     input  wire [ACC_W-1:0]         ard_slot,
@@ -225,6 +269,10 @@ module tnca_matrix #(
     reg [1:0]        r_k;
     reg [1:0]        r_dt;
     reg              r_dp;
+    reg              r_gv;       // GEMV: this command is m.mmv.dp.async
+    reg [3:0]        r_xoff;
+    reg              r_sx;       // the stream form
+    reg [3:0]        r_nx;       // its x registers, 1..8
     reg [1:0]        r_bdt;
     reg              r_f32;     // MAC_F32: this command's fragments are binary32
     wire             f32v = (MAC_F32 != 0) && r_f32;
@@ -238,8 +286,14 @@ module tnca_matrix #(
     reg [31:0]       r_scale;
     reg [VLEN-1:0]   r_mask;
 
-    reg [6:0]        kk;        // current k, 0..63
+    // The stream form of m.mmv.dp (GEMV >= 2) counts up to 512 elements; every other command 64.
+    localparam KW = (GEMV >= 2) ? 10 : 7;
+    reg [KW-1:0]     kk;        // current k, 0..63 (0..511 in the stream form)
     reg [ROW_W:0]    mm;        // current m, 0..16
+    // GEMV_STREAM: the row and group of the next read to request.
+    reg [KW-1:0]     q_kk;
+    reg [ROW_W:0]    q_mm;
+    reg              q_done;
     reg [3:0]        drain;
 
     wire [6:0] k_limit = (r_k == `TNCA_MMA_K16) ? 7'd16 :
@@ -277,7 +331,16 @@ module tnca_matrix #(
     wire g4     = dpv && (r_dt == `TNCA_MMA_E4M3) && (r_bdt == `TNCA_MMA_E4M3);
     wire [2:0] kstep = !dpv ? 3'd1 : g4 ? 3'd4 : 3'd2;
     // How many registers A takes (ABUF reads them all, when they fit).
-    wire [6:0] a_regs   = f32v  ? 7'd16
+    // m.mmv.dp: S = 1 << r_k groups of kstep elements; x is one register.
+    wire       gv     = (GEMV != 0) && r_gv && dpv;
+    wire [9:0] gv_k   = g4 ? (10'd4 << r_k) : (10'd2 << r_k);
+    // The stream form: every element of r_nx registers of x.
+    wire       gsx    = (GEMV >= 2) && gv && r_sx;
+    wire [9:0] sx_k   = elem8 ? {r_nx, 6'd0} : {1'b0, r_nx, 5'd0};
+    // The k a command sweeps to: k_limit for m.mma*, the above for m.mmv.dp.
+    wire [9:0] k_lim  = gsx ? sx_k : gv ? gv_k : {3'd0, k_limit};
+    wire [6:0] a_regs   = gsx ? {3'd0, r_nx} : gv ? 7'd1
+                        : f32v  ? 7'd16
                         : elem8 ? {2'd0, k_limit[6:2]} : {1'b0, k_limit[6:1]};
 
     assign busy = (st != S_IDLE);
@@ -325,7 +388,8 @@ module tnca_matrix #(
     // For a 2-byte element, element `flat` lives at vector register `flat/32`,
     // bit `(flat%32)*16`; for a 1-byte element, at `flat/64`, bit `(flat%64)*8`.
     //==========================================================================
-    wire [10:0] a_flat = mm[ROW_W-1:0] * k_limit + kk;
+    wire [10:0] a_flat = gsx ? {1'b0, kk}
+                       : (gv ? r_xoff : mm[ROW_W-1:0]) * k_lim[6:0] + kk[6:0];
     // sec 9C.5 (f32v): a 4-byte element, `flat/16` and lane `flat%16`. a_elem
     // then names the lane as the 16-bit pair {lane, 0}, so the aligned 32-bit
     // word select m.mma.dp already has (a_dp_v) is the element.
@@ -338,14 +402,24 @@ module tnca_matrix #(
     // B[k][.] is 16 consecutive elements starting at k*16: half a vector
     // register at 16 bits per element, a quarter of one at 8.
     // sec 9C.5 (f32v): B[k][.] is the whole of register vb + k.
-    wire [7:0]  b_vreg = r_vb + (f32v   ? {1'b0, kk}
+    wire [7:0]  b_vreg = r_vb + (f32v   ? {1'b0, kk[6:0]}
                                : elemB8 ? {3'd0, kk[6:2]} : {2'd0, kk[6:1]});
-    wire [1:0]  b_part = elemB8 ? kk[1:0] : {kk[0], 1'b0};
+    wire [1:0]  b_part = gv ? 2'd0 : elemB8 ? kk[1:0] : {kk[0], 1'b0};
+    // m.mmv.dp: the weight register of row m, group s.
+    wire [7:0]  gv_vreg = r_vb + ({4'd0, mm[ROW_W-1:0]} << r_k)
+                               + (g4 ? {3'd0, kk[6:2]} : {2'd0, kk[6:1]});
+
+    wire        gvs     = gv && !gsx && (GEMV_STREAM != 0);
+    wire [7:0]  gq_vreg = r_vb + ({4'd0, q_mm[ROW_W-1:0]} << r_k)
+                               + (g4 ? {3'd0, q_kk[6:2]} : {2'd0, q_kk[6:1]});
+    assign vrf_stream = gvs && (st == S_MAC);
 
     generate
         if (OVL == 0) begin : g_va0
             assign vrf_addr = (st == S_LOADB) ? b_vreg
                             : (st == S_LOADA) ? (r_va + {4'd0, la})
+                            : gvs             ? gq_vreg
+                            : gv              ? gv_vreg
                             : a_vreg;
         end else begin : g_va1
             assign vrf_addr = f_addr;
@@ -357,12 +431,18 @@ module tnca_matrix #(
     // state holds the request.
     generate
         if (OVL == 0) begin : g_vr0
-            assign vrf_req = (st == S_LOADB) || (st == S_LOADA) || (st == S_MAC && !use_abuf);
+            assign vrf_req = (st == S_LOADB) || (st == S_LOADA)
+                           || (st == S_MAC && !gsx && (gvs ? !q_done : (!use_abuf || gv)));
         end else begin : g_vr1
             assign vrf_req = f_req;
         end
     endgenerate
     wire vrf_wait = vrf_req && !vrf_valid;
+    // A MAC row of the OVL = 0 sequencer goes this cycle: its operands are here.
+    wire mac_go   = gsx ? ms_valid : gvs ? vrf_valid : !vrf_wait;
+    assign ms_take = (st == S_MAC) && gsx && ms_valid;
+    // The weights of a row cycle: a register, or the stream's line.
+    wire [VLEN*ELEN-1:0] w_line = gsx ? ms_data : vrf_data;
     // How the B register on vrf_data is cut into the row latch: the running
     // command's format and step, or (OVL) those registered with the read,
     // which may be the next step's or the pending command's.
@@ -394,11 +474,11 @@ module tnca_matrix #(
                                    : vrf_data[(s_part[1]*VLEN + bi)*16 +: 16];
             assign b_f32[bi] = vrf_data[bi*32 +: 32];
             assign b_dp[bi] =
-                !s_bdt1   ? {vrf_data[(VLEN + bi)*16 +: 16], vrf_data[bi*16 +: 16]}
-              : s_g4      ? {vrf_data[(3*VLEN + bi)*8 +: 8], vrf_data[(2*VLEN + bi)*8 +: 8],
-                             vrf_data[(1*VLEN + bi)*8 +: 8], vrf_data[bi*8 +: 8]}
-              :             {8'd0, vrf_data[((s_part + 2'd1)*VLEN + bi)*8 +: 8],
-                             8'd0, vrf_data[(s_part*VLEN + bi)*8 +: 8]};
+                !s_bdt1   ? {w_line[(VLEN + bi)*16 +: 16], w_line[bi*16 +: 16]}
+              : s_g4      ? {w_line[(3*VLEN + bi)*8 +: 8], w_line[(2*VLEN + bi)*8 +: 8],
+                             w_line[(1*VLEN + bi)*8 +: 8], w_line[bi*8 +: 8]}
+              :             {8'd0, w_line[((s_part + 2'd1)*VLEN + bi)*8 +: 8],
+                             8'd0, w_line[(s_part*VLEN + bi)*8 +: 8]};
         end
     endgenerate
 
@@ -478,7 +558,7 @@ module tnca_matrix #(
             wire [31:0] fa = row_any ? acc_rd[g] : a_elem_v;
             wire [31:0] b_dpw;
             if (BW == 32) begin : g_bdp
-                assign b_dpw = b_row[g*BW +: 32];
+                assign b_dpw = gv ? b_dp[g] : b_row[g*BW +: 32];
             end else begin : g_nbdp
                 assign b_dpw = 32'd0;
             end
@@ -610,7 +690,7 @@ module tnca_matrix #(
     // while nothing reads a row in the cycle it is written and uses what it
     // read: the MAC sweep and a row op are the users, so check both.
     wire acc_rd_used = ((OVL != 0) ? (st == S_MAC && b_ok && (la_n > {1'b0, a_bi5}))
-                                   : (st == S_MAC && !vrf_wait))
+                                   : (st == S_MAC && mac_go))
                        || (st == S_ROW && r_rowop != 2'd0);
     wire acc_collide = acc_rd_used && acc_w_en &&
                        ({acc_r_slot, acc_r_row} == {acc_w_slot, acc_w_row});
@@ -796,6 +876,10 @@ module tnca_matrix #(
                         r_k      <= cmd_k;
                         r_dt     <= cmd_dt;
                         r_dp     <= (MAC_DP != 0) && cmd_dp;
+                        r_gv     <= (GEMV != 0) && cmd_gv;
+                        r_xoff   <= cmd_xoff;
+                        r_sx     <= (GEMV >= 2) && cmd_gv && (cmd_k == 2'd3);
+                        r_nx     <= cmd_vb[3:0];
                         r_bdt    <= cmd_bdt;
                         r_f32    <= (MAC_F32 != 0) && cmd_f32;
                         r_bar_en <= cmd_bar_en;
@@ -809,8 +893,11 @@ module tnca_matrix #(
                             r_scale  <= cmd_scale;
                             r_mask   <= cmd_mask;
                         end
-                        kk       <= 7'd0;
+                        kk       <= {KW{1'b0}};
                         mm       <= {(ROW_W+1){1'b0}};
+                        q_kk     <= {KW{1'b0}};
+                        q_mm     <= {(ROW_W+1){1'b0}};
+                        q_done   <= 1'b0;
                         drain    <= 4'd0;
                         la       <= 4'd0;
                         use_abuf <= 1'b0;
@@ -829,6 +916,11 @@ module tnca_matrix #(
                             (((MAC_F32 != 0) && cmd_f32) ||
                              (cmd_dt[1] ? ((cmd_k != `TNCA_MMA_K64) || (ABUF == 2))
                                         : ((cmd_k == `TNCA_MMA_K16) || (ABUF == 2 && cmd_k == `TNCA_MMA_K32))))) begin
+                            use_abuf <= 1'b1;
+                            st       <= S_LOADA;
+                        end
+                        // m.mmv.dp: x always goes through the buffer.
+                        if (cmd_op == 2'd1 && GEMV != 0 && cmd_gv) begin
                             use_abuf <= 1'b1;
                             st       <= S_LOADA;
                         end
@@ -852,7 +944,7 @@ module tnca_matrix #(
                 // ABUF: the A fragment's registers, one read each, before any MAC.
                 S_LOADA: if (!vrf_wait) begin
                     abuf[la[ABUF_IW-1:0]] <= vrf_data;
-                    if ({3'd0, la} == a_regs - 7'd1) st <= S_LOADB;
+                    if ({3'd0, la} == a_regs - 7'd1) st <= gv ? S_MAC : S_LOADB;
                     else                             la <= la + 1'b1;
                 end
 
@@ -870,7 +962,18 @@ module tnca_matrix #(
                 // Nothing is issued into the MAC pipeline while the A element
                 // has not arrived: tg_v[0] staying low is what stops the array
                 // multiplying whatever happened to be on the bus.
-                S_MAC: if (!vrf_wait) begin
+                S_MAC: begin
+                  // GEMV_STREAM: the next read, as soon as the file takes this one.
+                  if (gvs && vrf_req && vrf_accept) begin
+                    if (q_mm == ROWS-1) begin
+                        q_mm <= {(ROW_W+1){1'b0}};
+                        if (q_kk == k_lim - kstep) q_done <= 1'b1;
+                        else                       q_kk   <= q_kk + kstep;
+                    end else begin
+                        q_mm <= q_mm + 1'b1;
+                    end
+                  end
+                  if (mac_go) begin
                     tg_v[0]    <= 1'b1;
                     tg_slot[0] <= r_slot;
                     tg_row[0]  <= mm[ROW_W-1:0];
@@ -878,7 +981,7 @@ module tnca_matrix #(
 
                     if (mm == ROWS-1) begin
                         mm <= {(ROW_W+1){1'b0}};
-                        if (kk == k_limit - {4'd0, kstep}) begin
+                        if (kk == k_lim - kstep) begin
                             // The last A element and the last B row have now been
                             // read. Nothing in this command will touch the vector
                             // file again, so the fragments are free from here --
@@ -888,12 +991,13 @@ module tnca_matrix #(
                             drain <= PIPE[3:0] + 4'd1;
                             st    <= S_DRAIN;
                         end else begin
-                            kk <= kk + {4'd0, kstep};
-                            st <= S_LOADB;
+                            kk <= kk + kstep;
+                            st <= gv ? S_MAC : S_LOADB;
                         end
                     end else begin
                         mm <= mm + 1'b1;
                     end
+                  end
                 end
 
                 //---------------------------------------------------------------

@@ -656,18 +656,42 @@ class Assembler:
                 elif sf != 'k16':
                     self.err(f"unknown m.mma.f32 suffix '.{sf}' (expected k16, sf)")
             return sf_bit << 4, ops
+        if sclass == 'mmvdp':
+            # ".s1/.s2/.s4" k groups, one or two dtypes (x, then W),
+            # ".c0".. ".c15" the chunk of Va that x starts at;
+            # mod[1:0] log2 groups, [3:2] x format, [6:5] W format, {[4], [9:7]} chunk
+            kk, dts, chunk = 0, [], 0
+            for sf in sfx:
+                if sf in ('s1', 's2', 's4', 'sx'):
+                    # sx: the weights come from the matrix stream; the Vb field is the number of x registers
+                    kk = {'s1': 0, 's2': 1, 's4': 2, 'sx': 3}[sf]
+                elif sf[:1] == 'c' and sf[1:].isdigit() and int(sf[1:]) < 16:
+                    chunk = int(sf[1:])
+                elif sf in MMA_DT:
+                    dts.append(MMA_DT[sf])
+                else:
+                    self.err(f"unknown m.mmv.dp suffix '.{sf}' (expected "
+                             f"s1/s2/s4, up to two of {'/'.join(MMA_DT)}, c0..c15)")
+            if len(dts) > 2:
+                self.err("m.mmv.dp takes at most two dtype suffixes (x, then W)")
+            da = dts[0] if dts else 0
+            db = dts[1] if len(dts) > 1 else da
+            return kk | (da << 2) | ((chunk >> 3) << 4) | (db << 5) | ((chunk & 7) << 7), ops
 
         if sclass == 'txf':
-            # ".b/.h/.w" element size, optional ".t" transpose
-            esz, tr = 1, 0
+            # ".b/.h/.w" element size, optional ".t" transpose, optional ".m"
+            # layout 1 (mod[4:3]): the lines go to the matrix stream, not a window
+            esz, tr, layout = 1, 0, 0
             for sf in sfx:
                 if sf in SIZE:
                     esz = SIZE[sf]
                 elif sf == 't':
                     tr = 1
+                elif sf == 'm':
+                    layout = 1
                 else:
                     self.err(f"unknown transfer suffix '.{sf}'")
-            return esz | (tr << 5), ops
+            return esz | (layout << 3) | (tr << 5), ops
 
         if sclass == 'lsl':
             # trailing "lsl #n" operand, if present

@@ -44,7 +44,16 @@ module tnca_core_ni #(
     parameter LINE_SH = 6,           // log2(line bytes)
     // R42 clk3t (CLKFIX2 bit 30, RSTDATA): the response tag and data registers follow the network every cycle, reset or not (they are read only with rsp_valid, which is reset),
     // so the reset is not their clock enable (287 loads per tile on the root reset in link 1c)
-    parameter RSTD    = 0
+    parameter RSTD    = 0,
+    // R42: 1 = with three slices, the home of a line is its line number
+    // modulo three (any other slice count keeps the byte hash), so consecutive
+    // lines take the slices in strict rotation. The byte hash sends runs of
+    // consecutive lines to one slice two at a time, which held three cores'
+    // in-order line streams to 0.7 of a line a cycle each; a hash whose step
+    // is 2 at every fourth line was tried and loses most of the gain
+    // (doc/r42_gemv_decode.md). Fixed strides of a multiple of three lines
+    // stay on one slice with it.
+    parameter HOME_HASH = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -97,7 +106,23 @@ module tnca_core_ni #(
     // bounded byte hash, rather than dividing a 64-bit address in the hot path.
     wire [7:0] hash = line[7:0] ^ line[15:8] ^ line[23:16] ^ line[31:24]
                     ^ line[39:32] ^ line[47:40] ^ line[55:48] ^ line[63:56];
+    // line mod 3 without a divider: 4 = 1 (mod 3), so it is the sum of the
+    // line number's base-4 digits mod 3, added up in a binary tree.
+    function [1:0] add3;
+        input [1:0] a, b;
+        reg [2:0] t;
+        begin t = {1'b0, a} + {1'b0, b}; add3 = (t >= 3'd3) ? t - 3'd3 : t[1:0]; end
+    endfunction
+    reg [1:0] m3 [0:62];
+    integer m3_i;
+    always @(*) begin
+        for (m3_i = 0; m3_i < 32; m3_i = m3_i + 1)
+            m3[31 + m3_i] = (line[2*m3_i +: 2] == 2'd3) ? 2'd0 : line[2*m3_i +: 2];
+        for (m3_i = 30; m3_i >= 0; m3_i = m3_i - 1)
+            m3[m3_i] = add3(m3[2*m3_i + 1], m3[2*m3_i + 2]);
+    end
     wire [7:0] home = (NX==2 && NY==2) ? {6'd0,(line[1:0] ^ line[3:2])}
+                    : (HOME_HASH != 0 && NX*NY == 3) ? {6'd0, m3[0]}
                                                     : hash % (NX*NY);
     wire [XW-1:0] home_x = home % NX;
     wire [YW-1:0] home_y = home / NX;

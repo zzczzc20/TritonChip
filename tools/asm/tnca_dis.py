@@ -92,6 +92,16 @@ def disassemble(word, addr=0):
     elif sfx == 'mmaf32':
         if (mod >> 4) & 1:
             name += '.sf'
+    elif sfx == 'mmvdp':
+        k, da, db = mod & 3, (mod >> 2) & 3, (mod >> 5) & 3
+        name += '.' + {0: 's1', 1: 's2', 2: 's4'}.get(k, f's?{k}')
+        chunk = ((mod >> 7) & 7) | (((mod >> 4) & 1) << 3)
+        if chunk:
+            name += f'.c{chunk}'
+        if da != db:
+            name += '.' + MMA_DT_NAME[da] + '.' + MMA_DT_NAME[db]
+        elif da:
+            name += '.' + MMA_DT_NAME[da]
     elif sfx == 'txf':
         name += '.' + SIZE_NAME.get(mod & 7, '?')
         if (mod >> 5) & 1:

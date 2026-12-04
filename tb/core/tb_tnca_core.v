@@ -51,6 +51,7 @@ module tb_tnca_core;
     parameter VRF_FWD        = 0;   // R42 issue: writeback-to-R operand forwarding (tnca_core VRF_FWD)
     parameter FMA_IMPL       = 0;   // R41 G2 FMA rebuild
     parameter MAC_DP         = 0;   // R41 G2 shared MAC lane + m.mma.dp.async
+    parameter MTX_GEMV       = 0;   // m.mmv.dp.async
     parameter MAC_CUTS       = 29;
     parameter MAC_F32        = 0;   // R42 m.mma.f32.async (ISA sec 9C.5)
     parameter HAS_TENSOR_XPOSE = 0;
@@ -121,7 +122,7 @@ module tb_tnca_core;
         .LSU_INFLIGHT(LSU_INFLIGHT), .FPU_OVERLAP(FPU_OVERLAP), .RSLICE(RSLICE),
         .CLKFIX2(CLKFIX2),
         .RPAIR(RPAIR), .MTX_ABUF(MTX_ABUF), .MTX_PIPE(MTX_PIPE), .MTX_VRF_REG(MTX_VRF_REG), .VRF_XBAR(VRF_XBAR), .VRF_VLD_RAM(VRF_VLD_RAM), .VRF_FWD(VRF_FWD), .CLKFIX(CLKFIX),
-        .FMA_IMPL(FMA_IMPL), .MAC_DP(MAC_DP), .MAC_CUTS(MAC_CUTS), .MAC_F32(MAC_F32),
+        .FMA_IMPL(FMA_IMPL), .MAC_DP(MAC_DP), .MAC_CUTS(MAC_CUTS), .MAC_F32(MAC_F32), .MTX_GEMV(MTX_GEMV),
         .HAS_TENSOR_XPOSE(HAS_TENSOR_XPOSE)
     ) dut (
         .clk(clk), .rst_n(rst_n),

@@ -196,13 +196,18 @@ static Inst decode(u64 w){
         if(f==0 && i.a>=64)return illegal("scalar index");
         return as(K::Desc);
     case 49:
-        if((m&~0x27U) || (m&7)>3)return illegal("transfer encoding");
+        if((m&~0x2fU) || (m&7)>3 || ((m&8) && f!=0))return illegal("transfer encoding");
         if(f==16)return as(K::Prefetch);
         if(i.b>=63 || i.c>=64)return illegal("transfer coordinate/token register");
         if(i.d>=32 || i.a>=16)return illegal("window/descriptor index");
         return as(K::Xfer);
     case 64:
         if(f==0)return (i.d>=16 || i.a || i.b || i.c || m)?illegal("m.zero fields"):as(K::MZero);
+        if(f==4){ // m.mmv.dp.async: mod[1:0] the group count 1/2/4, {mod[4],mod[9:7]} the x chunk, no source-free event
+            if((m&3)==3 && (i.b<1 || i.b>8))return illegal("streamed MMV.DP activation register count");
+            if(i.d>=16 || i.c>=64)return illegal("MMV accumulator/token register");
+            return as(K::Mma);
+        }
         if(f==2){ // m.mma.dp.async (ISA sec 9C.4): mod[6:5] is the B format, mod[9:7] reserved
             if((m&3)==3 || (m>>7))return illegal("reserved MMA.DP K/modifier");
             if(i.d>=16 || i.c>=64 || ((m&16) && (i.c&63)==63))return illegal("MMA accumulator/token register");
@@ -336,6 +341,13 @@ struct Core : sc_module {
     // under the current step's MACs).
     bool mf32=false; // mtx_f32: CAPABILITY0.MATRIX_F32, m.mma.f32.async (ISA sec 9C.5)
     bool mdp=false,mdp_pf=false;u64 mdp_extra=1;u64 *c_mdp=nullptr,*c_mdp_steps=nullptr;
+    // m.mmv.dp.async (tnca_matrix.v GEMV, image parameter MTX_GEMV). Profile keys, default off: mtx_mv (the opcode
+    // executes), mtx_mv_setup_cycles (the x register's read and the first weight read, before the first row),
+    // mtx_mv_row_cycles (cycles a row: 1 with GEMV_STREAM on the banked file, 3 with the request/response handshake).
+    bool mmv_on=false;u64 mv_setup=5,mv_row=1;u64* c_mmv=nullptr;
+    // WHAT-IFS (not built): dma_matrix_stream (m.mmv.dp.async mod[1:0]=3 takes its weight lines from the transfer
+    // engine's matrix stream, Vb field = activation registers), acc_read_free (a.vread does not wait for the engine).
+    bool mstream_on=false,acc_free=false;u64 *c_mstream=nullptr,*c_mstream_wait=nullptr;
     // Counter slots bound once.
     u64 *c_instr,*c_sfu_queue,*c_sleep,*c_dep_wait,*c_mtx_wait,*c_mtx_busy,*c_mtx_cmds,*c_mma,*c_lsu_wait,*c_arrive_wait,
         *c_fence_wait,*c_programs_issued,*c_programs_completed;
@@ -383,6 +395,10 @@ struct Core : sc_module {
         mf32=x.c.get_or("mtx_f32",0)!=0;mdp=x.c.get_or("mtx_dp",0)!=0;mdp_pf=x.c.get_or("mtx_dp_prefetch",0)!=0;mdp_extra=x.c.get_or("mtx_dp_extra_latency",1);
         dp_override=x.c.get_or("mtx_dp_g_override",0);dp_bregs=x.c.get_or("mtx_dp_b_regs",0)!=0;free_mode=x.c.get_or("issue_free_mode",0);
         if(mdp){c_mdp=&x.counts[key("matrix_dp_commands")];c_mdp_steps=&x.counts[key("matrix_dp_lane_group_ops")];}
+        mmv_on=x.c.get_or("mtx_mv",0)!=0;mv_setup=x.c.get_or("mtx_mv_setup_cycles",5);mv_row=x.c.get_or("mtx_mv_row_cycles",1);
+        if(mmv_on)c_mmv=&x.counts[key("matrix_mv_commands")];
+        mstream_on=x.c.get_or("dma_matrix_stream",0)!=0;acc_free=x.c.get_or("acc_read_free",0)!=0;
+        if(mstream_on){c_mstream=&x.counts[key("matrix_stream_commands")];c_mstream_wait=&x.counts[key("matrix_stream_wait_cycles")];}
         // Bound only when a what-if key is active, so default counters are unchanged.
         if(dp_g16>1 || dp_g8>1 || dp_pf)c_dp=&x.counts[key("matrix_dp_whatif_commands")];
         issue_time=x.cycles(t_issue);lsu_key=key("lsu");t_lsu_slots=g("lsu_slots");t_beat_slots=g("lsu_beat_slots");
@@ -534,8 +550,65 @@ struct Core : sc_module {
     //--------------------------------------------------------------------------
     void engine_wait(){if(x.functional)return;auto now=sc_time_stamp();if(mtx_free>now){*c_mtx_wait+=cycles_of(mtx_free-now);wait(mtx_free-now);}}
     void engine_start(const Frame& f,u64 busy){if(x.functional)busy=0;mtx_free=sc_time_stamp()+x.cycles(busy);mtx_role=f.role;*c_mtx_busy+=busy;++*c_mtx_cmds;}
+    // m.mmv.dp.async: C[row][lane] += x[chunk][s] . W[row][s][lane], S groups; one activation register held, a
+    // fresh weight register every row cycle. Same accumulate as m.mma.dp.async (one rounding per group).
+    // The streamed form: x is Vb-field registers (16 groups each), the weights are the next 16 * S lines of the
+    // matrix stream, line s * 16 + row holding group s of row `row`. One line a cycle as they arrive, in order.
+    void mmv_stream(Frame& f,const Inst& in){
+        if(!mmv_on || !mdp || !mstream_on)throw ArchFault(trapcode::illegal,"ILLEGAL_INSTRUCTION: streamed m.mmv.dp.async on a machine without it at pc "+std::to_string(f.pc));
+        unsigned slot=sliced(f,in.d,4),dt=(in.mod>>2)&3,dtb=(in.mod>>5)&3,nx=in.b;
+        unsigned fa=tnca_matrix_ops::format_of(dt),fb=tnca_matrix_ops::format_of(dtb),ba=tnca_matrix_ops::element_bytes(dt),bb=tnca_matrix_ops::element_bytes(dtb);
+        unsigned g=tnca_matrix_dp::group_size(fa,fb),S=nx*(64/ba)/g,lines=16*S;
+        u64 token=token_of(f,f.s[in.c]);
+        for(unsigned r=0;r<nx;++r)if(in.a+r<64)ready(f.vr[in.a+r]);
+        ready(f.sr[in.c]);
+        engine_wait();
+        verify_async_token(token);
+        std::vector<PhysicalRegisters::Vector> A(nx);
+        for(unsigned r=0;r<nx;++r){unsigned p=f.vbase+in.a+r;require(p<256,"MMV x registers beyond the physical file");A[r]=f.physical->read(p,sc_time_stamp());}
+        while(tensor.mstream.size()<lines)wait(tensor.mstream_added);   // the transfer that feeds this command is admitted
+        u64 start=x.now(),first=start+mv_setup+(nx-1)*t_rf,c=first-1,waited=0;
+        auto& C=acc[slot];
+        std::vector<PhysicalRegisters::Vector> line(1);
+        for(unsigned s=0;s<S;++s)for(unsigned m=0;m<16;++m){
+            auto l=tensor.mstream.front();tensor.mstream.pop_front();
+            if(l.consume>c+1)waited+=l.consume-(c+1);
+            c=std::max(c+1,l.consume);
+            for(unsigned w=0;w<8;++w){line[0][2*w]=std::uint32_t(l.data[w]);line[0][2*w+1]=std::uint32_t(l.data[w]>>32);}
+            for(unsigned n=0;n<16;++n){
+                tnca_matrix_ops::U32 a[4],b[4];
+                for(unsigned j=0;j<g;++j){a[j]=tnca_matrix_ops::element(A,s*g+j,ba);b[j]=tnca_matrix_ops::element(line,j*16+n,bb);}
+                C[m][n]=tnca_matrix_dp::group_step(fa,fb,a,b,g,C[m][n]);
+            }
+        }
+        u64 busy=(c+1-start)+t_pipe+mdp_extra+1+t_done;
+        engine_start(f,busy);++*c_mma;++*c_mmv;++*c_mstream;*c_mstream_wait+=waited;
+        completions.push_back({mtx_free,token});
+        completion_added.notify(SC_ZERO_TIME);
+    }
+    void mmv(Frame& f,const Inst& in){
+        if((in.mod&3)==3){mmv_stream(f,in);return;}
+        if(!mmv_on || !mdp)throw ArchFault(trapcode::illegal,"ILLEGAL_INSTRUCTION: m.mmv.dp.async on a machine without it at pc "+std::to_string(f.pc));
+        unsigned slot=sliced(f,in.d,4),S=1U<<(in.mod&3),dt=(in.mod>>2)&3,dtb=(in.mod>>5)&3;
+        unsigned chunk=(((in.mod>>4)&1)<<3)|((in.mod>>7)&7),b_regs=16*S;
+        u64 token=token_of(f,f.s[in.c]);
+        if(in.a<64)ready(f.vr[in.a]);
+        for(unsigned r=0;r<b_regs;++r)if(in.b+r<64)ready(f.vr[in.b+r]);
+        ready(f.sr[in.c]);
+        engine_wait();
+        verify_async_token(token);
+        std::vector<PhysicalRegisters::Vector> A(1),B(b_regs);
+        {unsigned p=f.vbase+in.a;require(p<256,"MMV x register beyond the physical file");A[0]=f.physical->read(p,sc_time_stamp());}
+        for(unsigned r=0;r<b_regs;++r){unsigned p=f.vbase+in.b+r;require(p<256,"MMV weight registers beyond the physical file");B[r]=f.physical->read(p,sc_time_stamp());}
+        tnca_matrix_ops::mmv_dp(acc[slot],A,B,S,chunk,dt,dtb);
+        u64 sweep=mv_setup+16ULL*S*mv_row,busy=sweep+t_pipe+mdp_extra+1+t_done;
+        engine_start(f,busy);++*c_mma;++*c_mmv;
+        completions.push_back({mtx_free,token});
+        completion_added.notify(SC_ZERO_TIME);
+    }
     void mma(Frame& f,const Inst& in){
         sync(f);
+        if(in.func==4){mmv(f,in);return;}
         const bool dp=in.func==2;
         if(dp && !mdp)throw ArchFault(trapcode::illegal,"ILLEGAL_INSTRUCTION: m.mma.dp.async without CAPABILITY0.MATRIX_DP at pc "+std::to_string(f.pc));
         const bool f32=in.func==3;
@@ -967,7 +1040,7 @@ struct Core : sc_module {
                         arch(base<64 && length<=64-base,trapcode::descriptor,"DESCRIPTOR_FAULT: transfer exceeds role mapping");
                         for(unsigned r=base;r<base+length;++r){ready(f.vr[r]);}
                         f.physical->commit(sc_time_stamp());
-                    });
+                    },(mod&8)!=0);
                 break;}
             case K::Barrier:{
                 if(func!=3 && func!=4)sync(f);
@@ -1002,7 +1075,7 @@ struct Core : sc_module {
                 tnca_matrix_ops::row_op(acc[sliced(f,d,4)][row],func,scale,func==2?PhysicalRegisters::Vector{}:f.v[b],mask);
                 engine_start(f,func==1?t_row+t_done:t_row+t_pipe+1+t_done);break;}
             case K::AVread:{
-                u64 row=rs(b)&15;sync(f);engine_wait();rv(d);
+                u64 row=rs(b)&15;sync(f);if(!acc_free)engine_wait();rv(d);
 #ifdef TNCA_MUTATION_AVREAD_ROW
                 row=(row+1)&15; // test-only mutant (separate build): proves end-to-end checks see wrong results
 #endif

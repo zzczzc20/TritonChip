@@ -25,11 +25,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CLKFIX = os.environ.get('CLKFIX', '0')   # R42 clk: tnca_home_pipe CLKFIX in every case (default 0, the shipped RTL)
+# R42 shrink: DATA_RAM / AUX_RAM in every case (default 0, distributed RAM)
+RAMS = {k: os.environ[k] for k in ('DATA_RAM', 'AUX_RAM') if k in os.environ}
 
 
 def run(binary, top, params, source, args=()):
     cmd = ['iverilog', '-g2012', '-Irtl/common', '-y', 'rtl/common', '-y', 'rtl/nuca', '-y', 'tb/common',
-           '-s', top, '-o', binary] + [f'-P{top}.{k}={v}' for k, v in params.items()] + [source]
+           '-s', top, '-o', binary] + [f'-P{top}.{k}={v}' for k, v in {**params, **RAMS}.items()] + [source]
     subprocess.run(cmd, cwd=ROOT, check=True, timeout=120)
     out = subprocess.run(['vvp', binary, *args], cwd=ROOT, text=True, capture_output=True, timeout=600).stdout
     ok = 'PASS' in out and 'FAIL' not in out and 'FATAL' not in out
@@ -40,6 +42,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--quick', action='store_true')
     ap.add_argument('--fill-chain', type=int, default=0, help='FILL_CHAIN (HOME_LINE_PIPE 2) in every case')
+    ap.add_argument('--mshr-fifo', type=int, default=0, help='MSHR_FIFO (HOME_LINE_PIPE 3) in every case')
     a = ap.parse_args()
     seeds = (1, 7) if a.quick else (1, 7, 39, 101, 2026)
     n = bad = 0
@@ -58,6 +61,7 @@ def main():
         for params, args in cases:
             params['FILL_CHAIN'] = a.fill_chain
             params['CLKFIX'] = CLKFIX
+            params['MSHR_FIFO'] = a.mshr_fifo
             ok, out = run(b, 'tb_home_pipe', params, 'tb/nuca/tb_home_pipe.v', args)
             m = re.search(r'MEMORY reads=(\d+) writes=(\d+) nofill_allocs=(\d+)', out)
             mt = re.search(r'MAINTENANCE lower_half_lines=(\d+) mismatches=(\d+)', out)
@@ -68,7 +72,7 @@ def main():
                 print('\n'.join(l for l in out.splitlines() if 'FAIL' in l or 'FATAL' in l)[:2000])
             n += 1
         for nofill in (0, 1):
-            ok, out = run(b, 'tb_home_pipe_special', {'LINE_WRITE_NOFILL': nofill, 'FILL_CHAIN': a.fill_chain, 'CLKFIX': CLKFIX}, 'tb/nuca/tb_home_pipe_special.v')
+            ok, out = run(b, 'tb_home_pipe_special', {'LINE_WRITE_NOFILL': nofill, 'FILL_CHAIN': a.fill_chain, 'CLKFIX': CLKFIX, 'MSHR_FIFO': a.mshr_fifo}, 'tb/nuca/tb_home_pipe_special.v')
             print(f"SPECIAL {'PASS' if ok else 'FAIL'} nofill={nofill} "
                   f"{(re.search(r'HOME PIPE SPECIAL PASS.*', out) or [''])[0]}", flush=True)
             bad += not ok
@@ -76,7 +80,7 @@ def main():
         for mode in (1, 2, 3):
             for mshr in (8, 32):
                 ok, out = run(b, 'tb_home_pipe', {'SERVICE_MODE': mode, 'LINE_WRITE_NOFILL': 1, 'MSHR_N': mshr,
-                                                  'TARGET_N': max(16, mshr), 'FILL_CHAIN': a.fill_chain, 'CLKFIX': CLKFIX},
+                                                  'TARGET_N': max(16, mshr), 'FILL_CHAIN': a.fill_chain, 'CLKFIX': CLKFIX, 'MSHR_FIFO': a.mshr_fifo},
                               'tb/nuca/tb_home_pipe.v', ['+nreq=2048', '+min_wb=0'])
                 m = re.search(r'HOME SERVICE .*', out)
                 print(f"SERVICE {'PASS' if ok else 'FAIL'} mshr={mshr} {m.group(0) if m else ''}", flush=True)

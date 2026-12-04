@@ -244,7 +244,9 @@ module tnca_core #(
     // R42: 1 = the matrix engine executes m.mma.f32.async (ISA sec 9C.5,
     // binary32 fragments through the same MACs), CAPABILITY0.MATRIX_F32 set;
     // 0 = the machine as before (the encoding raises ILLEGAL_INSTRUCTION).
-    parameter MAC_F32        = 0
+    parameter MAC_F32        = 0,
+    //   MTX_GEMV: m.mmv.dp.async (tnca_matrix GEMV), needs MAC_DP.
+    parameter MTX_GEMV       = 0
 ) (
     input  wire                     clk,
     input  wire                     rst_n,
@@ -661,7 +663,11 @@ module tnca_core #(
 
     // ISA sec 9C.4: m.mma.dp.async is legal only with CAPABILITY0.MATRIX_DP.
     wire mmadp_unsupported = (dec_major == `TNCA_MAJ_MATRIX) &&
-                             (dec_func  == `TNCA_M_MMADP) && (MAC_DP == 0);
+                             (((dec_func == `TNCA_M_MMADP) && (MAC_DP == 0)) ||
+                              ((dec_func == `TNCA_M_MMVDP) && (MAC_DP == 0 || MTX_GEMV == 0)) ||
+                              // its stream form: the matrix stream (MTX_GEMV 2 and the line engine)
+                              ((dec_func == `TNCA_M_MMVDP) && (dec_mod[1:0] == 2'd3) &&
+                               (MTX_GEMV < 2 || TENSOR_LINE == 0 || HYBRID_LSU == 0)));
     // ISA sec 9C.5: m.mma.f32.async is legal only with CAPABILITY0.MATRIX_F32.
     wire mmaf32_unsupported = (dec_major == `TNCA_MAJ_MATRIX) &&
                               (dec_func  == `TNCA_M_MMAF32) && (MAC_F32 == 0);
@@ -695,6 +701,11 @@ module tnca_core #(
     wire [7:0]           mtx_vrf_addr;
     wire [VLEN*ELEN-1:0] mtx_vrf_data;
     wire                 mtx_vrf_req;
+    wire                 mtx_vrf_stream;      // m.mmv.dp: reads issued ahead (GEMV_STREAM)
+    // The matrix stream (MTX_GEMV 2): weight lines from the transfer engine.
+    wire                 mstream_valid, mstream_take;
+    wire [VLEN*ELEN-1:0] mstream_data;
+    wire                 mtx_vrf_accept;
     reg  [RCTX_W-1:0]    mtx_rctx;
     // MTX_PIPE: the engine carries each command's context itself (it may
     // read for a pending command while another runs) and says more about
@@ -960,6 +971,7 @@ module tnca_core #(
         assign r_of_idle     = 1'b1;   // X reads the file itself
         assign txf_vw_ready  = 1'b1;   // separate write ports: never refused
         assign mtx_vrf_valid_w = 1'b1;
+        assign mtx_vrf_accept = 1'b0;      // the behavioural file is not streamed (GEMV_STREAM 0)
         assign txf_vr_valid = 1'b1;
         assign cov_ev_hold_ops = 1'b0;
         assign cov_ev_pf_drop  = 1'b0;
@@ -1301,7 +1313,8 @@ module tnca_core #(
         wire pf_go = pf_sel && !(r_valid && r_vsrc_haz) && ((VRF_FWD != 0) || !pf_haz_w);
         wire [2:0] rq_src = pf_go ? pf_issue : of_want;
         wire [4:0] rq_v = {txf_vr_req && !txf_vr_valid,
-                           mtx_vrf_req && !mtx_vrf_rsp_valid && !mtx_vrf_valid_w, rq_src};
+                           mtx_vrf_req && (mtx_vrf_stream || (!mtx_vrf_rsp_valid && !mtx_vrf_valid_w)), rq_src};
+        assign mtx_vrf_accept = vrf_req_accept[3];
         wire [RCTX_W-1:0] rq_src_rctx = pf_sel ? d_rctx : r_rctx;
         wire [5*RCTX_W-1:0] rq_rctx = {txf_vr_rctx, mtx_rctx_rd, {3{rq_src_rctx}}};
         wire [5*8-1:0] rq_idx = pf_sel
@@ -1875,10 +1888,10 @@ module tnca_core #(
          ((x_func == `TNCA_MB_TEST) || (x_func == `TNCA_MB_WAIT)) &&
          !token_ok_sel(sa_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl)) ||
         ((x_major == `TNCA_MAJ_MATRIX) &&
-         ((x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) ||
+         ((x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) || (x_func == `TNCA_M_MMVDP) ||
           (MAC_F32 != 0 && x_func == `TNCA_M_MMAF32)) &&
          (!token_ok_sel(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl) ||
-          (x_mod[4] && !token_ok_sel(sb2_raw[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl)))) ||
+          (x_mod[4] && (x_func != `TNCA_M_MMVDP) && !token_ok_sel(sb2_raw[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl)))) ||
         ((x_major == `TNCA_MAJ_TXFER) &&
          ((x_func == `TNCA_T_LD) || (x_func == `TNCA_T_ST)) &&
          !token_ok_sel(sc_ctl[15:0], x_bar_sl, x_tp_hi, tp_sliced, tp_count, x_tt_ok, slice_k, x_sl));
@@ -1918,7 +1931,7 @@ module tnca_core #(
 
     wire mtx_cmd_valid = x_is_mtx && !x_is_avread;
     // m.mma.async and m.mma.dp.async (ISA sec 9C, 9C.4): the same command shape.
-    wire x_is_mma_any = (x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) ||
+    wire x_is_mma_any = (x_func == `TNCA_M_MMA) || (x_func == `TNCA_M_MMADP) || (x_func == `TNCA_M_MMVDP) ||
                         (MAC_F32 != 0 && x_func == `TNCA_M_MMAF32);
 
     wire [1:0] mtx_cmd_op =
@@ -1953,19 +1966,22 @@ module tnca_core #(
         .MAC_DP(MAC_DP), .MAC_CUTS(MAC_CUTS | (CLKFIX2[1] ? 7'h42 : 7'h00)), .ABUF(MTX_ABUF), .MAC_F32(MAC_F32),
         .OPREG(CLKFIX2[0]), .WREG(CLKFIX2[2]), .CAPFREE(CLKFIX2[0]),
         .OVL(MTX_PIPE), .TAG_W(RCTX_W),
-        .VRF_LAT((USE_BANKED_VRF != 0) ? ((MTX_VRF_REG != 0) ? 2 : 1) : 0)
+        .VRF_LAT((USE_BANKED_VRF != 0) ? ((MTX_VRF_REG != 0) ? 2 : 1) : 0),
+        .GEMV(MTX_GEMV), .GEMV_STREAM((MTX_GEMV != 0) && (USE_BANKED_VRF != 0))
     ) u_mtx (
         .clk(clk), .rst_n(rst_mtx_n), .flush(launch_valid),
         .cmd_valid(mtx_cmd_valid), .cmd_op(mtx_cmd_op),
         .cmd_slot(x_dsti[ACC_W-1:0]),
         .cmd_va(x_va_idx), .cmd_vb(x_vb_idx),
         .cmd_k(x_mod[1:0]), .cmd_dt(x_mod[3:2]),
-        .cmd_dp((x_major == `TNCA_MAJ_MATRIX) && (x_func == `TNCA_M_MMADP)), .cmd_bdt(x_mod[6:5]),
+        .cmd_dp((x_major == `TNCA_MAJ_MATRIX) && ((x_func == `TNCA_M_MMADP) || (x_func == `TNCA_M_MMVDP))), .cmd_bdt(x_mod[6:5]),
         .cmd_f32((x_major == `TNCA_MAJ_MATRIX) && (x_func == `TNCA_M_MMAF32)),
+        .cmd_gv((x_major == `TNCA_MAJ_MATRIX) && (x_func == `TNCA_M_MMVDP)),
+        .cmd_xoff({x_mod[4], x_mod[9:7]}),
         .cmd_bar_en(mtx_bar_en), .cmd_bar(mtx_bar),
         // ISA sec 9C mod[4]: also signal source-free, on the barrier whose
         // token sits in Sc+1.
-        .cmd_sf_en((x_major == `TNCA_MAJ_MATRIX) && x_is_mma_any
+        .cmd_sf_en((x_major == `TNCA_MAJ_MATRIX) && x_is_mma_any && (x_func != `TNCA_M_MMVDP)
                    && x_mod[4]),
         .cmd_sf_bar(sb2_raw[BAR_W-1:0] | x_bar_sl),
         .cmd_rowop(mtx_rowop), .cmd_row(sa_ctl[ACC_ROW_W-1:0]),
@@ -1979,6 +1995,8 @@ module tnca_core #(
         .ret_v(mtxp_ret_v), .ret_tag(mtxp_ret_tag),
         .vrf_addr(mtx_vrf_addr), .vrf_data(mtx_vrf_data),
         .vrf_req(mtx_vrf_req), .vrf_valid(mtx_vrf_valid),
+        .vrf_stream(mtx_vrf_stream), .vrf_accept(mtx_vrf_accept),
+        .ms_valid(mstream_valid), .ms_data(mstream_data), .ms_take(mstream_take),
         .ard_slot(x_ra_idx[ACC_W-1:0]), .ard_row(sb_m[ACC_ROW_W-1:0]),
         .ard_data(acc_rd_data),
         .done(mtx_done), .done_slot(mtx_done_slot),
@@ -2119,10 +2137,17 @@ module tnca_core #(
     always @(posedge clk) if(rst_n && x_mem_go && pending)
         $fatal(1,"hybrid command landing register overflow");
 `endif
+    // The line LSU's own tag is at most seven bits (64 line slots, 32 beats).
+    // A wider port tag (LINE_SLOTS 128) gives its upper half to the transfer
+    // engine's line buffers alone: the LSU's tags are zero-extended into the
+    // port tag and its responses read the low bits back.
+    localparam LTAG_W = (MTAG_W > 7) ? 7 : MTAG_W;
+    wire [LTAG_W-1:0] lsu_req_tag;
+    assign lm_req_tag = lsu_req_tag;
     tnca_lsu_hybrid #(
         .VLEN(VLEN), .ELEN(ELEN), .RCTX_W(RCTX_W),
         .MEM_DW(MEM_DW), .MEM_BYTES(MEM_BYTES), .MEM_SHIFT(MEM_SHIFT),
-        .NUM_BEATS(LSU_BEATS), .BEAT_W(MTAG_W),
+        .NUM_BEATS(LSU_BEATS > (1 << (LTAG_W-2)) ? (1 << (LTAG_W-2)) : LSU_BEATS), .BEAT_W(LTAG_W),
         // R41 G4: LSU_INFLIGHT 1 builds one word-path unit (every hybrid
         // build so far uses 2, the multicore default)
         .SLOW_UNITS(LSU_INFLIGHT >= 2 ? 2 : 1),
@@ -2151,10 +2176,10 @@ module tnca_core #(
         .mem_req_valid(lm_req_valid), .mem_req_ready(lm_req_ready),
         .mem_req_addr(lm_req_addr), .mem_req_we(lm_req_we),
         .mem_req_be(lm_req_be), .mem_req_wdata(lm_req_wdata),
-        .mem_req_tag(lm_req_tag), .mem_req_hint(lm_req_hint),
+        .mem_req_tag(lsu_req_tag), .mem_req_hint(lm_req_hint),
         .mem_req_amo(lm_req_amo), .mem_req_aop(lm_req_aop),
         .mem_req_cmp(lm_req_cmp),
-        .mem_rsp_valid(lm_rsp_valid), .mem_rsp_tag(lm_rsp_tag),
+        .mem_rsp_valid(lm_rsp_valid), .mem_rsp_tag(lm_rsp_tag[LTAG_W-1:0]),
         .mem_rsp_rdata(lm_rsp_rdata)
     );
     end else if (LSU_INFLIGHT >= 4) begin : g_lsu_bank
@@ -2460,7 +2485,8 @@ module tnca_core #(
         .MUL_PIPE(TENSOR_MUL_PIPE),
         .LINE_ENGINE(TXF_LINE ? 1 : 0), .LINE_HALF(TENSOR_LINE_HALF), .LSLOT_N(1 << (MTAG_W - 1)), .LSLOT_W(MTAG_W - 1),
         .PTAG_W(TP_TW), .PORT_DW(TP_DW), .PORT_BYTES(TP_BY), .TCHK_REG(CLKFIX2[6]), .TREQ_REG(CLKFIX2[12]), .TREQ2(CLKFIX2[14]),
-        .TXF_MULOP(CLKFIX2[24]), .TXF_BOXEL(CLKFIX2[25]), .TXF_XLANE(CLKFIX2[26]), .TXF_MULSPLIT(CLKFIX2[27])
+        .TXF_MULOP(CLKFIX2[24]), .TXF_BOXEL(CLKFIX2[25]), .TXF_XLANE(CLKFIX2[26]), .TXF_MULSPLIT(CLKFIX2[27]),
+        .MTX_STREAM((MTX_GEMV >= 2) && TXF_LINE)
     ) u_txf (
         .clk(clk), .rst_n(rst_n), .flush(launch_valid),
         .cfg_valid(txf_is_cfg), .cfg_op(txf_cfg_op),
@@ -2490,7 +2516,8 @@ module tnca_core #(
         .mem_req_tag(tp_req_tag),
         .mem_rsp_valid(tp_rsp_valid), .mem_rsp_tag(tp_rsp_tag),
         .mem_rsp_rdata(tp_rsp_rdata),
-        .busy_any(txf_busy_any), .inflight_rctx(txf_inflight)
+        .busy_any(txf_busy_any), .inflight_rctx(txf_inflight),
+        .ms_valid(mstream_valid), .ms_data(mstream_data), .ms_take(mstream_take)
     );
 
     //==========================================================================

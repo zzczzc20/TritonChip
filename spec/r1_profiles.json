@@ -17,7 +17,12 @@
         "HAS_ATOMICS": 1,
         "HAS_SYS_ATOMICS": 0
       },
-      "implementation": {"rtl_parameters": {"VALU_LATE": 0, "TENSOR_MUL_PIPE": 0}},
+      "implementation": {
+        "rtl_parameters": {
+          "VALU_LATE": 0,
+          "TENSOR_MUL_PIPE": 0
+        }
+      },
       "platform_binding": {
         "kind": "simulation",
         "bench": "sim/build/tb_core.vvp",
@@ -43,7 +48,12 @@
         "MAC_DP": 1,
         "MAC_CUTS": 29
       },
-      "implementation": {"rtl_parameters": {"VALU_LATE": 0, "TENSOR_MUL_PIPE": 0}},
+      "implementation": {
+        "rtl_parameters": {
+          "VALU_LATE": 0,
+          "TENSOR_MUL_PIPE": 0
+        }
+      },
       "platform_binding": {
         "kind": "simulation",
         "bench": "sim/build/tb_core_dp29.vvp",
@@ -541,7 +551,124 @@
       "platform_binding": {
         "kind": "simulation",
         "bench": "sim/build/tb_core_run2.vvp",
-        "bench_args": ["+allroles"],
+        "bench_args": [
+          "+allroles"
+        ],
+        "what": "the run-2 core bench reads back this profile's capabilities and resources"
+      }
+    },
+    "core-r42-gemv": {
+      "target_file": "tnca-sim-r42-gemv.json",
+      "executes_artifacts_of": [
+        "core-vrf-sync-v5-x8-g2c4-dp"
+      ],
+      "description": "core-vrf-sync-v5-x8-g2c4-dp with the matrix-vector opcode m.mmv.dp.async (tnca_matrix GEMV, image parameter MTX_GEMV 1, capability matrix_mv): one activation row against sixteen weight rows, every row cycle reading a fresh register of weights, each element accumulated exactly as m.mma.dp.async does. Core regression: t42_mmvdp. Screens only; no image has been built from it.",
+      "num_cores": 1,
+      "topology": "single",
+      "compiler": {
+        "snapshot_fence": true,
+        "why": "The run-2 images of this profile build the line-wide transfer engine (TENSOR_LINE): its TensorMap snapshot is one line request beside the LSU, so the context's map stores must be fenced before td.load (R41 G4, evidence/r41/hbm_bw/G4_DESIGN.md sec 9.6)."
+      },
+      "elaboration": {
+        "NUM_RCTX": 4,
+        "RCTX_W": 2,
+        "VREGS_PER_RCTX": 64,
+        "PHYS_VREGS": 256,
+        "HAS_SFU": 1,
+        "HAS_ATOMICS": 1,
+        "HAS_SYS_ATOMICS": 0,
+        "RSLICE": 1,
+        "HAS_TENSOR_XPOSE": 2,
+        "RPAIR": 1,
+        "BAR_N": 8,
+        "BAR_W": 3,
+        "BAR_EPOCH_W": 38,
+        "MAC_DP": 1,
+        "MAC_CUTS": 29,
+        "MTX_GEMV": 1
+      },
+      "implementation": {
+        "vector_register_file": "banked",
+        "banks": 4,
+        "ports_per_bank": "1 read, 1 write",
+        "read_latency_cycles": 1,
+        "unwritten_reads": "zero, from per-lane valid bits",
+        "contract": "spec/r3v2_contract.json",
+        "rtl_parameters": {
+          "USE_BANKED_VRF": 1,
+          "VRF_BYPASS": 1,
+          "FE_NOBUBBLE": 1,
+          "VRF_PREFETCH": 1,
+          "RCTX_SWITCH": 2,
+          "LSU_INFLIGHT": 2,
+          "FPU_OVERLAP": 1,
+          "MTX_ABUF": 1
+        }
+      },
+      "platform_binding": {
+        "kind": "simulation",
+        "bench": "sim/build/tb_core_run2.vvp",
+        "bench_args": [
+          "+allroles"
+        ],
+        "what": "the run-2 core bench reads back this profile's capabilities and resources"
+      }
+    },
+    "core-r42-stream": {
+      "target_file": "tnca-sim-r42-stream.json",
+      "executes_artifacts_of": [
+        "core-vrf-sync-v5-x8-g2c4-dp",
+        "core-r42-gemv"
+      ],
+      "description": "core-r42-gemv with the matrix stream (capability matrix_stream, image parameter MTX_GEMV 2): a t.ld.async with layout 1 sends its lines in issue order to the matrix unit, and m.mmv.dp.async with mod[1:0] = 3 takes its weights from them, so a weight line in flight holds an engine line buffer and no vector register (tnca_tensor MTX_STREAM, tnca_matrix GEMV 2). Checked on the three-core RTL bench with tools/r42/gemv_bench.py --stream.",
+      "num_cores": 1,
+      "topology": "single",
+      "compiler": {
+        "snapshot_fence": true,
+        "why": "The run-2 images of this profile build the line-wide transfer engine (TENSOR_LINE): its TensorMap snapshot is one line request beside the LSU, so the context's map stores must be fenced before td.load (R41 G4, evidence/r41/hbm_bw/G4_DESIGN.md sec 9.6)."
+      },
+      "elaboration": {
+        "NUM_RCTX": 4,
+        "RCTX_W": 2,
+        "VREGS_PER_RCTX": 64,
+        "PHYS_VREGS": 256,
+        "HAS_SFU": 1,
+        "HAS_ATOMICS": 1,
+        "HAS_SYS_ATOMICS": 0,
+        "RSLICE": 1,
+        "HAS_TENSOR_XPOSE": 2,
+        "RPAIR": 1,
+        "BAR_N": 8,
+        "BAR_W": 3,
+        "BAR_EPOCH_W": 38,
+        "MAC_DP": 1,
+        "MAC_CUTS": 29,
+        "MTX_GEMV": 2
+      },
+      "implementation": {
+        "vector_register_file": "banked",
+        "banks": 4,
+        "ports_per_bank": "1 read, 1 write",
+        "read_latency_cycles": 1,
+        "unwritten_reads": "zero, from per-lane valid bits",
+        "contract": "spec/r3v2_contract.json",
+        "rtl_parameters": {
+          "USE_BANKED_VRF": 1,
+          "VRF_BYPASS": 1,
+          "FE_NOBUBBLE": 1,
+          "VRF_PREFETCH": 1,
+          "RCTX_SWITCH": 2,
+          "LSU_INFLIGHT": 2,
+          "FPU_OVERLAP": 1,
+          "MTX_ABUF": 1
+        }
+      },
+      "platform_binding": {
+        "kind": "simulation",
+        "bench": "sim/build/tb_core_run2.vvp",
+        "bench_args": [
+          "+allroles"
+        ],
         "what": "the run-2 core bench reads back this profile's capabilities and resources"
       }
     },

@@ -32,6 +32,7 @@ import time
 
 from .errors import DeviceLost, TncaError
 from . import backend as _backend
+from . import hostpath as _hostpath
 from ._child_exec import child_argv
 
 
@@ -47,6 +48,31 @@ def serialized_io(fn):
         with self._io_lock:
             return fn(self, *args, **kwargs)
     return call
+
+def cached_query(attribute):
+    """A device constant that is asked once.
+
+    The first call is an ordinary serialized request. Later calls return the
+    stored answer without queueing behind whatever holds the mailbox: a launch
+    holds it for as long as the kernel runs, and the admission path asks these
+    on every submit -- so a host that could queue eight launches ahead was
+    submitting one per completed launch, holding the session lock while it
+    waited. A backend on the original host path keeps the original locking.
+    """
+    def wrap(fn):
+        locked = serialized_io(fn)
+
+        @functools.wraps(fn)
+        def call(self):
+            if getattr(self, '_fast', False):
+                try:
+                    return self.__dict__[attribute]
+                except KeyError:
+                    pass
+            return locked(self)
+        return call
+    return wrap
+
 
 OP_UPLOAD = 1
 OP_DOWNLOAD = 2
@@ -253,8 +279,10 @@ class Transport(_backend.Backend):
                 remedy='call Session.recover() to start a new epoch')
         self.seq += 1
         seq = self.seq
+        started = _hostpath.now()
         self._put_request(seq, op, a0, a1, a2, a3, a4, a5)
         reply = self._await(seq, timeout=timeout)
+        _hostpath.add(f'request.op{op}', _hostpath.now() - started)
         self.history.append(dict(epoch=self.epoch, seq=seq, op=op,
                                  a0=a0, a1=a1, a2=a2, a3=a3, a4=a4, a5=a5,
                                  status=reply.status, r0=reply.r0,
@@ -408,7 +436,7 @@ class Transport(_backend.Backend):
         return self.request(OP_LAUNCH, pc, arg_base, role_mask, a3, a4, a5,
                             timeout=timeout)
 
-    @serialized_io
+    @cached_query('_physical_grid_capability')
     def physical_grid_capability(self):
         """Read-only opt-in negotiation; old images explicitly refuse opcode 10."""
         if not hasattr(self, '_physical_grid_capability'):
@@ -422,7 +450,7 @@ class Transport(_backend.Backend):
         return self._physical_grid_capability
 
     def launch_grid(self, pc, arg_base, grid, *, arg_stride=0,
-                    active_cores=None, role_mask=1, group_width=1, timeout=None):
+                    active_cores=None, role_mask=1, group_width=1, timeout=None, arguments_only=False):
         """One hardware command for the whole grid; no host per-program loop."""
         dims = tuple(operator.index(v) for v in grid)
         if len(dims) != 3 or any(v < 0 or v > 0xFFFFFFFF for v in dims):
@@ -450,11 +478,18 @@ class Transport(_backend.Backend):
         gx, gy, gz = dims
         if gx * gy * gz > limit:
             raise ValueError('grid exceeds the advertised streaming budget')
-        return self.request(11, pc, arg_base, role_mask | ((group_width.bit_length()-1)<<8),
-                            gx | (gy << 32), gz | (mask << 32), arg_stride,
-                            timeout=timeout)
+        arguments = (pc, arg_base, role_mask | ((group_width.bit_length()-1)<<8),
+                     gx | (gy << 32), gz | (mask << 32), arg_stride)
+        if arguments_only:
+            return arguments
+        return self.request(11, *arguments, timeout=timeout)
 
-    @serialized_io
+    def grid_request(self, pc, arg_base, grid, **kwargs):
+        """The six arguments of the launch request `launch_grid` would make, checked the same way and not
+        sent: what a prepared launch list holds (runtime.Plan)."""
+        return self.launch_grid(pc, arg_base, grid, arguments_only=True, **kwargs)
+
+    @cached_query('_physical_chunk_capability')
     def physical_chunk_capability(self):
         if not hasattr(self, '_physical_chunk_capability'):
             reply=self.request(14)
@@ -466,7 +501,7 @@ class Transport(_backend.Backend):
                 raise DeviceLost('invalid physical chunk capability')
         return self._physical_chunk_capability
 
-    @serialized_io
+    @cached_query('_memory_port_capability')
     def memory_port_capability(self):
         if not hasattr(self, '_memory_port_capability'):
             reply=self.request(16)
@@ -513,7 +548,7 @@ class Transport(_backend.Backend):
                          'occupied_cycles':activity.r1})
         return {'peak_active':peak,'cores':rows}
 
-    @serialized_io
+    @cached_query('_large_grid_limit')
     def large_grid_limit(self):
         """Query once per backend epoch; old images explicitly refuse op 8."""
         if not hasattr(self, '_large_grid_limit'):

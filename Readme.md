@@ -15,6 +15,22 @@ the PyTorch-level benchmark used to measure it against GPUs.
 PyTorch model ─► torch.compile ─► Inductor ─► Triton ─► TNCA backend ─► .tnca artifact ─► Session ─► RTL simulator │ Alveo U280
 ```
 
+## This branch: measured results
+
+`decode-tps-r42-u55c` is the decode path on R42 (`6290621b`), linked for the Alveo U280 and the Alveo U55C. One
+decode step of `Qwen/Qwen3-VL-2B-Instruct-FP8`, measured on the cards on 2026-12-04:
+
+| | before (`gemv4`), U280, 100 MHz | this branch, U280, 120 MHz | this branch, U55C, 100 MHz |
+|---|---|---|---|
+| **tokens a second** | 2.08 | **2.95** | **2.68** |
+| wall time a step | 0.48 s | 0.339 s | 0.373 s |
+| device time a step | 0.44 s | 0.305 s | 0.338 s |
+| correctness | "Paris" | "Paris"; 6 of 6 kernels bit-exact, 12 of 12 ArchBench points | the U280's twelve tokens; 6 of 6 bit-exact, 16 of 16 ArchBench points |
+
+The U280 image misses 135 MHz and runs at 120; the U55C image meets 100 MHz on both link hosts with identical
+bitstreams. Kernel tables, the images, and what was not measured: **[RESULTS.md](RESULTS.md)**. The sections below
+are R42's and describe the mainline.
+
 ## Status
 
 | | |

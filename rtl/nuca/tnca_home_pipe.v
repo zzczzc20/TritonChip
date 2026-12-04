@@ -95,6 +95,12 @@ module tnca_home_pipe #(
     // as the arbiter would have chosen it alone one cycle later: -1 cycle on an uncontended request, which pays back the S2 split's +1 for the
     // latency-bound case. A buffer holding any request (live, busy or blocked) takes the normal path.
     parameter CLKFIX = 0,
+    // R42: memory reads are issued in the order the misses were allocated and
+    // returned lines are filled in the order memory answered (HOME_LINE_PIPE
+    // 3), instead of lowest MSHR first. Lowest-first lets a line in a high
+    // MSHR wait behind every later one while the slice is busy; a consumer
+    // that takes lines in order (the matrix stream) then stalls on it.
+    parameter MSHR_FIFO  = 0,
     parameter [63:0] TMU_BASE = 64'h0000_0000_7FFF_0000
 ) (
     input  wire                     clk,
@@ -595,20 +601,35 @@ module tnca_home_pipe #(
     reg [LINE_BITS-1:0] fu_line;
     reg              fu_dirty;
     reg              fu_first;
+    // MSHR_FIFO: the ids of the MSHRs with a read still to issue, in the order
+    // they were allocated (rdq), and of those memory has answered and the fill
+    // unit has not started, in the order of the answers (flq). An id leaves
+    // rdq when its read is accepted and flq when the fill unit takes it, so
+    // the head of flq is never the MSHR the unit is working on.
+    reg [MSHR_W-1:0] rdq [0:MSHR_N-1];
+    reg [MSHR_W-1:0] flq [0:MSHR_N-1];
+    reg [MSHR_W-1:0] rdq_rd, rdq_wr, flq_rd, flq_wr;
+    reg [MSHR_W:0]   rdq_cnt, flq_cnt;
     reg fill_found; reg [MSHR_W-1:0] fill_pick;
     always @(*) begin
         fill_found = 1'b0; fill_pick = 0;
-        for (k = MSHR_N-1; k >= 0; k = k - 1)
-            if (ms_state[k] == MS_FILL) begin fill_found = 1'b1; fill_pick = k[MSHR_W-1:0]; end
+        if (MSHR_FIFO != 0) begin
+            fill_found = (flq_cnt != 0); fill_pick = flq[flq_rd];
+        end else
+            for (k = MSHR_N-1; k >= 0; k = k - 1)
+                if (ms_state[k] == MS_FILL) begin fill_found = 1'b1; fill_pick = k[MSHR_W-1:0]; end
     end
     // FILL_CHAIN: the next filled MSHR other than the one finishing
     reg fill_next_found; reg [MSHR_W-1:0] fill_next_pick;
     always @(*) begin
         fill_next_found = 1'b0; fill_next_pick = 0;
-        for (k = MSHR_N-1; k >= 0; k = k - 1)
-            if (ms_state[k] == MS_FILL && k[MSHR_W-1:0] != fu_ms) begin
-                fill_next_found = 1'b1; fill_next_pick = k[MSHR_W-1:0];
-            end
+        if (MSHR_FIFO != 0) begin
+            fill_next_found = (flq_cnt != 0); fill_next_pick = flq[flq_rd];
+        end else
+            for (k = MSHR_N-1; k >= 0; k = k - 1)
+                if (ms_state[k] == MS_FILL && k[MSHR_W-1:0] != fu_ms) begin
+                    fill_next_found = 1'b1; fill_next_pick = k[MSHR_W-1:0];
+                end
     end
     // the line the current target sees: the returned line, or the running merge
     wire [LINE_BITS-1:0] fu_msl  = (AUX_RAM == 0) ? ms_line[fu_ms] : msl_q;
@@ -669,6 +690,18 @@ module tnca_home_pipe #(
     reg rd_found; reg [MSHR_W-1:0] rd_pick; reg rd_blocked_by_wb;
     always @(*) begin
         rd_found = 1'b0; rd_pick = 0;
+        rd_blocked_by_wb = 1'b0;
+        if (MSHR_FIFO != 0) begin
+            // the oldest read only: a queued writeback of its line goes first
+            // (writebacks have the port before any read), then it issues
+            rd_pick = rdq[rdq_rd];
+            for (j = 0; j < WBQ_N; j = j + 1)
+                if (wbq_v[j] && wbq_addr[j][ADDR_W-1:OFF_W] == ms_addr[rd_pick][ADDR_W-1:OFF_W])
+                    rd_blocked_by_wb = 1'b1;
+            if (s3_v && s3_wb && s3_wb_addr[ADDR_W-1:OFF_W] == ms_addr[rd_pick][ADDR_W-1:OFF_W])
+                rd_blocked_by_wb = 1'b1;
+            rd_found = (rdq_cnt != 0) && !rd_blocked_by_wb;
+        end else
         for (k = MSHR_N-1; k >= 0; k = k - 1)
             if (ms_state[k] == MS_REQ) begin
                 rd_blocked_by_wb = 1'b0;
@@ -706,8 +739,11 @@ module tnca_home_pipe #(
                 if ((rk >> rb) & 1) rdp_idx[rb] = rdp_idx[rb] | rdp_oh[rk];
         end
     end
-    wire               rd_found_s = CF_MSOH ? rdp_found : rd_found;
-    wire [MSHR_W-1:0]  rd_pick_s  = CF_MSOH ? rdp_idx   : rd_pick;
+    // MSHR_FIFO chooses by allocation order (rd_pick above is the head of rdq, one entry and its writeback
+    // check), so the prefix pick over all MSHRs does not apply to it.
+    localparam CF_RDOH = CF_MSOH && (MSHR_FIFO == 0);
+    wire               rd_found_s = CF_RDOH ? rdp_found : rd_found;
+    wire [MSHR_W-1:0]  rd_pick_s  = CF_RDOH ? rdp_idx   : rd_pick;
     // A presented request that memory did not take stays presented, unchanged
     // (the outlet samples it later): the choice is locked until accepted.
     reg ml_v, ml_wb; reg [MSHR_W-1:0] ml_ms;
@@ -715,7 +751,7 @@ module tnca_home_pipe #(
     wire [MSHR_W-1:0] rd_issue = ml_v ? ml_ms : rd_pick_s;
     wire                  mq_valid = ml_v || wbq_cnt != 0 || rd_found_s;
     wire                  mq_we    = wb_issue;
-    wire [ADDR_W-1:0]     mq_addr  = wb_issue ? wbq_addr[wbq_rd] : (CF_MSOH ? (ml_v ? ms_addr[ml_ms] : rdp_addr) : ms_addr[rd_issue]);
+    wire [ADDR_W-1:0]     mq_addr  = wb_issue ? wbq_addr[wbq_rd] : (CF_RDOH ? (ml_v ? ms_addr[ml_ms] : rdp_addr) : ms_addr[rd_issue]);
     wire [LINE_BITS-1:0]  mq_wdata = wb_issue ? wbq_data[wbq_rd] : {LINE_BITS{1'b0}};
     wire [MSHR_W-1:0]     mq_tag   = wb_issue ? {MSHR_W{1'b0}} : rd_issue;
     wire                  mq_ready;
@@ -806,6 +842,11 @@ module tnca_home_pipe #(
         end
     end
     assign pipe_stall = s2_hold;
+    // MSHR_FIFO bookkeeping: a miss allocated, a read accepted, a filled MSHR taken by the fill unit
+    wire rd_alloc = s2_act && s2_kind_alloc;
+    wire rd_sent  = mem_req_fire && !wb_issue;
+    wire fl_take  = (!fu_v && fill_found) ||
+                    (fu_v && fu_step && fu_last && (FILL_CHAIN != 0) && fill_next_found);
     assign tag_we    = s2_act && (s2_kind_install || s2_kind_alloc);
     assign tag_wset  = s2_set;
     assign tag_wway  = s2_vic_way;
@@ -851,6 +892,7 @@ module tnca_home_pipe #(
             tg_v <= 0; wbq_v <= 0; wbq_rd <= 0; wbq_wr <= 0; wbq_cnt <= 0;
             rsq_rd <= 0; rsq_wr <= 0; rsq_cnt <= 0;
             s1_v <= 0; s1_stale <= 0; a_v <= 0; a_stale <= 0; a_ms_inv <= 0; s3_v <= 0; s3_amo_rdy <= 0; fu_amo_rdy <= 0; fu_aq_v <= 0; fu_v <= 0; ml_v <= 0;
+            rdq_rd <= 0; rdq_wr <= 0; rdq_cnt <= 0; flq_rd <= 0; flq_wr <= 0; flq_cnt <= 0;
             m_state <= M_IDLE; maint_done <= 0;
             tmu_tl_drop <= 0; perf_bypass <= 0; perf_evict <= 0; perf_dead_evict <= 0; perf_gear <= 0;
             perf_hit <= 0; perf_miss <= 0; perf_merge <= 0; perf_mshr_full <= 0; perf_target_full <= 0;
@@ -881,6 +923,20 @@ module tnca_home_pipe #(
 
             // ---- memory response ----
             if (mem_rsp_valid) ms_state[mem_rsp_tag] <= MS_FILL;
+            if (MSHR_FIFO != 0) begin
+                if (mem_rsp_valid) begin
+                    flq[flq_wr] <= mem_rsp_tag;
+                    flq_wr <= (flq_wr == MSHR_N-1) ? {MSHR_W{1'b0}} : flq_wr + 1'b1;
+                end
+                if (fl_take) flq_rd <= (flq_rd == MSHR_N-1) ? {MSHR_W{1'b0}} : flq_rd + 1'b1;
+                flq_cnt <= flq_cnt + (mem_rsp_valid ? 1'b1 : 1'b0) - (fl_take ? 1'b1 : 1'b0);
+                if (rd_alloc) begin
+                    rdq[rdq_wr] <= ms_free_idx_s;
+                    rdq_wr <= (rdq_wr == MSHR_N-1) ? {MSHR_W{1'b0}} : rdq_wr + 1'b1;
+                end
+                if (rd_sent) rdq_rd <= (rdq_rd == MSHR_N-1) ? {MSHR_W{1'b0}} : rdq_rd + 1'b1;
+                rdq_cnt <= rdq_cnt + (rd_alloc ? 1'b1 : 1'b0) - (rd_sent ? 1'b1 : 1'b0);
+            end
 
             // ---- memory request ----
             if (mem_req_fire) begin

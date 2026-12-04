@@ -67,12 +67,16 @@ and platform-verified apart, and this binding is the first of those.
 import abc
 import ctypes
 import os
+import sys
 import time
 
 from .. import backend as _backend
+from .. import hostpath as _hostpath
 from ..errors import ArgumentError, DependencyFailed, DeviceLost, TncaError, Timeout
 from ..transport import (OP_DOWNLOAD, OP_LAUNCH, OP_PING, OP_QUIESCE,
-                         OP_SHUTDOWN, OP_UPLOAD, Reply, Transport, WORD)
+                         OP_SHUTDOWN, OP_UPLOAD, Reply, Transport, WORD, serialized_io)
+
+_LITTLE_ENDIAN = sys.byteorder == 'little'
 
 # ---------------------------------------------------------------------------
 # The register map
@@ -174,6 +178,16 @@ BE_ALL = 0xFF
 
 
 class U50Link(abc.ABC):
+    #: A medium whose register accesses are real bus transactions with no
+    #: simulation step behind them may be polled without a fixed sleep and
+    #: may answer a one-register question with one 32-bit access. Stand-ins
+    #: keep the original waits: their read is what advances the simulation.
+    fast_host_path = False
+
+    def read32(self, offset):
+        """The low half of a register. One bus access where the medium has one."""
+        return self.read_reg(offset) & 0xFFFF_FFFF
+
     """The register-level medium, and the whole of what a board must supply.
 
     Deliberately four methods plus lifetime. Everything above this line --
@@ -311,6 +325,19 @@ class U50Backend(Transport):
         # loop, and both want to be polled often enough that the poll is not
         # the latency. One millisecond is far under both.
         self.poll_interval = poll_interval
+        # TNCA_HOST_PATH=legacy restores every wait and round trip of the
+        # original host path; 'fast' (default) changes how the host waits and
+        # which no-op acknowledgements it asks for, never what the device runs.
+        self.host_path = os.environ.get('TNCA_HOST_PATH', 'fast')
+        if self.host_path not in ('fast', 'legacy'):
+            raise ArgumentError(f'TNCA_HOST_PATH={self.host_path!r}: fast or legacy')
+        self._fast = self.host_path == 'fast' and bool(getattr(link, 'fast_host_path', False))
+        # Completion polling: look again immediately for poll_spin seconds
+        # (a short kernel and every acknowledgement finish inside it), then
+        # sleep, doubling up to poll_max.
+        self.poll_spin = float(os.environ.get('TNCA_POLL_SPIN_US', '300')) * 1e-6
+        self.poll_max = float(os.environ.get('TNCA_POLL_MAX_US', '100')) * 1e-6
+        self._timestamp_version = None
         self.trace = trace
         self.seq = 0
         self.history = []
@@ -345,6 +372,14 @@ class U50Backend(Transport):
         # stayed running. It was found by looking for it with the driver
         # long gone, which is a poor way to find one.
         self._code_window_shadow.clear()
+        self._timestamp_version = None
+        switch = float(os.environ.get('TNCA_GIL_SWITCH_US', '50'))
+        if self._fast and switch > 0:
+            # The queue worker takes the interpreter lock back after every
+            # foreign call; while the submitting thread computes, each of
+            # those can wait a whole switch interval (5 ms by default), with
+            # the device idle. TNCA_GIL_SWITCH_US=0 leaves the interval alone.
+            sys.setswitchinterval(min(sys.getswitchinterval(), switch * 1e-6))
         try:
             self.link.open()
             self.opened = True
@@ -470,7 +505,9 @@ class U50Backend(Transport):
         """
         with self._io_lock:
             r = self.link.read_reg
-            version = r(0xE0)
+            version = self._timestamp_version
+            if version is None or not self._fast:
+                version = self._timestamp_version = r(0xE0)
             if version == 0:
                 return None  # old image, not a measured zero duration
             if version != 1:
@@ -543,6 +580,128 @@ class U50Backend(Transport):
         w(R_REQ_A5, a5)
         w(R_REQ_DEADLINE, self.deadline_cycles)
         w(R_DOORBELL, 1)
+
+    def _native_io(self):
+        if not self._fast:
+            return None
+        get = getattr(self.link, 'native', None)
+        return get() if get is not None else None
+
+    @serialized_io
+    def request(self, op, a0=0, a1=0, a2=0, a3=0, a4=0, a5=0, *, timeout=None):
+        """`Transport.request`, with the bus accesses of one request made in
+        one foreign call where the medium has one (backends/fastio.c). The
+        registers, their order, the wait and the consistent response read are
+        the Python path's; `_request_flags` asks for the fault flags and the
+        launch timestamps in the same call."""
+        native = self._native_io()
+        if native is None:
+            return super().request(op, a0, a1, a2, a3, a4, a5, timeout=timeout)
+        flags, self._request_flags = getattr(self, '_request_flags', 0), 0
+        if not self.alive():
+            raise DeviceLost('the board is not open',
+                             detail=self._gone_detail(),
+                             remedy='call Session.recover() to start a new epoch')
+        if op < 0 or op > self.opcode_mask:
+            raise TncaError(
+                f"opcode {op} does not fit the device's "
+                f"{self.opcode_mask + 1}-wide opcode field",
+                code='ARGUMENT_INVALID',
+                remedy='the device cannot tell a truncated opcode from a real one')
+        self.seq += 1
+        seq = self.seq
+        wait = timeout or self.host_timeout
+        started = _hostpath.now()
+        rc, raw = self.link.request_native(
+            native, seq,
+            ((R_REQ_OP, op), (R_REQ_A0, a0), (R_REQ_A1, a1), (R_REQ_A2, a2), (R_REQ_A3, a3),
+             (R_REQ_A4, a4), (R_REQ_A5, a5), (R_REQ_DEADLINE, self.deadline_cycles)),
+            self.poll_spin, self.poll_max, wait, flags)
+        _hostpath.add(f'request.op{op}', _hostpath.now() - started)
+        # Doorbell to response seen, as the foreign call measured it: device
+        # time plus the poll that noticed. The rest of the request is host.
+        _hostpath.add(f'answer.op{op}', raw.wait_seconds)
+        _hostpath.count('poll.reads', raw.polls)
+        if raw.sleeps:
+            _hostpath.count('poll.sleeps', raw.sleeps)
+        if rc == -2:
+            raise TncaError(f"no answer to sequence {seq} after {wait}s", code='WAIT_TIMEOUT',
+                            detail={'tail': self._log_tail()},
+                            remedy='this is a HOST wait; the device may still be '
+                                   'working. It is not a verdict on the task')
+        if rc != 0:
+            raise DeviceLost(
+                {-1: 'XRT refused a register access during a request',
+                 -3: 'the response registers would not hold still for one read',
+                 -4: f'the device answered a sequence after {seq} while {seq} was outstanding'}.get(
+                     rc, f'the native request path failed ({rc})'),
+                detail=dict(self._gone_detail(), seq=seq, op=op, rc=rc),
+                remedy='call Session.recover() to start a new epoch')
+        reply = Reply(raw.seq, raw.status, raw.r0, raw.r1)
+        reply.native, reply.native_flags = raw, flags
+        self.history.append(dict(epoch=self.epoch, seq=seq, op=op,
+                                 a0=a0, a1=a1, a2=a2, a3=a3, a4=a4, a5=a5,
+                                 status=reply.status, r0=reply.r0,
+                                 r1=reply.r1))
+        return reply
+
+    def _await(self, seq, *, timeout=None, what=None):
+        """Wait for `seq` without a fixed sleep between looks.
+
+        The device publishes RSP_SEQ once, with the rest of the response, and
+        clears it when it admits a launch, so one 32-bit read answers "has
+        this request finished"; the consistent four-register read happens
+        once, after it has. The first poll_spin seconds are polled back to
+        back: acknowledgements and short kernels end inside them, and a 2 ms
+        sleep there was longer than the kernel. After that the wait sleeps,
+        doubling up to poll_max, so a long kernel costs a few thousand bus
+        reads a second and not a busy processor.
+        """
+        if not self._fast:
+            return super()._await(seq, timeout=timeout, what=what)
+        peek = self.link.read32
+        want = seq & 0xFFFF_FFFF
+        started = time.perf_counter()
+        spin_until = started + self.poll_spin
+        deadline = started + (timeout or self.host_timeout)
+        pause, polls, sleeps = 20e-6, 0, 0
+        try:
+            while True:
+                polls += 1
+                if peek(R_RSP_SEQ) == want:
+                    got = self._read_reply()
+                    if got is not None:
+                        if got.seq == seq:
+                            return got
+                        if got.seq > seq:
+                            raise DeviceLost(
+                                f"the device answered sequence {got.seq} while "
+                                f"{seq} was outstanding",
+                                detail=self._gone_detail())
+                moment = time.perf_counter()
+                if moment < spin_until:
+                    continue
+                if not self.alive():
+                    raise DeviceLost(
+                        f"the device stopped answering while waiting for "
+                        f"{what or f'sequence {seq}'}",
+                        detail=dict(self._gone_detail(), tail=self._log_tail()),
+                        remedy='call Session.recover() to start a new epoch')
+                if moment > deadline:
+                    raise TncaError(
+                        f"no answer to sequence {seq} after "
+                        f"{timeout or self.host_timeout}s",
+                        code='WAIT_TIMEOUT',
+                        detail={'tail': self._log_tail()},
+                        remedy='this is a HOST wait; the device may still be '
+                               'working. It is not a verdict on the task')
+                time.sleep(pause)
+                sleeps += 1
+                pause = min(pause * 2, self.poll_max)
+        finally:
+            _hostpath.count('poll.reads', polls)
+            if sleeps:
+                _hostpath.count('poll.sleeps', sleeps)
 
     def _read_reply(self):
         """The response registers, read as one consistent set or not at all.
@@ -628,6 +787,7 @@ class U50Backend(Transport):
         w(R_HOST_CTRL, CTRL_START | (CTRL_WE if write else 0))
 
         deadline = time.time() + self.host_timeout
+        spin_until = time.perf_counter() + self.poll_spin if self._fast else 0.0
         while True:
             if not self.link.alive():
                 raise DeviceLost(
@@ -637,6 +797,9 @@ class U50Backend(Transport):
             st = read_status() if read_status is not None else self.link.read_reg(R_HOST_STATUS)
             if not st & ST_BUSY:
                 break
+            if spin_until and time.perf_counter() < spin_until:
+                continue
+            _hostpath.count('window.sleeps')
             if time.time() > deadline:
                 raise Timeout(
                     f'the payload window stayed busy for '
@@ -645,7 +808,7 @@ class U50Backend(Transport):
                     remedy='this is a HOST wait. The device may still be '
                            'working and the window may still complete; '
                            'this is not a verdict on the transfer')
-            time.sleep(self.poll_interval)
+            time.sleep(50e-6 if self._fast else self.poll_interval)
 
         if st & ST_REFUSED:
             raise DeviceLost(
@@ -668,6 +831,18 @@ class U50Backend(Transport):
         """Write changed local words, restarting the address after any gap."""
         contiguous = False
         shadow = self._code_window_shadow
+        started, before = _hostpath.now(), self.code_words_written
+        try:
+            self._put_window_words_timed(addr, words, contiguous, shadow)
+        finally:
+            written = self.code_words_written - before
+            if written:
+                _hostpath.add('code.window', _hostpath.now() - started, written)
+
+    def _put_window_words_timed(self, addr, words, contiguous, shadow):
+        native = self._native_io() if self.sequential_payload_window else None
+        if native is not None:
+            return self._put_window_runs(native, addr, words, shadow)
         for i, word in enumerate(words):
             at = addr + i * WORD
             if (self.code_payload_shadow and self.local_limit is not None
@@ -678,6 +853,56 @@ class U50Backend(Transport):
             self._window(at, word, write=True,
                          set_address=not self.sequential_payload_window or not contiguous)
             contiguous = True
+
+    def _put_window_runs(self, native, addr, words, shadow):
+        """The same words, skips and acknowledgements, one foreign call per
+        run of consecutive changed words instead of five bus accesses made
+        from Python for each word."""
+        shadowing = self.code_payload_shadow and self.local_limit is not None
+        limit = self.local_limit if shadowing else 0
+        run_addr, run = None, []
+
+        def flush():
+            nonlocal run_addr, run
+            if not run:
+                return
+            first, block = run_addr, run
+            run_addr, run = None, []
+            for index in range(len(block)):
+                if first + index * WORD < limit:
+                    # A failed or interrupted transfer leaves these unknown.
+                    shadow.pop(first + index * WORD, None)
+            accepted, status, rc = native.window_write(first, block, self.poll_spin, self.host_timeout)
+            for index in range(accepted):
+                if first + index * WORD < limit:
+                    shadow[first + index * WORD] = block[index]
+                    self.code_words_written += 1
+            if accepted == len(block) and rc == 0:
+                return
+            failed = first + accepted * WORD
+            if rc == -2:
+                raise Timeout(f'the payload window stayed busy for {self.host_timeout}s at {failed:#x}',
+                              detail=dict(self._gone_detail(), status=status),
+                              remedy='this is a HOST wait. The device may still be working')
+            if rc == -5 and status & ST_REFUSED:
+                raise DeviceLost(
+                    f'the device refused {failed:#x}, which this host had '
+                    f'checked against {self.link.words} word(s)',
+                    detail=dict(self._gone_detail(), addr=failed, status=status),
+                    remedy='the host and the device disagree about how much memory there is')
+            raise DeviceLost('the payload window did not acknowledge the transfer',
+                             detail=dict(self._gone_detail(), addr=failed, status=status, rc=rc))
+
+        for i, word in enumerate(words):
+            at = addr + i * WORD
+            if at < limit and shadow.get(at) == word:
+                self.code_words_skipped += 1
+                flush()
+                continue
+            if run_addr is None:
+                run_addr = at
+            run.append(word)
+        flush()
 
     def _dma_split(self, addr, nwords):
         """How many of the words from `addr` go through the register window:
@@ -706,13 +931,21 @@ class U50Backend(Transport):
         nwords = len(data) // WORD
         self._check_window(addr, nwords, 'upload')
         k = self._dma_split(addr, nwords)
-        self._put_window_words(addr,
-            (int.from_bytes(data[i * WORD:(i + 1) * WORD], 'little') for i in range(k)))
+        if k and _LITTLE_ENDIAN:
+            # The same integers, read as one typed view instead of built one
+            # slice at a time: a reloaded 88 KB kernel is eleven thousand.
+            words = memoryview(data).cast('B')[:k * WORD].cast('Q')
+        else:
+            words = (int.from_bytes(data[i * WORD:(i + 1) * WORD], 'little') for i in range(k))
+        self._put_window_words(addr, words)
         start = k * WORD
         base = addr + start - (self.local_limit or 0)
         while start < len(data):
             end = min(len(data), start + self.DMA_CHUNK_BYTES)
+            began = _hostpath.now()
             self.link.hbm_write(base + start - k * WORD, data[start:end])
+            _hostpath.add('dma.write', _hostpath.now() - began)
+            _hostpath.count('dma.write_bytes', end - start)
             start = end
 
     def _get_payload(self, addr, nwords):
@@ -1214,6 +1447,7 @@ class _XRTRegisters:
                        'with, so the message above this one is the detail')
         self._lib = lib
         self._handle = handle
+        self._fastio = False
 
         ip = lib.xclIPName2Index(handle, self.ip_name.encode())
         if ip < 0:
@@ -1283,6 +1517,24 @@ class _XRTRegisters:
             raise DeviceLost('the DMA into the AXI window failed',
                              detail={'rc': rc, 'offset': offset, 'bytes': n, 'medium': self._what})
 
+    def bo_write_many(self, pieces):
+        """`bo_write` for several ranges, in one foreign call where the
+        native path is available."""
+        native = self.fastio()
+        if native is None or len(pieces) < 2:
+            for offset, data in pieces:
+                self.bo_write(offset, data)
+            return
+        for offset, data in pieces:
+            if offset < 0 or offset + len(data) > self._bo_size:
+                raise ArgumentError(f'{len(data)} bytes at {offset:#x} runs past the AXI window')
+        failed = native.bo_write(self._bo, [(offset, bytes(data)) for offset, data in pieces])
+        if failed:
+            offset, data = pieces[abs(failed) - 1]
+            raise DeviceLost('the DMA into the AXI window failed' if failed < 0 else
+                             'XRT refused to stage a write into the AXI window',
+                             detail={'offset': offset, 'bytes': len(data), 'medium': self._what})
+
     def bo_read(self, offset, nbytes):
         if nbytes < 0 or offset < 0 or offset + nbytes > self._bo_size:
             raise ArgumentError(f'{nbytes} bytes at {offset:#x} runs past the AXI window')
@@ -1322,6 +1574,16 @@ class _XRTRegisters:
             lib.xclClose(handle)
         except Exception:
             pass
+
+    def fastio(self):
+        """The native register path of this open context, or None."""
+        if self._handle is None or self._ip is None:
+            return None
+        if getattr(self, '_fastio', False) is False:
+            from . import fastio as _fastio
+            self._fastio = _fastio.open(self._lib, self._handle, self._ip)
+            self.fastio_reason = _fastio.open.reason
+        return self._fastio
 
     # ---- the four methods a U50Link needs ---------------------------------
     def read(self, offset):
@@ -1466,6 +1728,52 @@ class XDMALink(U50Link):
             raise DeviceLost('the board is not open',
                              detail={'medium': self._what})
         return self._accessor.read(offset) & 0xFFFF_FFFF_FFFF_FFFF
+
+    fast_host_path = True
+
+    def read32(self, offset):
+        """The low half of a register in one XRT access (the bridge answers
+        each half on its own; only a write needs both)."""
+        if self._accessor is None:
+            raise DeviceLost('the board is not open', detail={'medium': self._what})
+        read32 = getattr(self._accessor, '_read32', None)
+        if read32 is None:
+            return self.read_reg(offset) & 0xFFFF_FFFF
+        return read32(offset)
+
+    def native(self):
+        """fastio.FastIO for this context, or None (no compiler, switched off,
+        or an accessor that is not XRT's)."""
+        get = getattr(self._accessor, 'fastio', None)
+        return get() if get is not None else None
+
+    def request_native(self, native, seq, descriptor, spin, max_pause, timeout, flags):
+        """One request through fastio, honouring the descriptor shadow: only
+        the descriptor registers whose value changed are sent, the sequence
+        and the doorbell always are."""
+        shadow = self._request_register_shadow
+        changed = []
+        for offset, value in descriptor:
+            value = int(value) & 0xFFFF_FFFF_FFFF_FFFF
+            if shadow is not None and shadow.get(offset) == value:
+                self.request_register_reuses += 1
+                continue
+            changed.append((offset, value))
+        try:
+            rc, reply = native.request(seq, changed, spin, max_pause, timeout, flags)
+        except BaseException:
+            if shadow is not None:
+                shadow.clear()
+            raise
+        if rc != 0:
+            # A failed transaction may leave any descriptor register unknown.
+            if shadow is not None:
+                shadow.clear()
+        else:
+            self.request_register_writes += len(changed) + 2
+            if shadow is not None:
+                shadow.update(changed)
+        return rc, reply
 
     def read_host_status(self):
         """The window status uses only bits 0..2; one XRT read suffices."""

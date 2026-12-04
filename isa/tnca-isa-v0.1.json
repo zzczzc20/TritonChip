@@ -742,6 +742,20 @@
       "maskable": false
     },
     {
+      "mnemonic": "m.mmv.dp.async",
+      "major": "MATRIX",
+      "major_code": 64,
+      "func": 4,
+      "operands": [
+        "ad",
+        "va",
+        "vb",
+        "sc"
+      ],
+      "suffix_class": "mmvdp",
+      "maskable": false
+    },
+    {
       "mnemonic": "m.zero",
       "major": "MATRIX",
       "major_code": 64,

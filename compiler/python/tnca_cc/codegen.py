@@ -1344,6 +1344,11 @@ class CodeGen:
                 self.target.require('tensor_transpose_8bit',
                                     'emit a transposed 1-byte t.ld.async')
             suffix += '.t'
+        if op.attrs.get('to_matrix'):
+            # layout 1: the lines go in issue order to the matrix unit (rtl/core/tnca_tensor.v matrix stream);
+            # the window operand is not written, and stays the bookkeeping name of the command
+            self.target.require('matrix_stream', 'emit a t.ld.async into the matrix stream')
+            suffix += '.m'
         self._emit(f"{mnem}.{suffix}", f"w{widx}", f"d{desc.reg}",
                     f"s{run[0]}", f"s{token.reg}",
                     pred=self._pred(mask),
@@ -1404,6 +1409,49 @@ class CodeGen:
         a = op.operands[0]
         self._emit('m.zero', f"a{a.reg}")
 
+    def _emit_mmv(self, op, acc, xw, ww, token):
+        """m.mmv.dp.async: one register of activations, 16 * groups of weights."""
+        self.target.require('matrix_mv', 'emit m.mmv.dp.async')
+        groups, chunk = op.attrs['mv_groups'], op.attrs['mv_chunk']
+        xd, wd = op.attrs['dtype'], op.attrs['mv_w_dtype']
+        stream = op.attrs.get('mv_stream', 0)
+        if stream:
+            self.target.require('matrix_stream', 'emit a streamed m.mmv.dp.async')
+            if xw.length < stream:
+                raise Diagnostic(f"the activation window is {xw.length} registers, but the command reads {stream}",
+                                 because='ISA sec 9D.2 makes the window the bounds check',
+                                 source='rtl/core/tnca_matrix.v GEMV')
+            fmt = xd if xd == wd else f"{xd}.{wd}"
+            # the Vb field carries the number of activation registers
+            self._emit(f"m.mmv.dp.async.sx.{fmt}", f"a{acc.reg}", f"v{xw.reg}", f"v{stream}", f"s{token.reg}")
+            bar = self._token_barrier[id(token)]
+            cmd = f"mma{len(self._events)}"
+            self.own.hold(cmd, [RegRange('v', xw.reg, stream)], 'm.mmv.dp.async')
+            self.own.hold(cmd, [RegRange('a', acc.reg, 1)], 'm.mmv.dp.async', mode='write')
+            self._events[id(op.results[0])] = cmd
+            self._mma_pending.setdefault(bar, []).append(cmd)
+            return
+        want_w = 16 * groups
+        if ww.length < want_w or xw.length < 1:
+            raise Diagnostic(
+                f"the weight window is {ww.length} registers, but m.mmv.dp with "
+                f"{groups} group(s) reads {want_w}",
+                because='ISA sec 9D.2 makes the window the bounds check',
+                source='rtl/core/tnca_matrix.v GEMV')
+        fmt = xd if xd == wd else f"{xd}.{wd}"
+        self._emit(f"m.mmv.dp.async.s{groups}.{fmt}" + (f".c{chunk}" if chunk else ''),
+                   f"a{acc.reg}", f"v{xw.reg}", f"v{ww.reg}", f"s{token.reg}")
+        # As for m.mma.async: both fragments are read for many cycles after
+        # this instruction retires, and the accumulator is not readable until
+        # the command completes (ISA sec 9C.3).
+        mnemonic = 'm.mmv.dp.async'
+        bar = self._token_barrier[id(token)]
+        cmd = f"mma{len(self._events)}"
+        self.own.hold(cmd, [RegRange('v', xw.reg, 1), RegRange('v', ww.reg, want_w)], mnemonic)
+        self.own.hold(cmd, [RegRange('a', acc.reg, 1)], mnemonic, mode='write')
+        self._events[id(op.results[0])] = cmd
+        self._mma_pending.setdefault(bar, []).append(cmd)
+
     def _op_mma_async(self, op):
         acc, aw, bw, token = op.operands
         from .gemm import _DTYPE_CAP
@@ -1421,6 +1469,8 @@ class CodeGen:
                             f"emit m.mma.async with {dtype} inputs")
         bar = self._token_barrier[id(token)]
         self._count_operation(bar)
+        if op.attrs.get('mv_groups'):
+            return self._emit_mmv(op, acc, aw, bw, token)
         # ISA sec 9C.4: where the target has CAPABILITY0.MATRIX_DP every
         # matrix command takes the grouped dot-product opcode. The choice is
         # the operand format and the capability, nothing else; a target

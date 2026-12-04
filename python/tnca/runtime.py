@@ -45,6 +45,7 @@ from functools import lru_cache
 
 from . import _data, abi, artifact, manifest as M
 from . import transport as T
+from . import hostpath as _hostpath
 from .tensor import TensorDescriptor
 from .errors import (AdmissionError, ArgumentError, ArtifactError,
                      BufferBusy, BufferError, CapabilityError, DependencyFailed,
@@ -254,6 +255,32 @@ def _build_argument_block(params, resolved, maps, *, arg_addr, arg_stride, cores
         block = _physical_argument_table(block, arg_stride, cores, arg_addr=arg_addr,
             params=params, maps=maps, map_start=map_start, scratch=scratch, scratch_start=scratch_start)
     return block
+
+
+_ARTIFACTS = OrderedDict()
+
+
+def _load_artifact(path):
+    """`artifact.load`, once per file state.
+
+    A decode step reloads the same few kernels after every eviction and a
+    prompt chunk reloads hundreds; reading and parsing the file again each
+    time cost more host time than placing a small kernel. The key is the
+    file's identity and stamp, so a replaced artifact is read again.
+    """
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return artifact.load(path)
+    key = (os.fspath(path), stat.st_ino, stat.st_size, stat.st_mtime_ns)
+    found = _ARTIFACTS.get(key)
+    if found is None:
+        found = _ARTIFACTS[key] = artifact.load(path)
+        if len(_ARTIFACTS) > 512:
+            _ARTIFACTS.popitem(last=False)
+    else:
+        _ARTIFACTS.move_to_end(key)
+    return found
 
 
 class Event:
@@ -925,7 +952,7 @@ class Session:
     def load(self, path):
         """Check an artifact against THIS device, then place its code."""
         self._check_usable()
-        man, segments = artifact.load(path)
+        man, segments = _load_artifact(path)
 
         want = man['identity']['abi_version']
         if not abi.supports(tuple(want)):
@@ -968,7 +995,8 @@ class Session:
                 raise BufferError('compiled code overlaps the device heap; increase heap_base') \
                     from None
             try:
-                reply = self.dev.upload(addr, code)
+                with _hostpath.span('submit.code_load'):
+                    reply = self.dev.upload(addr, code)
                 if not reply.ok:
                     raise TncaError(f"could not place code: {reply}", code='ARTIFACT_INVALID')
             except BaseException:
@@ -1012,6 +1040,12 @@ class Session:
 
     # ---- submission -------------------------------------------------------
     def submit(self, module, args, *, grid=(1, 1, 1), depends_on=()):
+        return self._admit(module, args, grid=grid, depends_on=depends_on)
+
+    def _admit(self, module, args, *, grid=(1, 1, 1), depends_on=(), enqueue=True):
+        """Check a launch and build its task. `enqueue=False` returns the task instead of queueing it: the
+        argument block is built and its allocation and buffer leases are held by the caller (tnca.plan.Plan),
+        which also places the kernel's code, so the module need not be resident now."""
         self._check_usable()
         with self._lock:
             if (self._measurement_owner is not None and
@@ -1020,10 +1054,10 @@ class Session:
             if module.epoch != self.epoch:
                 raise AdmissionError(
                     'that module was loaded in a previous epoch')
-            if not module.alive:
+            if not module.alive and enqueue:
                 raise AdmissionError(f'{module.name} has been unloaded')
             limit = getattr(self, 'max_unfinished', MAX_UNFINISHED)
-            if len(self._active_events) >= limit:
+            if enqueue and len(self._active_events) >= limit:
                 raise QueueFull(
                     f"{limit} tasks are already unfinished",
                     detail={'limit': limit},
@@ -1151,10 +1185,15 @@ class Session:
                             arg_addr=arg_addr, upload_addr=alloc_addr,
                             guarded_pc=self._stop_guard_pc if guard is not None else None,
                             allocation=(alloc_addr, reserved), grid=(gx, gy, gz),
-                            depends_on=list(depends_on), leased=leased,
+                            depends_on=list(depends_on), leased=leased, scratch=scratch,
                             # Retain readable arguments for a failure replay.
                             args=dict(resolved))
                 ev._task = task
+                if not enqueue:
+                    # No lease: a lease says an unfinished task names the buffer, and a plan would then keep
+                    # its buffers unreadable for as long as it exists. The plan's owner keeps them alive, and
+                    # run_plan checks that they are.
+                    return task
                 for buf in leased:
                     buf.leases += 1
                     leased_count += 1
@@ -1363,12 +1402,123 @@ class Session:
             if task is None:
                 # New work wakes the worker immediately. The timeout keeps
                 # direct _stop.set() users and recovery responsive too.
+                waited = _hostpath.now()
                 self._queue_wake.wait(timeout=0.002)
+                _hostpath.add('worker.starved', _hostpath.now() - waited, 0)
                 continue
+            _hostpath.count('worker.starved')
+            started = _hostpath.now()
             self._run_one(task)
+            _hostpath.add('worker.task', _hostpath.now() - started)
             with self._lock:
                 if self._queue and self._queue[0] is task:
                     self._queue.pop(0)
+
+    def run_plan(self, plan, repeat=1):
+        """Queue `repeat` passes of a tnca.plan.Plan behind everything already submitted. Returns its event;
+        when it has succeeded `event.plan_results` holds one record per entry of every pass."""
+        self._check_usable()
+        if plan.session is not self or plan.epoch != self.epoch or plan.closed:
+            raise AdmissionError('that plan belongs to another session or epoch, or is closed')
+        if operator.index(repeat) < 1:
+            raise AdmissionError('a plan runs at least once')
+        if not plan.buffers_alive():
+            raise AdmissionError('a buffer the plan names has been freed or invalidated; build the plan again')
+        with self._lock:
+            self._next_job += 1
+            ev = Event(self._next_job, self.epoch, plan.name)
+            ev._to(VALIDATED)
+            previous = self._last_event
+            task = dict(event=ev, module=None, plan=plan, repeat=operator.index(repeat), leased=[],
+                        depends_on=[previous] if previous is not None else [], grid=(1, 1, 1), block=b'')
+            ev._task = task
+            self._events[ev.job_id] = ev
+            self._active_events[ev.job_id] = ev
+            self._queue.append(task)
+            self._queue_wake.set()
+            ev._to(QUEUED)
+            self._last_event = ev
+            return ev
+
+    def _grid_launch(self, task):
+        """launch_grid's arguments for a physical-grid task."""
+        execution = task['module'].manifest.get('execution', {})
+        mapping = execution.get('program_to_role', {'0': ['role0']})
+        width = len(mapping)
+        rpp = len(mapping['0'])
+        mask = (1 << (width * rpp)) - 1
+        if rpp == 2:
+            mask |= 1 << 28
+        if width > 1:
+            mask |= (1 << 31) | ((width.bit_length() - 1) << 29)
+        pc = task.get('guarded_pc')
+        if pc is None:
+            pc = task['module'].code_addr
+        return dict(pc=pc, arg_base=task['arg_addr'], grid=task['grid'], arg_stride=task['arg_stride'],
+                    active_cores=self.active_cores, role_mask=mask, group_width=width)
+
+    def _launch_list(self, entries, repeat, native_list=None):
+        """The device's own list runner, or the same requests made one at a time on a device without one."""
+        runner = getattr(self.dev, 'launch_list', None)
+        if runner is not None:
+            return runner(entries, repeat, native_list=native_list)
+        results = []
+        for _ in range(repeat):
+            for entry in entries:
+                began = _hostpath.now()
+                if entry['kind'] == 'code':
+                    reply = self.dev.upload(entry['addr'], entry['data'])
+                    results.append(dict(status=reply.status, cycles=0, seconds=_hostpath.now() - began))
+                    if not reply.ok:
+                        return results, True
+                    continue
+                if entry.get('block') is not None and not self.dev.upload(entry['upload_addr'], entry['block']).ok:
+                    results.append(dict(status=T.ST_REFUSED, cycles=0, seconds=_hostpath.now() - began))
+                    return results, True
+                reply = self.dev.launch_grid(**entry['launch'])
+                results.append(dict(status=reply.status,
+                                    cycles=(reply.r0 & 0xFFFFFFFF) | ((reply.r1 & 0xFFFFFFFF) << 32),
+                                    seconds=_hostpath.now() - began))
+                if reply.status != T.ST_OK:
+                    return results, True
+                if not self.dev.quiesce().ok:
+                    raise DeviceLost('a launch of a plan did not quiesce the device')
+        return results, False
+
+    def _run_plan(self, task):
+        ev, plan = task['event'], task['plan']
+        ev._to(RUNNING)
+        prime, entries, restore = plan.schedule()
+        results, failed = [], False
+        try:
+            if prime:
+                _, failed = self._launch_list(prime, 1)
+            if not failed:
+                started = _hostpath.now()
+                results, failed = self._launch_list(entries, task['repeat'], plan.native(entries))
+                _hostpath.add('worker.plan', _hostpath.now() - started, len(results))
+        finally:
+            # The code store is the session's again before anything else runs, whatever happened.
+            if restore and not self.poisoned and self.dev.alive():
+                self._launch_list(restore, 1)
+        if failed:
+            ev._to(FAILING)
+            if not self.dev.quiesce().ok:
+                raise DeviceLost('a launch plan fault did not quiesce the device')
+            ev._to(DRAINING)
+            bad = results[-1] if results else {}
+            with self._lock:
+                self._finish(task, FAILED, TncaError(
+                    f'launch plan {plan.name}: entry {len(results) - 1} of a pass was refused or faulted',
+                    code='KERNEL_FAULT', detail={'status': bad.get('status'), 'attempted': len(results)}))
+            return
+        ev._to(DRAINING)
+        ev.plan_results = results
+        ev.plan_entries = [(entry['kind'], entry['name']) for entry in entries]
+        ev.device_cycles = sum(r['cycles'] for r in results)
+        _hostpath.count('device.cycles', ev.device_cycles)
+        with self._lock:
+            self._finish(task, SUCCEEDED)
 
     def _run_one(self, task):
         ev = task['event']
@@ -1385,8 +1535,10 @@ class Session:
                         detail={'predecessor': failed_dep.job_id}))
                 return
             for d in task['depends_on']:
+                # The predecessor's own completion event, not a 2 ms poll: a
+                # FIFO worker normally finds it terminal already.
                 while not d.terminal and not self._stop.is_set():
-                    time.sleep(0.002)
+                    d.done.wait(0.002)
                 if d.state == FAILED:
                     with self._lock:
                         self._finish(task, FAILED, DependencyFailed(
@@ -1394,6 +1546,9 @@ class Session:
                             f"did not start"))
                     return
 
+            if task.get('plan') is not None:
+                self._run_plan(task)
+                return
             gx, gy, gz = task['grid']
             if gx * gy * gz == 0:
                 # An empty grid is a real task with a real terminal state and
@@ -1411,7 +1566,8 @@ class Session:
             # except here, where it is the correct amount of argument
             # data to write.
             if task['block']:
-                self.dev.upload(task.get('upload_addr', task['arg_addr']), task['block'])
+                with _hostpath.span('worker.arg_upload'):
+                    self.dev.upload(task.get('upload_addr', task['arg_addr']), task['block'])
             ev._to(RUNNING)
             if self.physical_grid:
                 self._run_physical_grid(task)
@@ -1521,18 +1677,9 @@ class Session:
 
     def _run_physical_grid(self, task):
         ev = task['event']
-        execution=task['module'].manifest.get('execution', {})
-        mapping=execution.get('program_to_role', {'0':['role0']})
-        width=len(mapping);rpp=len(mapping['0'])
-        mask=(1<<(width*rpp))-1
-        if rpp==2:mask|=1<<28
-        if width>1:mask|=(1<<31)|((width.bit_length()-1)<<29)
-        pc = task.get('guarded_pc')
-        if pc is None:
-            pc = task['module'].code_addr
-        reply = self.dev.launch_grid(pc, task['arg_addr'], task['grid'],
-                                     arg_stride=task['arg_stride'], active_cores=self.active_cores,
-                                     role_mask=mask, group_width=width)
+        launched = _hostpath.now()
+        reply = self.dev.launch_grid(**self._grid_launch(task))
+        _hostpath.add('worker.launch', _hostpath.now() - launched)
         if reply.status == T.ST_TIMEOUT:
             raise DeviceLost('physical grid deadline expired; epoch must be recovered')
         if reply.status != T.ST_OK:
@@ -1545,9 +1692,11 @@ class Session:
                                                    code='KERNEL_FAULT', detail={'status': reply.status}))
             return
         ev._to(DRAINING)
-        if not self.dev.quiesce().ok:
-            raise DeviceLost('physical grid completion did not quiesce the device')
+        with _hostpath.span('worker.quiesce'):
+            if not self.dev.quiesce().ok:
+                raise DeviceLost('physical grid completion did not quiesce the device')
         ev.device_cycles = (reply.r0 & 0xFFFFFFFF) | ((reply.r1 & 0xFFFFFFFF) << 32)
+        _hostpath.count('device.cycles', ev.device_cycles)
         ev.program_cycles = None  # global makespan; no fabricated per-program samples
         stamp = getattr(reply, 'device_timing', None)
         from .device_timing import clock_span
@@ -1609,9 +1758,10 @@ class Session:
                    'wait again, or let the device deadline decide')
 
     def drain(self, timeout=None):
-        for ev in self.unfinished:
-            if not ev.terminal:
-                self.wait(ev, timeout)
+        with _hostpath.span('submit.drain'):
+            for ev in self.unfinished:
+                if not ev.terminal:
+                    self.wait(ev, timeout)
         return True
 
     def wait_for_module(self, module, timeout=None):

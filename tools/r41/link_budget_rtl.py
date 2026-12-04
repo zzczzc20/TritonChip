@@ -42,7 +42,12 @@ BENCH = ('WAYS', 'WAY_W', 'DCO_REGISTERED_RANGES', 'NUCA_REGISTER_VICTIM_SELECT'
          'HOME_LINE_WRITE_NOFILL', 'HOME_LINE_PIPE', 'HOME_MSHR_N', 'LINE_SLOTS', 'AXI_OUT_N', 'AXI_PIPELINED_ISSUE',
          'TENSOR_LINE', 'TENSOR_LINE_HALF', 'AXI_DATA_W',
          # R41 G2 vector FMA and matrix MAC lane
-         'FMA_IMPL', 'MAC_DP', 'MAC_CUTS', 'MAC_F32', 'LSU_INFLIGHT')
+         'FMA_IMPL', 'MAC_DP', 'MAC_CUTS', 'MAC_F32', 'MTX_GEMV', 'HOME_HASH', 'LSU_INFLIGHT',
+         # bench only (not image parameters): the memory stand-in's read latency
+         'TB_AXI_LATENCY', 'TB_AXI_LATENCY_STEP', 'TB_AXI_JITTER', 'TB_AXI_AR_READY_ABOVE',
+         # ... and the card's memory path (tb/common/tnca_axi_line_model.v)
+         'TB_AXI_ORDERED', 'TB_AXI_GAP_X16', 'TB_AXI_CHANNEL_GAP_X16', 'TB_AXI_CHANNEL_DRAIN',
+         'TB_AXI_CHANNEL_BYTES')
 # image parameter -> backend keyword (the opt-in wide path, G4)
 KWARG = dict(HYBRID_LSU=('hybrid_lsu', bool), HOME_BACKGROUND_READS=('home_background_reads', bool),
              SFU_LANES=('sfu_lanes', int))

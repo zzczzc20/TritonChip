@@ -116,6 +116,10 @@ def build_target(core, top, isa, name, description, profile=None):
         # ISA sec 9C.5 (R42): m.mma.f32.async, CAPABILITY0 bit 13. Emitted only
         # where true, as matrix_dp is.
         **({'matrix_f32': True} if int(core.get('MAC_F32', 0)) else {}),
+        # m.mmv.dp.async (MTX_GEMV): the matrix-vector form of the grouped dot product.
+        **({'matrix_mv': True} if int(core.get('MTX_GEMV', 0)) else {}),
+        # its stream form and the transfer engine's matrix stream (MTX_GEMV 2).
+        **({'matrix_stream': True} if int(core.get('MTX_GEMV', 0)) >= 2 else {}),
         'mbarrier': True,
         'packed_f16': False,
         'cache_hints': False,

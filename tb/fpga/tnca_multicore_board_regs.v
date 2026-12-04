@@ -27,7 +27,14 @@ module tnca_multicore_board_regs;
  // R42 clk: bit field of clock-path pipeline fixes (tnca_core CLKFIX); 0 the delivered RTL, cycle for cycle.
  parameter CLKFIX=0;
  // R41 G2 vector FMA implementation and shared matrix MAC lane (the image's values).
- parameter FMA_IMPL=0,MAC_DP=0,MAC_CUTS=29, MAC_F32=0;
+ parameter FMA_IMPL=0,MAC_DP=0,MAC_CUTS=29, MAC_F32=0, MTX_GEMV = 0, HOME_HASH = 0;
+ // Bench only: the memory stand-in's read latency on port p is TB_AXI_LATENCY + p * TB_AXI_LATENCY_STEP
+ // plus (id * 11) % TB_AXI_JITTER cycles. The defaults are what every earlier run used.
+ parameter TB_AXI_LATENCY=25,TB_AXI_LATENCY_STEP=19,TB_AXI_JITTER=31;
+ // ... and its address channel is ready when a draw from 0..99 is above TB_AXI_AR_READY_ABOVE (-1: always).
+ parameter integer TB_AXI_AR_READY_ABOVE=30;
+ // ... and the card's memory path (tnca_axi_line_model: ORDERED, GAP_X16, CHANNEL_GAP_X16, CHANNEL_DRAIN); off.
+ parameter integer TB_AXI_ORDERED=0,TB_AXI_GAP_X16=0,TB_AXI_CHANNEL_GAP_X16=0,TB_AXI_CHANNEL_DRAIN=0,TB_AXI_CHANNEL_BYTES=4096;
  // R41 G4: load/store units (with HYBRID_LSU, of its word path); 2 is the multicore default.
  parameter LSU_INFLIGHT=2;
  // R41 G2 resource sizing (tools/r40/image_geometry_tests.py sets them from an image.tcl).
@@ -83,7 +90,7 @@ module tnca_multicore_board_regs;
   .DCO_LOCAL_REPLICAS(DCO_LOCAL_REPLICAS),.NUCA_SHARED_DATA_READ(NUCA_SHARED_DATA_READ),.AXI_LINE_LUTRAM(AXI_LINE_LUTRAM),
   .AXI_OUT_N(AXI_OUT_N),.AXI_PIPELINED_ISSUE(AXI_PIPELINED_ISSUE),.AXI_DATA_W(AXI_DATA_W),
   .CLKFIX2(CLKFIX2),
-  .HAS_TENSOR_XPOSE(HAS_TENSOR_XPOSE),.MTX_VRF_REG(MTX_VRF_REG),.MTX_ABUF(MTX_ABUF),.MTX_PIPE(MTX_PIPE), .VRF_FWD(VRF_FWD),.SHRINK(SHRINK),.CLKFIX(CLKFIX),.FMA_IMPL(FMA_IMPL),.MAC_DP(MAC_DP),.MAC_CUTS(MAC_CUTS), .MAC_F32(MAC_F32),.LSU_INFLIGHT(LSU_INFLIGHT),.NUM_RCTX(NUM_RCTX),.RCTX_W(RCTX_W),.PHYS_VREGS(PHYS_VREGS),.PHYS_W(PHYS_W),
+  .HAS_TENSOR_XPOSE(HAS_TENSOR_XPOSE),.MTX_VRF_REG(MTX_VRF_REG),.MTX_ABUF(MTX_ABUF),.MTX_PIPE(MTX_PIPE), .VRF_FWD(VRF_FWD),.SHRINK(SHRINK),.CLKFIX(CLKFIX),.FMA_IMPL(FMA_IMPL),.MAC_DP(MAC_DP),.MAC_CUTS(MAC_CUTS), .MAC_F32(MAC_F32), .MTX_GEMV(MTX_GEMV),.HOME_HASH(HOME_HASH),.LSU_INFLIGHT(LSU_INFLIGHT),.NUM_RCTX(NUM_RCTX),.RCTX_W(RCTX_W),.PHYS_VREGS(PHYS_VREGS),.PHYS_W(PHYS_W),
   .ACC_N(ACC_N),.ACC_W(ACC_W),.BAR_N(BAR_N),.BAR_W(BAR_W),.BAR_EPOCH_W(BAR_EPOCH_W),.PHYS_ADDR_W(PHYS_ADDR_W)) dut(
 `endif
  .ap_clk(clk),.ap_rst_n(rst_n_async),
@@ -192,7 +199,8 @@ module tnca_multicore_board_regs;
  .m_axi_hbm2_rresp(m_rresp[4+:2]),
  .m_axi_hbm2_rlast(m_rlast[2+:1]));
  generate for(genvar p=0;p<PORTS;p=p+1)begin:g_ram
-  tnca_axi_line_model #(.DATA_W(AXI_DATA_W),.OUT_N(AXI_OUT_N),.ID_W(AXI_ID_W),.LINES(SPARSE ? SPARSE_LINES : (131072+MEMORY_BYTES)/64),.LATENCY(25+p*19),
+  tnca_axi_line_model #(.DATA_W(AXI_DATA_W),.OUT_N(AXI_OUT_N),.ID_W(AXI_ID_W),.LINES(SPARSE ? SPARSE_LINES : (131072+MEMORY_BYTES)/64),.LATENCY(TB_AXI_LATENCY+p*TB_AXI_LATENCY_STEP),.JITTER(TB_AXI_JITTER),.AR_READY_ABOVE(TB_AXI_AR_READY_ABOVE),
+   .ORDERED(TB_AXI_ORDERED),.GAP_X16(TB_AXI_GAP_X16),.CHANNEL_GAP_X16(TB_AXI_CHANNEL_GAP_X16),.CHANNEL_DRAIN(TB_AXI_CHANNEL_DRAIN),.CHANNEL_BYTES(TB_AXI_CHANNEL_BYTES),
    .WIN_BASE(WIN_BASE),.SPARSE(SPARSE),.SPARSE_MAP(SPARSE_MAP)) ram(
   .clk(clk),.rst_n(rst_n_async),
  .m_awvalid(m_awvalid[p*(1)+:(1)]),
@@ -527,6 +535,50 @@ generate if (HYBRID_LSU) begin:g_stage_hybrid
     `TNCA_PROBE_TOP.g_tile[hc].u_tile.u_core.g_lsu_hybrid.u_lsu.perf_fast_request_stall,
     `TNCA_PROBE_TOP.g_tile[hc].u_tile.u_core.g_lsu_hybrid.u_lsu.perf_fast_slot_stall,
     pending_wait,mode_wait);
+ end
+end endgenerate
+// The matrix stream's walk, cycle by cycle (observation only, cumulative, printed at the launch boundaries as
+// "ENG P" lines so --engtrace keeps them): of the cycles the transfer engine spends walking a stream load, how
+// many issue a line, find no free line buffer, or find the core's memory port not ready; how long the stream
+// queue's head is still in flight while later lines have arrived; and of the matrix unit's stream MAC cycles,
+// how many find no line.
+generate if (HYBRID_LSU && TENSOR_LINE && MTX_GEMV >= 2) begin:g_stage_stream
+ for (genvar ec=0; ec<N; ec=ec+1) begin:g_tile
+  `define EPC `TNCA_PROBE_TOP.g_tile[ec].u_tile.u_core
+  reg [63:0] walk=0, fire=0, noslot=0, notready=0, other_walk=0, txf_idle=0, txf_else=0;
+  reg [63:0] slots_sum=0, head_wait=0, out_wait=0, mac=0, mac_starve=0, mtx_idle=0, mtx_else=0, ready_behind=0;
+  integer es, en, er;
+  always @(posedge clk) if (stage_probe_on && rst_n_async) begin
+   en = 0; er = 0;
+   for (es = 0; es < LINE_SLOTS; es = es + 1) begin
+    if (`EPC.u_txf.ls_v[es]) en = en + 1;
+    if (`EPC.u_txf.ls_v[es] && `EPC.u_txf.ls_rdy[es] && `EPC.u_txf.ls_ms[es]) er = er + 1;
+   end
+   slots_sum <= slots_sum + en;
+   if (`EPC.u_txf.st == 5'd17 && `EPC.u_txf.t_ms) begin
+    walk <= walk + 1;
+    if (`EPC.u_txf.lfree_have && `EPC.u_txf.mem_req_ready) fire <= fire + 1;
+    else if (!`EPC.u_txf.lfree_have) noslot <= noslot + 1;
+    else notready <= notready + 1;
+   end else if (`EPC.u_txf.st == 5'd17) other_walk <= other_walk + 1;
+   else if (`EPC.u_txf.st == 5'd0) txf_idle <= txf_idle + 1;
+   else txf_else <= txf_else + 1;
+   if (`EPC.u_txf.mq_cnt != 0 && !`EPC.u_txf.mq_ready && !`EPC.u_txf.mo_v) begin
+    head_wait <= head_wait + 1;
+    ready_behind <= ready_behind + er;
+   end
+   if (`EPC.u_txf.mo_v && !`EPC.u_txf.ms_take) out_wait <= out_wait + 1;
+   if (`EPC.u_mtx.st == 3'd3 && `EPC.u_mtx.gsx) begin
+    mac <= mac + 1;
+    if (!`EPC.u_mtx.ms_valid) mac_starve <= mac_starve + 1;
+   end else if (`EPC.u_mtx.st == 3'd0) mtx_idle <= mtx_idle + 1;
+   else mtx_else <= mtx_else + 1;
+  end
+  always @(posedge clk) if (stage_begin || stage_end)
+   $display("ENG P at=%0s c=%0d t=%0d walk=%0d fire=%0d noslot=%0d notready=%0d other_walk=%0d txf_idle=%0d txf_else=%0d slots_sum=%0d head_wait=%0d ready_behind=%0d out_wait=%0d mac=%0d mac_starve=%0d mtx_idle=%0d mtx_else=%0d",
+    stage_end?"END":"BEGIN",stage_cycle,ec,walk,fire,noslot,notready,other_walk,txf_idle,txf_else,slots_sum,head_wait,
+    ready_behind,out_wait,mac,mac_starve,mtx_idle,mtx_else);
+  `undef EPC
  end
 end endgenerate
 `undef TNCA_PROBE_TOP

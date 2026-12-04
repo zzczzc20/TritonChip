@@ -205,6 +205,30 @@ struct TensorEngine : sc_module {
     std::map<u64,std::shared_ptr<Held>> combine; // partial store lines held for completion
     Timeline line_rf,line_rf_read; // the window port's write side (loads) and read side (stores)
     struct LineResult {u64 issue_end=0,rf_end=0,end=0;std::vector<std::shared_ptr<Held>> held;};
+    // Matrix stream (dma_matrix_stream=1, a WHAT-IF not built): a load with layout 1 has no window; its lines go,
+    // in issue order, to the matrix unit, which takes one a cycle. A line holds its buffer until it is taken.
+    // `consume` is the cycle the line can be taken at the earliest (in order, one a cycle, after it arrives).
+    struct StreamLine {u64 arrive=0,consume=0;std::array<u64,8> data{};};
+    std::deque<StreamLine> mstream;sc_event mstream_added;u64 mstream_last=0;
+    LineResult stream_transfer(const TensorMapModel& d,const std::array<u64,5>& coords,unsigned bytes,unsigned total){
+        LineResult r;u64 now=x.now(),t=now;
+        if(!combine.empty())t=std::max(t,flush_held(t,now)); // a load sees every earlier store
+        for(unsigned l=0;l*64<total;++l){
+            std::vector<TimelineMemory::WideWord> words;
+            for(unsigned w=0;w<8;++w){
+                auto byte=d.at(l*64+w*8,bytes,coords);
+                arch(byte.valid && (byte.address&7)==0 && (w || (byte.address&63)==0),4,"DESCRIPTOR_FAULT: a matrix stream moves whole lines inside the tensor");
+                words.push_back({byte.address,0,255,0});
+            }
+            t=take_buffer(t,now);u64 at=0;u64 done=issue_line(words,false,t,now,at);t=at+1;r.issue_end=t;
+            StreamLine s;s.arrive=done;for(unsigned w=0;w<8;++w)s.data[w]=words[w].result;
+            mstream_last=std::max(done+1,mstream_last+1);s.consume=mstream_last;
+            line_release.push_back(s.consume);mstream.push_back(s);++x.counts[key("stream_lines")];
+        }
+        mstream_added.notify(SC_ZERO_TIME);
+        r.end=std::max(r.issue_end,mstream_last)+x.c.get("dma_drain_cycles");
+        return r;
+    }
     bool line_mode()const{return tm && !x.functional && x.c.get_or("dma_line_engine",0)!=0;}
     // R42 xfer (dma_line_elig=1): the line engine's own rule (tnca_tensor.v le_elig). Only a transfer whose rows are
     // whole 64-byte lines, starting line-aligned with line-multiple outer strides, inside the tensor, moves as line
@@ -482,13 +506,21 @@ struct TensorEngine : sc_module {
     void issue(unsigned descriptor_slot,unsigned window_slot,u64 token,
                unsigned bytes,bool store,bool transpose,bool active,std::shared_ptr<PhysicalRegisters> bank,unsigned vbase,unsigned role,
                const std::function<std::array<u64,5>(unsigned)>& coordinate_reader,
-               const std::function<void(unsigned,unsigned)>& prepare){
+               const std::function<void(unsigned,unsigned)>& prepare,bool to_matrix=false){
         admission.acquire(x,key("admission"));
         std::shared_ptr<const TensorMapModel> descriptor;Window window;unsigned total=0,used_registers=0,base=0;u64 owner=0;
         std::array<u64,5> coordinates{};
         try{
             verify_token(token);
-            if(active){
+            if(to_matrix){
+                arch(x.c.get_or("dma_matrix_stream",0)!=0 && !store && !transpose && active,1,"ILLEGAL_INSTRUCTION: transfer layout");
+                arch(descriptor_slot<16 && descriptors[descriptor_slot].snapshot,4,"DESCRIPTOR_FAULT: unloaded descriptor");
+                descriptor=descriptors[descriptor_slot].snapshot;
+                total=descriptor->elements(bytes,1U<<20)*bytes;
+                coordinates=coordinate_reader(descriptor->rank);
+                arch(line_mode() && total%64==0,4,"DESCRIPTOR_FAULT: a matrix stream moves whole lines");
+                ++descriptors[descriptor_slot].references;
+            }else if(active){
                 arch(descriptor_slot<16 && descriptors[descriptor_slot].snapshot,4,"DESCRIPTOR_FAULT: unloaded descriptor");
                 arch(window_slot<32 && windows[window_slot].valid,4,"DESCRIPTOR_FAULT: undefined window");
                 descriptor=descriptors[descriptor_slot].snapshot;window=windows[window_slot];
@@ -503,6 +535,29 @@ struct TensorEngine : sc_module {
         }catch(...){admission.release();throw;}
         ++x.counts[key("commands_issued")];require(role<4,"transfer issuer context");++outstanding[role];
         // Admitted commands run in order on one persistent controller process.
+        if(to_matrix){
+            ++queued;
+            command_worker.submit([=](){
+                controller.lock();--queued;auto start=sc_time_stamp();LineResult lr;
+                try{
+                    u64 setup=x.c.get("dma_setup_cycles")+(rtl?descriptor->rank:0),now0=x.now();
+                    if(now0<last_issue_end+setup){u64 ready=last_issue_end;if(ready>now0)wait(x.cycles(ready-now0));}
+                    else wait(x.cycles(setup));
+                    lr=stream_transfer(*descriptor,coordinates,bytes,total);
+                    u64 now=x.now();if(lr.issue_end>now)wait(x.cycles(lr.issue_end-now));
+                    last_issue_end=x.now();
+                }catch(...){completion(token,true);controller.unlock();admission.release();--outstanding[role];role_done.notify(SC_ZERO_TIME);throw;}
+                controller.unlock();++x.counts[key("line_commands")];
+                sc_spawn([=](){
+                    u64 now=x.now();if(lr.end>now)wait(x.cycles(lr.end-now));
+                    --descriptors[descriptor_slot].references;
+                    completion(token,false);++x.counts[key("commands_completed")];
+                    x.span("DMA load complete",400+core,start,token);
+                    admission.release();--outstanding[role];role_done.notify(SC_ZERO_TIME);
+                });
+            });
+            return;
+        }
         if(active && !transpose && line_mode() && line_eligible(*descriptor,coordinates,bytes)){
             ++queued;
             command_worker.submit([=](){

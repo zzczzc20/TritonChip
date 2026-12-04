@@ -17,7 +17,12 @@ _RUNTIME_ONLY = frozenset({'TNCA_COMPILE_CACHE_DIR', 'TNCA_TLM_OUT', 'TNCA_DUMP_
                            'TNCA_SUBMIT', 'TNCA_QUEUE_DEPTH', 'TNCA_MMIO_DESCRIPTOR_CACHE', 'TNCA_CODE_REUSE', 'TNCA_DEVICE_ZERO', 'TNCA_QUEUE_STEPS',
                            'TNCA_REUSE_WARM_PREFILL', 'TNCA_DEFER_CACHE_RESET',
                            'TNCA_REUSE_HYBRID_PREFILL', 'TNCA_REUSE_FIRST_DECODE', 'TNCA_DEVICE_EOS_GUARD',
-                           'TNCA_DEADLINE', 'TNCA_HOST_TIMEOUT'})
+                           'TNCA_DEADLINE', 'TNCA_HOST_TIMEOUT',
+                           # How the host waits and what it times; nothing a graph can see.
+                           'TNCA_HOST_PATH', 'TNCA_HOSTPATH', 'TNCA_POLL_SPIN_US', 'TNCA_POLL_MAX_US',
+                           'TNCA_GIL_SWITCH_US', 'TNCA_NATIVE_IO', 'TNCA_FASTIO_DIR',
+                           'TNCA_PREFILL_CODE_TRACE', 'TNCA_PREFILL_BODY', 'TNCA_PIN_HASH_SEED',
+                           'TNCA_HASH_SEED_PINNED'})
 # These select a runtime device or its measured clock. The ordinary compiler
 # does not use them, but autotuning observes the device and therefore must
 # retain both in its cache identity.
@@ -28,7 +33,7 @@ _UNTUNED_RUNTIME_ONLY = frozenset({'TNCA_BACKEND_ARGS', 'TNCA_OPERATING_CLOCK_EV
                                   'TNCA_STATIC_SUFFIX_GROUP', 'TNCA_DECODE_CODE_EVICT_ASYNC'})
 _SOURCE_SUFFIXES = frozenset({'.py', '.c', '.cpp', '.cc', '.h', '.hpp', '.td',
                               '.def', '.inc', '.cmake', '.json', '.toml', '.yaml', '.yml'})
-_UNTUNED_RUNTIME_FILES = frozenset({'runtime.py', 'transport.py'})
+_UNTUNED_RUNTIME_FILES = frozenset({'runtime.py', 'transport.py', 'hostpath.py', 'torch_device/queue.py'})
 # These files only control runtime execution or cache bookkeeping. Preserve
 # their previous digests so already-built untuned graphs remain usable. Bump
 # an entry if that file ever starts changing generated graph semantics.

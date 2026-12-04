@@ -289,6 +289,21 @@ if {$VARIANT eq "multicore-hbm"} {
 # not ask for. Without it the image is the defaults.
 if {[info exists ::env(TNCA_IMAGE_CONFIG)]} {
     source $::env(TNCA_IMAGE_CONFIG)
+    # The striped HBM layout is a property of the image (HBM_STRIPED != 0), the
+    # size of an HBM channel one of the card: TNCA_HBM_PC_BITS (boards.sh
+    # BOARD_HBM_PC_BITS) is log2 of a channel's bytes. 28 is HBM_STRIPED 1, the
+    # U280's layout; any other size is passed as the parameter's value (29 on
+    # the U55C), which rtl/fpga/tnca_line_axi.v reads as the channel size.
+    # Unset, the image's own value stands.
+    if {[info exists ::env(TNCA_HBM_PC_BITS)] && $::env(TNCA_HBM_PC_BITS) ne "" &&
+        [dict exists $TNCA_IMAGE_PARAMS HBM_STRIPED] && [dict get $TNCA_IMAGE_PARAMS HBM_STRIPED] != 0} {
+        set pc_bits $::env(TNCA_HBM_PC_BITS)
+        if {![string is integer -strict $pc_bits] || $pc_bits < 28 || $pc_bits > 40} {
+            error "TNCA_HBM_PC_BITS must be 28..40, not '$pc_bits'"
+        }
+        dict set TNCA_IMAGE_PARAMS HBM_STRIPED [expr {$pc_bits == 28 ? 1 : $pc_bits}]
+        puts "TNCA_HBM_PC_BITS=$pc_bits"
+    }
     dict for {name value} $TNCA_IMAGE_PARAMS {
         set up [ipx::get_user_parameters $name -of_objects $core]
         set mp [ipx::get_hdl_parameters $name -of_objects $core]

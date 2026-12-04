@@ -128,9 +128,17 @@ module tnca_line_axi #(
  end
  wire admission_ok=!DYNAMIC_LIMIT || (limit_ok_q && active_count<limit_q);
  wire [63:0] offset=in_addr-MEM_BASE;
- // Page striping is a bijection of the full 8 GiB allocation. Logical
+ // Page striping is a bijection of the 8 GiB logical window onto the 32 HBM
+ // pseudo-channels: logical page p is page p/32 of channel p%32. Logical
  // addresses remain the ownership/hazard key; only the AXI address changes.
- wire [63:0] bus_offset=HBM_STRIPED ? {31'd0,offset[16:12],offset[32:17],offset[11:0]} : offset;
+ // A channel is 2^STRIPE_PC_BITS bytes: HBM_STRIPED 1 is the U280's 256 MiB
+ // (the address is then the same bits as before this parameter had a second
+ // meaning), HBM_STRIPED n >= 29 a card whose channels are 2^n bytes (29 on
+ // the U55C, 512 MiB: the window takes the lower half of each channel, and
+ // the allocation behind it is the card's whole 32 << n bytes).
+ localparam STRIPE_PC_BITS=HBM_STRIPED>1 ? HBM_STRIPED : 28;
+ wire [63:0] stripe_channel={59'd0,offset[16:12]};
+ wire [63:0] bus_offset=HBM_STRIPED ? (stripe_channel<<STRIPE_PC_BITS) | {36'd0,offset[32:17],offset[11:0]} : offset;
  wire legal_address=in_addr>=MEM_BASE && in_addr[5:0]==0 && window_ok_q && offset<=bound_q;
 `ifndef SYNTHESIS
  reg [63:0] size_shadow;
@@ -189,6 +197,9 @@ module tnca_line_axi #(
   end
   if(MEM_BASE%64!=0)begin:g_bad_base
    tnca_invalid_axi_base_alignment invalid_configuration();
+  end
+  if(HBM_STRIPED>1 && (HBM_STRIPED<29 || HBM_STRIPED>40))begin:g_bad_stripe_channel
+   tnca_invalid_striped_channel_size invalid_configuration();
   end
  endgenerate
  wire r_write=m_rvalid && m_rready && read_match;

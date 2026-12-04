@@ -9,7 +9,7 @@ from .. import hostpath as _hostpath
 from ..errors import ArgumentError, DeviceLost, DependencyFailed, TncaError
 from ..transport import Reply, ST_OK, WORD, serialized_io
 from ..hbm_layout import (StripedHBMLayout, STRIPED_CAP, STRIPED_REGISTER,
-                          STRIPED_SIGNATURE, STRIPED_BYTES)
+                          STRIPED_BYTES, signature_pc_bits)
 from .u50 import U50Backend, XDMALink, IP_NAME, DEFAULT_WORDS, R_DOORBELL, _xclbin_bank
 
 OP_CACHE_HANDOFF = 18
@@ -53,8 +53,11 @@ class MulticoreMMIOBackend(U50Backend):
 
     def _open_window(self, stat):
         striped = bool(stat & STRIPED_CAP)
-        if striped and self.link.read_reg(STRIPED_REGISTER) != STRIPED_SIGNATURE:
-            raise DeviceLost('striped HBM image has an invalid layout signature')
+        if striped:
+            try:
+                signature_pc_bits(self.link.read_reg(STRIPED_REGISTER))
+            except ValueError:
+                raise DeviceLost('striped HBM image has an invalid layout signature') from None
         self._ownership_cap = bool(stat & CACHE_HANDOFF_CAP)
         if self.hbm_dma and not self._ownership_cap:
             raise ArgumentError('multicore DMA requires the image ownership-handoff capability')
@@ -400,26 +403,39 @@ class MulticoreXDMALink(XDMALink):
                                    detail={'banks': banks})
         striped = bool(self.read_reg(0xb8) & STRIPED_CAP)
         self._striped_required = striped
-        if striped:
-            if self.read_reg(STRIPED_REGISTER) != STRIPED_SIGNATURE:
-                raise DeviceLost('invalid striped HBM layout signature')
-            if min(operator.index(nbytes), banks[0]['size']) != STRIPED_BYTES:
-                raise ArgumentError('striped HBM requires an exposed 8 GiB allocation')
-        allocation = super().hbm_open(nbytes)
-        if striped:
-            banks = self.hbm_allocation.get('physical_banks', [])
-            expected = [(pc, pc << 28, 1 << 28) for pc in range(32)]
-            actual = [(b.get('pc'), b.get('allocated_base'), b.get('allocated_size')) for b in banks]
-            if (self.hbm_allocation.get('mapping_error') or actual != expected or
-                    any(not b.get('used') or b.get('base') != b.get('allocated_base') or
-                        b.get('size') != 1 << 28 for b in banks)):
-                raise DependencyFailed('striped HBM requires verified PC0..31 physical topology')
-            try:
-                self.hbm_layout = StripedHBMLayout(*allocation)
-            except ValueError as error:
-                raise DependencyFailed(str(error)) from error
-            self.hbm_allocation['layout'] = self.hbm_layout.name
-        return allocation
+        if not striped:
+            return super().hbm_open(nbytes)
+        # The image says which channel size its stripes were built for; the
+        # card's connected group must be exactly 32 such channels, and the
+        # window the caller asks for at least the layout's 8 GiB. The BO is
+        # the whole group (16 GiB on a U55C), the window stays 8 GiB.
+        try:
+            layout_class = StripedHBMLayout.for_pc_bits(signature_pc_bits(self.read_reg(STRIPED_REGISTER)))
+        except ValueError:
+            raise DeviceLost('invalid striped HBM layout signature') from None
+        pc_bits, extent = layout_class.PC_BITS, layout_class.extent()
+        requested = operator.index(nbytes)
+        if requested < STRIPED_BYTES or banks[0]['size'] != extent:
+            raise ArgumentError('striped HBM requires an exposed 8 GiB window on 32 channels of '
+                                f'{1 << (pc_bits - 20)} MiB',
+                                detail={'requested_bytes': requested, 'group_bytes': banks[0]['size'],
+                                        'layout_bytes': extent, 'pc_bits': pc_bits})
+        base, allocated = super().hbm_open(extent)
+        self.hbm_allocation.update(requested_bytes=requested, exposed_bytes=STRIPED_BYTES,
+                                   allocated_bytes=allocated, pc_bits=pc_bits)
+        banks = self.hbm_allocation.get('physical_banks', [])
+        expected = [(pc, pc << pc_bits, 1 << pc_bits) for pc in range(32)]
+        actual = [(b.get('pc'), b.get('allocated_base'), b.get('allocated_size')) for b in banks]
+        if (self.hbm_allocation.get('mapping_error') or allocated != extent or actual != expected or
+                any(not b.get('used') or b.get('base') != b.get('allocated_base') or
+                    b.get('size') != 1 << pc_bits for b in banks)):
+            raise DependencyFailed('striped HBM requires verified PC0..31 physical topology')
+        try:
+            self.hbm_layout = layout_class(base, STRIPED_BYTES)
+        except ValueError as error:
+            raise DependencyFailed(str(error)) from error
+        self.hbm_allocation['layout'] = self.hbm_layout.name
+        return base, STRIPED_BYTES
 
     def hbm_write(self, offset, data):
         layout = getattr(self, 'hbm_layout', None)

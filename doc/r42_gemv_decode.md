@@ -1160,9 +1160,172 @@ passes of the 410-launch plan:
 | tokens a second | 2.08 | **2.95** |
 
 The estimate above had said 35.6 M cycles and 2.9-3.0 tokens a second. The text is right ("Paris"). The four
-memory-bound ArchBench points did not run on this card: it held another account's image and client a second after the step ended.
-Record: run `234256-plan2` on the U280 host, summary in
+memory-bound ArchBench points did not run on this card: it held another account's image and client a second after the step ended
+(they are measured on the U55C, below). Record: run `234256-plan2` on the U280 host, summary in
 `evidence/r42/u55c/u280_plan2_plan_decode.json`.
+
+## On a second card: the U55C (2026-12-04)
+
+The U280 is shared and was taken back twice in two days, so the same kernel was linked for the Alveo U55C
+(`xcu55c-fsvh2892-2L-e`, shell `xilinx_u55c_gen3x16_xdma_base_3`, four cards on a lab host). That host only
+loads and measures; both links ran on the link hosts.
+
+### What had to change
+
+**The flow.** A board in `flow/fpga/boards.sh` is a part, a platform, an interface UUID and a BDF, and now the
+size of one HBM channel (`BOARD_HBM_PC_BITS`: 28 on the U50 and U280, 29 on the U55C). `TNCA_BOARD=u55c` selects
+it; `link.sh` accepts the multicore-HBM variant on `u280|u55c` with `fpga/<board>_multicore_hbm.cfg`;
+`run_r40_attempt01.sh` takes the part and `VPP_JOBS` from the board and the environment. The placement hook names
+SLRs by number and needed nothing.
+
+**The HBM address layout.** The striped layout sends logical page `p` to channel `p % 32`, page `p / 32` in it,
+and had the U280's 256 MiB channel written into the RTL permutation, the host layout and the topology check. The
+U55C has 32 channels of 512 MiB: channel 1 starts at `0x2000_0000`, not `0x1000_0000`, so the old permutation
+would address the wrong channel. The channel size is now a property of the image:
+
+- `HBM_STRIPED` 1 is the 256 MiB layout, bit-identical to before; a value `n` of 29 to 40 is the same layout over
+  channels of `2^n` bytes (`rtl/fpga/tnca_line_axi.v`: `(channel << n) | page_in_channel`; any other value does not
+  elaborate). `package_xo.tcl` sets it from the board when the image config asks for a striped layout.
+- The signature register `0x120` says which: `0x5234315300010C05` for version 1, `0x52343153_<n>_02_0C05` for
+  version 2 (`0x523431531D020C05` on the U55C). The host reads it and takes its layout class from it
+  (`StripedHBMLayout.for_pc_bits`), so one software tree drives both cards.
+- The logical window stays 8 GiB on every card. On the U55C that is the lower half of each of the 32 channels, both
+  stacks in use; the buffer covers the whole 16 GiB group so that buffer offsets are bus addresses. Using the
+  U55C's 16 GiB as the window is a separate step (it touches the software memory map) and was not taken.
+- `tools/r41/hbm_layout_tests.py`: 12 of 12, with the RTL permutation and the MMIO signature simulated at both
+  channel sizes.
+
+**The host's XRT.** The card host runs XRT 2.18.179, whose `libxrt_core.so` no longer exports the shim calls the backend
+makes (`xclOpen`, `xclOpenContext`, `xclAllocBO`, ...; only `xclRegRead` and `xclRegWrite` remain), and whose
+Python module binds no register access. `python/tnca/backends/xrt_compat.cpp` gives the same thirteen calls on
+`xrt::device`, `xrt::ip` and `xrt::bo`; `xrt_compat.py` builds it on the host and hands it to `u50.py` under the
+names it already uses when the shim is absent (`TNCA_XRT_API=shim|native` forces one). The native API reads an
+IP's layout from an image file this process has named to the device, so there is one call with no shim
+counterpart, `register_xclbin` (metadata only, never a load; refused when the file is not the loaded image).
+`flow/fpga/program.sh` learned that release's ruled thermal table and tool name. Checked on a card before our
+image existed, with the platform's stock `bandwidth.xclbin`: context and register read, one 16 GiB buffer at base
+0, 32 channels of 512 MiB in order, 24 pages at both halves of six channels read back exactly, DMA 1012 MiB/s in
+and 420 out.
+
+### The links
+
+100 MHz asked (74 % of the 135 MHz target of the U280 link, 83 % of the 120 it runs at), 32 reads in flight,
+`SSI_SpreadSLLs` placement, post-place `phys_opt` Explore, default route; one tree on both hosts, Vivado 2023.2.
+
+| | HPC cluster (LSF, 16 slots, 8 jobs) | x86 workstation (2 jobs) |
+|---|---|---|
+| wall time | 5 h 42 min | 6 h 53 min |
+| `place_design` / `route_design` | 1 h 35 / 1 h 56 | 2 h 07 / 2 h 50 |
+| signoff WNS / TNS / failing endpoints | +0.003 ns / 0 / 0 of 1,500,453 | the same |
+| WHS | +0.001 ns | the same |
+| LUTs by SLR (0 / 1 / 2) | 313,495 / 322,183 / 279,205 | the same |
+| CLBs used by SLR | 96.3 / 95.4 / 89.0 % | the same |
+| route checksum | `24790b758` | `24790b758` |
+| xclbin sha256 | `69f6e6ba...` | `4b84eb26...` |
+| xclbin UUID | `a966a1c9-48c1-78d1-e55f-987ae48001b5` | `0b34fd07-3843-a4f6-9cbc-e4f6571683e9` |
+
+Both closed at 100 MHz without frequency scaling (the router's own estimate was -0.010 ns; signoff found the
+kernel clock good for 101.9 MHz). Every phase checksum agrees between the hosts, and the two bitstreams are
+byte-identical after the 200-byte header that carries the build time: the hosts differ in hours, not in result.
+Congestion was estimated at level 6 before rip-up; SLR0 and SLR1 are both above 95 % of their CLBs.
+
+### On the card
+
+Card `0000:5a:00.1` (it held no image), loaded by `program.sh` with every gate passing, clock counter 100
+MHz, no other client at any point. Cycles are device cycles; the U280 column is the merged image at 120 MHz.
+
+**Linear-layer kernels** (three programs, own-outlet layout unless said; all bit-exact on both images):
+
+| kernel | U280, 120 MHz | U55C, HPC image | U55C, x86 image | cycles (HPC) | device time (HPC) |
+|---|---|---|---|---|---|
+| FP8 768 x 2048 | 45,827 | 41,056 | 42,292 | 0.90 | 0.382 -> 0.411 ms (1.08x) |
+| FP8 2048 x 2048 | 81,478 | 75,690 | 75,552 | 0.93 | 0.679 -> 0.757 ms (1.11x) |
+| FP8 6144 x 2048 | 191,212 | 182,604 | 185,571 | 0.95 | 1.593 -> 1.826 ms (1.15x) |
+| FP8 2048 x 6144 | 241,817 | 229,471 | 221,189 | 0.95 | 2.015 -> 2.295 ms (1.14x) |
+| bfloat16 2048 x 2048 | 96,300 | 90,069 | 88,803 | 0.94 | 0.802 -> 0.901 ms (1.12x) |
+| FP8 768 x 2048, packed layout | 97,335 | 89,665 | 85,629 | 0.92 | 0.811 -> 0.897 ms (1.11x) |
+
+The clock is 1.2 times slower and the kernels 1.08 to 1.15 times: the memory's latency is nanoseconds, and at 100
+MHz the same nanoseconds are fewer cycles. The two U55C columns are one bitstream loaded twice; they differ by up
+to 5 %, which is the spread of this measurement from load to load, not a difference between hosts.
+
+**ArchBench points** (R42's profile and knobs, 3 timed calls, median device cycles; round 4 is R42's link-2 image
+on the U280 at 135 MHz):
+
+| point | round 4 | U280 merged | U55C, HPC image | U55C, x86 image |
+|---|---|---|---|---|
+| `op.add/tiny/fp16-n1000` | 1,020 | 1,025 | 1,015 | 1,049 |
+| `op.matmul/tiny/fp16-m16-k32-n16` | 1,441 | 1,400 | 1,374 | 1,387 |
+| `model.llama_decode/tiny/fp16-b1-p16` | 135,302 | 135,616 | 134,375 | 135,410 |
+| `op.matmul/medium/fp32-m128-k192-n128` | 298,455 | 298,375 | 296,616 | 297,202 |
+| `op.matmul/medium/fp16-m128-k192-n128` | 67,560 | 67,603 | 67,491 | 67,367 |
+| `op.gemv/medium/fp16-k320-n448` | 57,264 | 57,453 | 56,155 | 56,426 |
+| `op.linear/medium/fp16-m128-k320-n256` | 232,011 | 231,139 | 226,244 | 228,660 |
+| `op.softmax/medium/fp16-r80-c512` | 107,758 | 104,572 | 103,876 | 103,723 |
+| `op.rmsnorm/medium/fp16-r128-d512` | 59,411 | 58,875 | 58,520 | 58,116 |
+| `op.attention_decode/medium/fp16-b1-h8-l256-d32` | 301,364 | 308,423 | 306,630 | 306,482 |
+| `op.conv2d/small/fp32-n1-cin16-h16-w16-cout16` | 236,441 | 214,788 | 219,274 | 217,653 |
+| `model.gpt2_block/small/fp16-d128-h4-b1-s64` | 823,452 | 816,910 | 818,234 | 807,893 |
+| `model.llama_decode/medium/fp16-b1-p256` | 2,368,665 | not run | 2,345,355 | 2,346,784 |
+| `op.add/large/fp16-n16777216` | 12,366,844 | not run | 10,938,486 | 10,916,466 |
+| `op.embedding/large/fp16-v128256-d2048-t512` | 1,328,047 | not run | 1,332,005 | 1,332,382 |
+| `op.transpose/large/fp32-r4096-c4096` | 12,129,670 | not run | 11,680,054 | 11,653,744 |
+
+16 of 16 pass on each image. The twelve points measured on both cards keep their cycles (geometric mean 0.993 of
+the U280's on the HPC image); the four memory-bound points, which read and write large parts of the window across
+all 32 channels, are at 0.99, 0.885, 1.003 and 0.963 of round 4's cycles. In device time against round 4 the
+U55C image is 1.19 to 1.35 times slower on those four: its clock is 100 MHz against 135.
+
+**The whole-model decode step** (x86 image, 13:00-14:12 HKT; the command, prompt and knobs of the U280 run above:
+`plan_decode`, 12 new tokens, prefill chunk 16, `TNCA_GEMV_OUTLETS=3`, 8 timed passes of the 410-launch plan):
+
+| | U280, merged image, 120 MHz | U55C, 100 MHz |
+|---|---|---|
+| device cycles a step | 36,560,711 | 33,756,137 (0.923) |
+| device time a step | 0.305 s | **0.338 s** (1.11x) |
+| outside the device a step | 0.035 s | 0.036 s |
+| wall a step | 0.339 s | **0.373 s** |
+| tokens a second | 2.95 | **2.68** |
+
+The twelve tokens are the U280 run's twelve ("Paris", then the same continuation). The estimate from the kernel
+ratios had been 0.33-0.35 s of device time and 2.6-2.7 tokens a second. By kernel, cycles against the U280 run:
+
+| kernel (launches a step) | U280 | U55C | cycles | device time | share on the U55C |
+|---|---|---|---|---|---|
+| FP8 6144 x 2048 (56) | 10,489,087 | 9,716,214 | 0.926 | 1.11x | 28.8 % |
+| FP8 2048 x 6144 (28) | 6,267,636 | 5,881,599 | 0.938 | 1.13x | 17.4 % |
+| bfloat16 152064 x 2048, the output layer (1) | 6,169,661 | 5,416,372 | 0.878 | 1.05x | 16.0 % |
+| attention, 16 heads, 64 positions (28) | 4,593,594 | 4,200,938 | 0.915 | 1.10x | 12.4 % |
+| FP8 2048 x 2048 (56) | 4,378,320 | 4,093,606 | 0.935 | 1.12x | 12.1 % |
+| FP8 1024 x 2048 (56) | 3,073,037 | 2,904,608 | 0.945 | 1.13x | 8.6 % |
+| RMS norm, 2048 wide (57) | 347,616 | 347,507 | 1.000 | 1.20x | 1.0 % |
+
+The kernels that wait for memory keep their nanoseconds and lose cycles; the norm keeps its cycles and pays the
+whole clock ratio (it is not memory-bound, by that reading). The longer a kernel streams, the more it gains: the output
+layer reads 594 MiB a step and is only 1.05 times slower at a clock 1.2 times slower.
+
+The prefill took 3,812 s here against 3,073 s on the U280 host: it is the cold compile of the graph on the host,
+one thread, on a shared host that was fully loaded. It says nothing about the card.
+
+What the model run needed on the card host, all under our directory: the pinned snapshot
+`Qwen/Qwen3-VL-2B-Instruct-FP8@46485250` (3.47 GB; `huggingface.co` is not reachable from that host, so it came
+from `hf-mirror.com` and every file was checked against the hash of the U280 host's copy from the official hub:
+git blob sha1 for the small files, sha256 `da14428e...e57c` for the weights); the FP8 kernel package copied from
+the U280 host's cache; and the packages of that host's environment at its versions (`transformers` 5.20.2,
+`kernels` 0.17.2, ...). The host has no `venv` module, so Python starts with `-S` and our directories on
+`PYTHONPATH`: with the system's packages visible, `accelerate` imports the system's `boto3`, which fails against
+the newer `urllib3`.
+
+Not done: the window is still 8 GiB on the U55C; the agent harness's LSF link adapter still names the U280; the
+backend's name is still `fpga-u280-multicore` on either card.
+
+The four cards are a pool: a card is in use when its `kdsstat` shows a context, an outstanding exec or a client
+pid, not when it holds an image. `BDF=...` (flow) and `U55C_BDF=...` (kit) pick the card; at 13:21 the other three
+had no client and no exec counted. Only 5a has run our image.
+
+Records: [`evidence/r42/u55c/`](../evidence/r42/u55c/) (`records.tgz`: `kb/results.txt`, `ab/`, `hpc-1/`, `x86-1/`,
+`stock-bandwidth/`; `plan_x86-plan1.tgz`), with the card host's directory written as `$U55C_ROOT`. The links'
+build directories (`build100/`) stay on the two link hosts.
 
 ## Commands
 

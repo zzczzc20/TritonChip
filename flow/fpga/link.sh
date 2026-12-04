@@ -148,11 +148,15 @@ case "$TNCA_KERNEL_VARIANT" in
 none|hbm|multicore-hbm) ;;
 *) echo "link.sh: unknown packaged variant $TNCA_KERNEL_VARIANT" >&2; exit 2 ;;
 esac
-if [ "$TNCA_KERNEL_VARIANT" = multicore-hbm ] && [ "${TNCA_BOARD:-u50}" != u280 ]; then
-    echo "link.sh: multicore-hbm requires TNCA_BOARD=u280" >&2; exit 2
+# The three-tile image needs three SLRs and HBM: the U280 and the U55C.
+if [ "$TNCA_KERNEL_VARIANT" = multicore-hbm ]; then
+    case "${TNCA_BOARD:-u50}" in
+    u280|u55c) ;;
+    *) echo "link.sh: multicore-hbm requires TNCA_BOARD=u280 or u55c" >&2; exit 2 ;;
+    esac
 fi
 
-# The card: TNCA_BOARD=u50 (default) or u280, from flow/fpga/boards.sh.
+# The card: TNCA_BOARD=u50 (default), u280 or u55c, from flow/fpga/boards.sh.
 . "$(dirname "$0")/boards.sh"
 VITIS=${XILINX_VITIS:-$BOARD_VITIS}
 PLATFORM=$BOARD_PLATFORM
@@ -186,7 +190,9 @@ LOG=$OUT/link.log
 if [ "$TNCA_KERNEL_VARIANT" = multicore-hbm ]; then
     # Keep total HBM capacity fixed; all three aliases need the same BO group.
     # Pass literal paths to v++ without routing them through LINK_EXTRA splitting.
-    MULTICORE_CFG=$REPO/fpga/u280_multicore_hbm.cfg
+    # One connectivity file per card: both platforms name the pseudo-channels
+    # HBM[0:31], 256 MB each on the U280 and 512 MB each on the U55C.
+    MULTICORE_CFG=$REPO/fpga/${BOARD}_multicore_hbm.cfg
     MULTICORE_PLACE=$REPO/flow/fpga/place_r40_multicore.tcl
     [ -f "$MULTICORE_CFG" ] && [ -f "$MULTICORE_PLACE" ] || {
         echo "link.sh: multicore connectivity/placement inputs missing" >&2; exit 2;

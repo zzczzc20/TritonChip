@@ -1,0 +1,166 @@
+{
+ "schema": "tnca-plan-decode/1",
+ "model": "vl",
+ "prompt": "What is the capital of France? Answer with one word.",
+ "new_tokens": 12,
+ "bucket": 64,
+ "prefill_chunk": 16,
+ "layers": null,
+ "env": {
+  "TNCA_BACKEND": "fpga-u280-multicore",
+  "TNCA_PROFILE": "core-vrf-sync-v5-x8-g2c4-dp",
+  "TNCA_SESSION_PROFILE": "core-r42-stream",
+  "TNCA_GEMV": "1",
+  "TNCA_HOST_PATH": null,
+  "TNCA_NATIVE_IO": null
+ },
+ "prefill_seconds": 3072.869,
+ "plan": {
+  "name": "decode-vl",
+  "launches": 410,
+  "kernels": 17,
+  "scratch": "rewrite",
+  "blocks_with_scratch": 1,
+  "block_bytes_with_scratch": 1536,
+  "blocks_rewritten_per_pass": 1,
+  "block_bytes_rewritten_per_pass": 1536,
+  "code_writes_per_pass": 0,
+  "code_bytes_per_pass": 0,
+  "code_writes_before": 17,
+  "code_writes_after": 20,
+  "code_layout": "plan",
+  "code_bytes": 92736
+ },
+ "plan_session_layout": {
+  "code_writes_per_pass": 0,
+  "code_bytes_per_pass": 0,
+  "code_writes_before": 0,
+  "code_writes_after": 0,
+  "code_layout": "session",
+  "code_bytes": 92736
+ },
+ "plan_run": {
+  "passes": 8,
+  "entries_per_pass": 410,
+  "wall_seconds": 2.7154,
+  "wall_per_step": 0.3394,
+  "device_per_step": 0.3047,
+  "outside_per_step": 0.0347,
+  "entry_seconds_per_step": 0.3273,
+  "code_seconds_per_step": 0.0,
+  "by_kernel": {
+   "gemv_linear_e4m3_6144x2048_p3_sx_o3": {
+    "launches": 56,
+    "device_cycles": 10489087,
+    "seconds": 0.09362
+   },
+   "gemv_linear_e4m3_2048x6144_p3_sx_o3": {
+    "launches": 28,
+    "device_cycles": 6267636,
+    "seconds": 0.05501
+   },
+   "gemv_linear_bf16_152064x2048_p3_sx_o3": {
+    "launches": 1,
+    "device_cycles": 6169661,
+    "seconds": 0.05151
+   },
+   "gemv_attention_h16x8_d128_t64_p3_e0x10c6f7a0b5ed8dpm20": {
+    "launches": 28,
+    "device_cycles": 4593594,
+    "seconds": 0.03968
+   },
+   "gemv_linear_e4m3_2048x2048_p3_sx_o3": {
+    "launches": 56,
+    "device_cycles": 4378320,
+    "seconds": 0.0433
+   },
+   "gemv_linear_e4m3_1024x2048_p3_sx_o3": {
+    "launches": 56,
+    "device_cycles": 3073037,
+    "seconds": 0.02776
+   },
+   "triton_red_fused__to_copy_argmax_0": {
+    "launches": 1,
+    "device_cycles": 741184,
+    "seconds": 0.00632
+   },
+   "gemv_rms_norm_w2048_e0x10c6f7a0b5ed8dpm20": {
+    "launches": 57,
+    "device_cycles": 347616,
+    "seconds": 0.00384
+   },
+   "triton_poi_fused_linear_mul_silu_4": {
+    "launches": 28,
+    "device_cycles": 338645,
+    "seconds": 0.00329
+   },
+   "triton_poi_fused_add_5": {
+    "launches": 55,
+    "device_cycles": 123617,
+    "seconds": 0.00195
+   },
+   "triton_poi_fused__to_copy_attention_cat_select_slice_2": {
+    "launches": 10,
+    "device_cycles": 11898,
+    "seconds": 0.00026
+   },
+   "triton_poi_fused__to_copy_expand_mul_select_slice_unsqueeze_0": {
+    "launches": 1,
+    "device_cycles": 11374,
+    "seconds": 0.00017
+   },
+   "triton_poi_fused_add_copy__7": {
+    "launches": 28,
+    "device_cycles": 5954,
+    "seconds": 0.00046
+   },
+   "triton_poi_fused_add_embedding_3": {
+    "launches": 1,
+    "device_cycles": 3782,
+    "seconds": 5e-05
+   },
+   "triton_poi_fused_embedding_rms_norm_1": {
+    "launches": 1,
+    "device_cycles": 2692,
+    "seconds": 4e-05
+   },
+   "triton_poi_fused__to_copy_attention_cat_select_slice_6": {
+    "launches": 2,
+    "device_cycles": 2017,
+    "seconds": 5e-05
+   },
+   "decode_feedback_p4x8": {
+    "launches": 1,
+    "device_cycles": 597,
+    "seconds": 2e-05
+   }
+  }
+ },
+ "ordinary_steps": [
+  {
+   "wall": 42.3302,
+   "device": 0.3236,
+   "launches": 437
+  },
+  {
+   "wall": 0.8979,
+   "device": 0.3062,
+   "launches": 409
+  }
+ ],
+ "tokens": [
+  59604,
+  151645,
+  198,
+  151643,
+  151644,
+  151645,
+  198,
+  3838,
+  374,
+  279,
+  6722,
+  315
+ ],
+ "text": "Paris<|im_end|>\n<|endoftext|><|im_start|><|im_end|>\nWhat is the capital of"
+}

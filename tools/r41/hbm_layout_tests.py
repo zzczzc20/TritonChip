@@ -11,20 +11,21 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'python'))
-from tnca.hbm_layout import StripedHBMLayout, STRIPED_BYTES, STRIPED_SIGNATURE
+from tnca.hbm_layout import (StripedHBMLayout, STRIPED_BYTES, STRIPED_SIGNATURE,
+                             signature_pc_bits, striped_signature)
 from tnca.backends import multicore_mmio as mmio, u50
 from tnca.errors import ArgumentError, DependencyFailed, DeviceLost
 
 
-def oracle(offset):
+def oracle(offset, pc_bits=28):
     page, byte = divmod(offset, 4096)
     local_page, pc = divmod(page, 32)
-    return pc * (1 << 28) + local_page * 4096 + byte
+    return pc * (1 << pc_bits) + local_page * 4096 + byte
 
 
-def topology():
-    return dict(physical_banks=[dict(pc=i, base=i << 28, size=1 << 28, used=True,
-                allocated_base=i << 28, allocated_size=1 << 28) for i in range(32)])
+def topology(pc_bits=28):
+    return dict(physical_banks=[dict(pc=i, base=i << pc_bits, size=1 << pc_bits, used=True,
+                allocated_base=i << pc_bits, allocated_size=1 << pc_bits) for i in range(32)])
 
 
 class Accessor:
@@ -99,9 +100,9 @@ class LayoutTests(unittest.TestCase):
                 layout.read(accessor, start, size)
         self.assertEqual(accessor.calls, [])
 
-    def open_link(self, accessor, *, size=STRIPED_BYTES, mapping=None):
+    def open_link(self, accessor, *, size=STRIPED_BYTES, mapping=None, group=STRIPED_BYTES):
         link = mmio.MulticoreXDMALink(xclbin='fixture', accessor=accessor)
-        bank = dict(index=32, used=True, size=STRIPED_BYTES)
+        bank = dict(index=32, used=True, size=group)
         with patch.object(mmio, '_xclbin_bank', return_value=bank), \
              patch.object(u50, '_xclbin_bank', return_value=bank), \
              patch.object(u50, '_xclbin_hbm_allocation', return_value=mapping or topology()):
@@ -168,23 +169,75 @@ class LayoutTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(DependencyFailed):
                 self.open_link(Accessor(), mapping=mapping)
 
+    def test_other_channel_size_layout_and_signature(self):
+        # A card with 512 MiB channels (U55C): the same 8 GiB window, each channel's lower half.
+        layout_class = StripedHBMLayout.for_pc_bits(29)
+        self.assertIs(StripedHBMLayout.for_pc_bits(28), StripedHBMLayout)
+        self.assertEqual((layout_class.extent(), StripedHBMLayout.extent()), (1 << 34, 1 << 33))
+        self.assertEqual(signature_pc_bits(STRIPED_SIGNATURE), 28)
+        self.assertEqual(striped_signature(29), 0x523431531D020C05)
+        self.assertEqual(signature_pc_bits(striped_signature(29)), 29)
+        for bad in (0, STRIPED_SIGNATURE ^ 1, striped_signature(29) ^ (1 << 40), 0x523431531C020C05):
+            with self.assertRaises(ValueError):
+                signature_pc_bits(bad)
+        randomizer = random.Random(0x55C)
+        offsets = [0, 4095, 4096, (1 << 17)-1, 1 << 17, STRIPED_BYTES-1]
+        offsets += [randomizer.randrange(STRIPED_BYTES) for _ in range(2000)]
+        for offset in offsets:
+            actual = layout_class.physical(offset)
+            self.assertEqual(actual, oracle(offset, 29))
+            self.assertEqual(layout_class.logical(actual), offset)
+            self.assertLess(actual & ((1 << 29)-1), 1 << 28)
+        self.assertEqual({layout_class.physical(pc*4096) >> 29 for pc in range(32)}, set(range(32)))
+        with self.assertRaises(ValueError):
+            layout_class.logical(1 << 28)                    # the unused upper half of channel 0
+        for start, size in [(0, 1), (8190, 9325), ((1 << 32)-37, 170003), (STRIPED_BYTES-9000, 9000)]:
+            ranges = layout_class.pc_ranges(start, size)
+            self.assertEqual(sum(n for _, _, n in ranges), size)
+            for pc, physical, n in ranges:
+                self.assertEqual(physical >> 29, pc)
+                self.assertEqual(layout_class.logical(physical) >> 12 & 31, pc)
+
+    def test_other_channel_size_link(self):
+        accessor = Accessor(signature=striped_signature(29))
+        link = self.open_link(accessor, mapping=topology(29), group=1 << 34)
+        self.assertEqual(accessor.allocations, [(1 << 34, 32)])
+        self.assertEqual(link.hbm_allocation['exposed_bytes'], STRIPED_BYTES)
+        self.assertEqual(link.hbm_allocation['allocated_bytes'], 1 << 34)
+        self.assertEqual(link.hbm_allocation['pc_bits'], 29)
+        self.assertEqual(link.hbm_allocation['layout'], 'pc32-page4k-ch29-v2')
+        payload = bytes(range(256))*37
+        link.hbm_write(8190, payload)
+        self.assertEqual(link.hbm_read(8190, len(payload)), payload)
+        self.assertIn(('write', oracle(8190, 29), 2), accessor.calls)
+        # The image and the card must agree on the channel size, either way round.
+        for signature, mapping, group in [(STRIPED_SIGNATURE, topology(29), 1 << 34),
+                                          (striped_signature(29), topology(28), 1 << 33)]:
+            accessor = Accessor(signature=signature)
+            with self.assertRaises(ArgumentError):
+                self.open_link(accessor, mapping=mapping, group=group)
+            self.assertEqual(accessor.allocations, [])
+        with self.assertRaises(DependencyFailed):         # right size, channels not where the layout puts them
+            self.open_link(Accessor(signature=striped_signature(29)), mapping=topology(28), group=1 << 34)
+
     def test_rtl_adapter_and_readonly_capability(self):
         offsets = {0, 64, STRIPED_BYTES-64, (1 << 32)-64, 1 << 32}
         for pc in range(32):
             offsets.update([pc*4096, pc*4096+4032, (pc+32)*4096])
         offsets = sorted(offsets)
         with tempfile.TemporaryDirectory(prefix='tnca-hbm-layout-') as temp:
-            vectors = Path(temp)/'vectors.hex'
-            vectors.write_text(''.join(f'{offset:016x}{oracle(offset):016x}\n' for offset in offsets))
-            for bad in range(3):
-                binary = str(Path(temp)/'layout.vvp')
-                subprocess.run(['iverilog', '-g2012', '-s', 'tb_hbm_stripe',
-                    f'-Ptb_hbm_stripe.BAD_WINDOW={bad}', '-o', binary,
-                    'rtl/fpga/tnca_line_axi.v', 'tb/fpga/tb_hbm_stripe.v'], cwd=ROOT, check=True, timeout=60)
-                subprocess.run(['vvp', binary, f'+vectors={vectors}', f'+count={len(offsets)}'],
-                               cwd=ROOT, check=True, timeout=60)
+            for striped, pc_bits in ((1, 28), (29, 29)):
+                vectors = Path(temp)/f'vectors{pc_bits}.hex'
+                vectors.write_text(''.join(f'{offset:016x}{oracle(offset, pc_bits):016x}\n' for offset in offsets))
+                for bad in range(3):
+                    binary = str(Path(temp)/'layout.vvp')
+                    subprocess.run(['iverilog', '-g2012', '-s', 'tb_hbm_stripe',
+                        f'-Ptb_hbm_stripe.BAD_WINDOW={bad}', f'-Ptb_hbm_stripe.STRIPED={striped}', '-o', binary,
+                        'rtl/fpga/tnca_line_axi.v', 'tb/fpga/tb_hbm_stripe.v'], cwd=ROOT, check=True, timeout=60)
+                    subprocess.run(['vvp', binary, f'+vectors={vectors}', f'+count={len(offsets)}'],
+                                   cwd=ROOT, check=True, timeout=60)
             for enabled in (0, 1):
-                for striped in (0, 1):
+                for striped in (0, 1, 29):
                     binary = str(Path(temp)/'mmio.vvp')
                     subprocess.run(['iverilog', '-g2012', '-s', 'tb_mmio_memory_controls',
                         f'-Ptb_mmio_memory_controls.ENABLE={enabled}',

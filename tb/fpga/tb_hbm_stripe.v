@@ -2,7 +2,7 @@
 // The host test generates independent page/PC oracle vectors. Real line
 // requests traverse the adapter; the AXI address is returned as read data.
 module tb_hbm_stripe;
- parameter BAD_WINDOW=0;
+ parameter BAD_WINDOW=0,STRIPED=1;
  reg clk=0,rst_n=0;always #5 clk=~clk;
  reg valid=0;wire ready,arvalid,rready,rsp_valid,fault,idle;
  reg [63:0] address=0;wire [63:0] araddr;
@@ -10,7 +10,7 @@ module tb_hbm_stripe;
  wire [511:0] rsp_data;wire [63:0] rd_lines;
  reg [127:0] vectors[0:255];reg [1023:0] path;
  integer count,i;
- tnca_line_axi #(.DATA_W(512),.OUT_N(8),.HBM_STRIPED(1)) dut(
+ tnca_line_axi #(.DATA_W(512),.OUT_N(8),.HBM_STRIPED(STRIPED)) dut(
   .clk(clk),.rst_n(rst_n),.admission_limit(8'd0),.req_valid(valid),.req_ready(ready),.req_addr(address),
   .req_we(1'b0),.req_wdata(512'd0),.req_tag(3'd0),.req_src(2'd0),
   .rsp_valid(rsp_valid),.rsp_rdata(rsp_data),.rsp_tag(),.rsp_src(),

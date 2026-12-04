@@ -102,7 +102,7 @@
 
 set -u
 
-# The card: TNCA_BOARD=u50 (default) or u280, from flow/fpga/boards.sh.
+# The card: TNCA_BOARD=u50 (default), u280 or u55c, from flow/fpga/boards.sh.
 . "$(dirname "$0")/boards.sh"
 
 XRT=${XRT_BIN:-/opt/xilinx/xrt/bin}
@@ -197,14 +197,15 @@ check_device() {
 # Gate 5: nobody else is programming.
 #
 # Matched on the whole command line, machine-wide. pgrep never matches itself,
-# and nothing in this script's own command line contains "xbutil", so it
+# and nothing in this script's own command line contains "xbutil" (or
+# "xrt-smi", the name XRT 2.18 gives the same tool), so it
 # cannot find us -- which is the failure mode that a pkill -f style check
 # walks into, by matching its own caller and killing it.
 #------------------------------------------------------------------------------
 check_no_other_programmer() {
     say
     say "other loaders"
-    hits=$(pgrep -a -f '(xbutil|xbmgmt).*program' 2>/dev/null || true)
+    hits=$(pgrep -a -f '(xbutil|xbmgmt|xrt-smi).*program' 2>/dev/null || true)
     if [ -z "$hits" ]; then
         ok "no other program/load running"
     else
@@ -260,7 +261,7 @@ hbm_sensor_state() {
 #------------------------------------------------------------------------------
 # reading <label> <report>: the number on the row of an `xbutil examine -r
 # thermal` report whose label is exactly <label>, or nothing. XRT lays that
-# report out two ways, and both have been read off a card:
+# report out three ways, and both have been read off a card:
 #
 #   FPGA                  : 45 C        "label : value C" (the U50 host)
 #
@@ -268,14 +269,19 @@ hbm_sensor_state() {
 #   FPGA           32
 #   FPGA HBM       27
 #
+#   |Temperature    ||Celcius  |        a ruled table (the U55C host, XRT 2.18)
+#   |FPGA           ||31       |
+#   |FPGA HBM       ||26       |
+#
 # The label has to match whole -- "FPGA" is not the "FPGA HBM" row -- and the
 # rest of the row has to be a number and nothing else, so a row this does not
 # understand gives nothing, which every caller treats as "not a reading".
 reading() {
     awk -v want="$1" '
-        { row = $0; sub(/^[[:space:]]+/, "", row) }
+        { row = $0; sub(/^[[:space:]]+/, "", row); sub(/^\|/, "", row) }
         index(row, want) == 1 {
             rest = substr(row, length(want) + 1)
+            if (sub(/^[[:space:]]*\|\|/, " ", rest)) sub(/\|[[:space:]]*$/, "", rest)
             if (rest !~ /^[[:space:]]+(:[[:space:]]*)?[0-9]+([[:space:]]*C)?[[:space:]]*$/) next
             gsub(/[^0-9]/, "", rest); print rest; exit
         }' "$2"

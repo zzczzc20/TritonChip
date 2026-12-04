@@ -26,9 +26,9 @@ module tb_mmio_memory_controls;
  initial begin
   repeat(3)@(negedge clk);rst_n=1;
   check(9'hb8,(64'h20<<32)|64'd18|(ENABLE?64'd32:0)|(HBM_STRIPED?64'd64:0));
-  check(9'h120,HBM_STRIPED?64'h5234315300010c05:0);
+  check(9'h120,HBM_STRIPED>1?(64'h5234315300020c05|((64'd0+HBM_STRIPED)<<24)):HBM_STRIPED?64'h5234315300010c05:0);
   write(9'h120,64'hdeadbeef);
-  check(9'h120,HBM_STRIPED?64'h5234315300010c05:0);
+  check(9'h120,HBM_STRIPED>1?(64'h5234315300020c05|((64'd0+HBM_STRIPED)<<24)):HBM_STRIPED?64'h5234315300010c05:0);
   check(9'h118,ENABLE?64'h5234304d00010308:0);
   check(9'h110,ENABLE?64'h308:0);
   if(!ENABLE)begin

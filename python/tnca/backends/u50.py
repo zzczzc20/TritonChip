@@ -1258,6 +1258,21 @@ def _xrt_library():
                    'write(offset, value), or use the fpga-u50-sim binding '
                    'to drive the same registers on the RTL') from e
 
+    # XRT 2.18 (2024.2, the U55C host) exports xclRegRead and xclRegWrite and
+    # none of the other calls declared below. xrt_compat.cpp gives all of them
+    # on XRT's native API, built on this host, under the same names.
+    from . import xrt_compat
+    if xrt_compat.wanted(lib):
+        try:
+            lib = xrt_compat.library(root)
+        except OSError as e:
+            raise DependencyFailed(
+                'this XRT has no shim-level API and the native replacement '
+                'did not build',
+                detail={'path': path, 'error': str(e), 'xrt': _xrt_version()},
+                remedy='xrt_compat.cpp needs g++ and XRT\'s headers '
+                       '(<XILINX_XRT>/include) on this host') from e
+
     c = ctypes
     # xuid_t is `unsigned char[16]` (xclbin.h), and as a parameter that is a
     # pointer to its first byte.
@@ -1448,6 +1463,19 @@ class _XRTRegisters:
         self._lib = lib
         self._handle = handle
         self._fastio = False
+
+        # XRT's native API (xrt_compat) takes the IP's layout from the image
+        # file; the shim asks the driver and has no such call.
+        register = getattr(lib, 'register_xclbin', None)
+        if register is not None:
+            rc = register(handle, os.fsencode(self.xclbin))
+            if rc != 0:
+                self._close_everything()
+                raise DependencyFailed(
+                    f'XRT would not take {self.xclbin} as the description of '
+                    f'the loaded image (returned {rc})',
+                    detail={'xclbin': self.xclbin, 'rc': rc, 'error': lib.last_error(),
+                            'medium': self._what})
 
         ip = lib.xclIPName2Index(handle, self.ip_name.encode())
         if ip < 0:

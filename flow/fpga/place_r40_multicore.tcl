@@ -1,4 +1,5 @@
-# PLACE_DESIGN.TCL.PRE for the three-tile U280 platform binding.
+# PLACE_DESIGN.TCL.PRE for the three-tile platform binding on a three-SLR card
+# (U280, U55C). Every rule names an SLR, none a device coordinate.
 # Logical RTL stays platform independent. This binding requires two stages.
 # A missing hierarchy is fatal; do not silently produce a single-SLR image.
 # The vendor pre-hook inherits the immutable image config from the launcher.

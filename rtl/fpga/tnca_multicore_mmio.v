@@ -92,7 +92,9 @@ module tnca_multicore_mmio #(
                   (HBM_STRIPED!=0 ? 64'd64 : 64'd0);
    // R_AXI_STAT 63:32 is LOCAL_LIMIT in 4 KiB pages, as in v1.
    9'h110:if(MEMORY_CONTROLS)reg_rdata={48'd0,memory_active_ports,memory_outstanding};
-   9'h120:if(HBM_STRIPED)reg_rdata=64'h5234315300010c05;
+   // The striped layout's signature: "R41S", then version 1 (32 channels of 256 MiB, 4 KiB pages) or, for
+   // HBM_STRIPED n > 1, version 2 with n (log2 of a channel's bytes) in bits 31:24.
+   9'h120:if(HBM_STRIPED)reg_rdata=HBM_STRIPED>1 ? (64'h5234315300020c05 | ((64'd0+HBM_STRIPED)<<24)) : 64'h5234315300010c05;
    9'h118:if(MEMORY_CONTROLS)reg_rdata=64'h5234304d00010000 | (PORTS<<8) | AXI_OUT_N;
    8'he0:reg_rdata=1;8'he8:reg_rdata=launch_start;
    8'hf0:reg_rdata=launch_end;8'hf8:reg_rdata=launch_sequence;

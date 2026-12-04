@@ -20,12 +20,18 @@ for setup in /tools/Xilinx/Vivado/2023.2/settings64.sh \
 done
 set -u
 export TNCA_IMAGE_CONFIG="$R40_IMAGE_CONFIG"
-export TNCA_BOARD=u280 VPP_JOBS=2
+# The card and the link's parallelism: the U280 and two jobs (a 31 GB host)
+# unless the caller names another card (u55c) or a larger host.
+export TNCA_BOARD=${TNCA_BOARD:-u280} VPP_JOBS=${VPP_JOBS:-2}
+read -r BOARD_PART TNCA_HBM_PC_BITS < <(TNCA_KERNEL_VARIANT=multicore-hbm bash -c '. flow/fpga/boards.sh && echo "$BOARD_PART $BOARD_HBM_PC_BITS"')
+[ -n "$BOARD_PART" ] && [ -n "$TNCA_HBM_PC_BITS" ] || { echo 'board part or HBM channel size unknown' >&2; exit 2; }
+# The striped HBM layout of the image is built for this card's channel size.
+export TNCA_HBM_PC_BITS
 # Preserve the prior placement strategy; the hypothesis concerns RTL/geometry.
 # R42 joint2: R42_LINK_EXTRA, when set, replaces the default (more implementation directives for a faster request); unset keeps the line above's value exactly.
 export LINK_EXTRA="${R42_LINK_EXTRA:---vivado.prop run.impl_1.STEPS.PLACE_DESIGN.ARGS.DIRECTIVE=SSI_SpreadSLLs}"
 date -u +%FT%TZ > "$R40_ATTEMPT_ROOT/build/package.started_utc"
-vivado -mode batch -source flow/fpga/package_xo.tcl -tclargs "$R40_SOURCE_ROOT" "$R40_ATTEMPT_ROOT/xo" xcu280-fsvh2892-2L-e multicore-hbm > "$R40_ATTEMPT_ROOT/build/package.log" 2>&1
+vivado -mode batch -source flow/fpga/package_xo.tcl -tclargs "$R40_SOURCE_ROOT" "$R40_ATTEMPT_ROOT/xo" "$BOARD_PART" multicore-hbm > "$R40_ATTEMPT_ROOT/build/package.log" 2>&1
 sha256sum "$R40_ATTEMPT_ROOT/xo/tnca_u50.xo" > "$R40_ATTEMPT_ROOT/build/xo.sha256"
 date -u +%FT%TZ > "$R40_ATTEMPT_ROOT/build/link.started_utc"
 bash flow/fpga/link.sh "$R40_ATTEMPT_ROOT/xo" > "$R40_ATTEMPT_ROOT/build/link.stdout" 2>&1

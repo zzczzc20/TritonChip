@@ -1229,6 +1229,13 @@ kernel clock good for 101.9 MHz). Every phase checksum agrees between the hosts,
 byte-identical after the 200-byte header that carries the build time: the hosts differ in hours, not in result.
 Congestion was estimated at level 6 before rip-up; SLR0 and SLR1 are both above 95 % of their CLBs.
 
+### Getting the image to the card
+
+The card host can open connections to the link hosts but not the other way round, and an upload through the lab's
+VPN runs at about 16 KB/s: the first image took about 40 minutes, compressed. Since 2026-12-05 the card host pulls
+the image from a link host's outbox with a key that can do nothing else (`flow/fpga/u55c/`, README there): 79.9 MB
+in 15.0 s and 16.6 s, sha256 as on the link host.
+
 ### On the card
 
 Card `0000:5a:00.1` (it held no image), loaded by `program.sh` with every gate passing, clock counter 100

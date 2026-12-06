@@ -132,6 +132,8 @@ Round 4 is R42's link-2 image on the U280 at 135 MHz.
 - Records: [`evidence/r42/u55c/`](evidence/r42/u55c/). `plan_x86-plan1.tgz` is the U55C whole-model run,
   `u280_plan2_plan_decode.json` the U280 one, `records.tgz` the kernel and ArchBench runs on the U55C, `kit.tgz` the
   card-side scripts.
+- Getting a U55C image from a link host to the card (79.9 MB in 15-17 s instead of about 40 min):
+  [`flow/fpga/u55c/`](flow/fpga/u55c/README.md).
 - The command of the whole-model run on either card: `tools/models/plan_decode.py --model vl --new-tokens 12
   --prefill-chunk 16` with `TNCA_GEMV=1`, `TNCA_GEMV_STREAM=1`, `TNCA_GEMV_OUTLETS=3`, profile
   `core-vrf-sync-v5-x8-g2c4-dp`, session profile `core-r42-stream`, three cores.

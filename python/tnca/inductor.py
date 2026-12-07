@@ -22,9 +22,16 @@ this module sets, each through an upstream extension point:
     (compiler_overview.md sec 12). A smaller block is only more programs --
     Inductor's kernels mask by xnumel/rnumel -- so this is the small-shape
     limit of doc/r38_pytorch_p1plus.md, not a numerical trade.
-  * `triton.persistent_reductions = False`: a persistent reduction needs one
-    block to span the whole reduced dimension, which the cap forbids; the
-    looped form Inductor also generates has no such requirement.
+  * Persistent reductions only where one block can span the row
+    (`TNCA_PERSISTENT_REDUCTION`, default PERSISTENT_REDUCTION_MAX = 64
+    elements, never more than the reduction block; 0 turns it off): a
+    reduction over a power-of-two extent of at least 16 and at most that
+    many elements, of sums, maxima and minima, is one row per program in
+    one block of up to four registers -- the row is loaded once and every
+    pass runs from registers (`_persistent_reduction`, the single
+    `get_persistent_configs` candidate of TNCAReductionHeuristic). Every
+    other reduction keeps the looped form Inductor also generates, which
+    has no such requirement.
   * GEMM through Inductor's Triton mm template, never through the ATen
     extern kernel (that would run on the host): `max_autotune_gemm` with
     `max_autotune_gemm_backends = "TRITON"`, and a template heuristic for
@@ -84,6 +91,11 @@ TILED_POINTWISE_BLOCK = 1024
 # width falls back to 16 (_install_block_fallback). A short row keeps a
 # narrower block (_reduction_block).
 REDUCTION_BLOCK = 64
+# A reduction whose reduced extent is at most this many elements is a PERSISTENT reduction (TNCA_PERSISTENT_REDUCTION; 0 turns
+# it off): one program loads its whole row once into R0_BLOCK = the extent rounded up to a power of two (a block of up to
+# four registers, tnca_cc/register_blocks.py) and does every pass from registers, where the looped form reads the row once per
+# pass (a layer norm's three) in 16-lane iterations that each wait out a load, a conversion and an add (R42-tiny).
+PERSISTENT_REDUCTION_MAX = 64
 # Mode 3 (streamed tensor-engine tiles) amortises a program's descriptor setup
 # and its pipeline fill and drain over a longer block.
 TILED_STREAM_BLOCK = 8192
@@ -224,6 +236,18 @@ def _register(cap, reduction_rows=1, gemm_tile=(16,16,16)):
                      else max(cap, _reduction_block(kwargs.get('size_hints'))))
             return _with_fallback(super().get_configs(**kwargs), lanes, rows=reduction_rows)
 
+        def get_persistent_configs(self, *, size_hints, reduction_hint=False, inductor_meta, triton_meta):
+            # One row per program and the whole row in one block: the single candidate of a persistent kernel.
+            from torch._inductor.runtime.runtime_utils import next_power_of_2
+            from torch._inductor.runtime.triton_heuristics import get_total_reduction_numel, triton_config_reduction
+            rblock = max(STAGE1_MAX_BLOCK, next_power_of_2(get_total_reduction_numel(size_hints)))
+            configs = [triton_config_reduction(size_hints, 1, rblock, num_stages=1, num_warps=1)]
+            for c in configs:                # a persistent kernel's reduction block is fixed in its source, not an argument
+                for name in size_hints:
+                    if name.startswith('r'):
+                        c.kwargs.pop(f'{name.upper()}BLOCK', None)
+            return configs
+
     import torch._inductor.heuristics.template.triton as tt
     from torch._inductor.heuristics.registry import register_template_heuristic
     from torch._inductor.kernel.mm import mm_template
@@ -360,7 +384,43 @@ def _choices_class():
                 templates = _without_decompose_k(templates)
             return super().get_template_configs(kernel_inputs, templates, op_name, kwarg_overrides)
 
+        def should_use_persistent_reduction(self, features, cooperative_reduction):
+            from torch._inductor.virtualized import V
+            if V.graph.get_current_device_or_throw().type not in TNCA_DEVICE_TYPES:
+                return super().should_use_persistent_reduction(features, cooperative_reduction)
+            return _persistent_reduction(features, cooperative_reduction)
+
     return TNCAChoices
+
+
+# Reductions a whole-row block lowers: the others (argmax / argmin fold a value with its index, scans and sorts have no wide
+# lowering, a Welford combine is several accumulators) keep the looped form and its 16 lanes (_install_narrow_blocks).
+_PERSISTENT_REDUCTIONS = frozenset({'sum', 'max', 'min'})
+
+
+def _persistent_reduction(features, cooperative_reduction):
+    """Whether a TNCA reduction kernel holds its whole row in one block (see PERSISTENT_REDUCTION_MAX)."""
+    from torch._inductor import ir
+    from torch._inductor.virtualized import V
+    limit = _PERSISTENT_MAX[0]
+    if not limit or cooperative_reduction or not features.is_reduction():
+        return False
+    if features.contains_op('scan') or features.contains_op('sort'):
+        return False
+    kinds = set()
+    for node in features.reduction_nodes():
+        data = getattr(getattr(node, 'node', None), 'data', None)
+        if not isinstance(data, ir.Reduction):
+            return False
+        kinds.add(data.reduction_type)
+    if not kinds or not kinds <= _PERSISTENT_REDUCTIONS:
+        return False
+    if not V.graph.sizevars.statically_known_leq(features.reduction_numel, limit):
+        return False
+    # The block is the row: a power-of-two extent leaves no lane masked off. (A 37-element row in a 64-lane block ran
+    # 19 % slower than its three-iteration loop on the stand-in: the masks and the fourth register are not free.)
+    extent = int(V.graph.sizevars.optimization_hint(features.reduction_numel))
+    return extent >= STAGE1_MAX_BLOCK and extent & (extent - 1) == 0
 
 
 def _without_decompose_k(templates):
@@ -418,6 +478,7 @@ def _install_unsplit_scan():
 _NO_X_DIM = [False]
 _BLOCK_CAP = [STAGE1_MAX_BLOCK]
 _REDUCTION_BLOCK = [STAGE1_MAX_BLOCK]   # set by configure() from TNCA_REDUCTION_BLOCK
+_PERSISTENT_MAX = [0]  # set by configure() from TNCA_PERSISTENT_REDUCTION
 _POINTWISE_CAP = [0]   # 0: the block cap; set by configure() from TNCA_TILED_POINTWISE
 _STREAM = [False]      # TNCA_TILED_POINTWISE=3
 _MID_BLOCK = [0]       # lanes of the candidate between a tiled block and 16 (TNCA_POINTWISE_MID)
@@ -725,6 +786,12 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     if reduction_block not in (16, 32, 64, 128):
         raise ValueError('TNCA_REDUCTION_BLOCK must be 16, 32, 64 or 128')
     _REDUCTION_BLOCK[0] = reduction_block
+    persistent_max = int(os.environ.get('TNCA_PERSISTENT_REDUCTION', PERSISTENT_REDUCTION_MAX))
+    if persistent_max not in (0, 16, 32, 64, 128):
+        raise ValueError('TNCA_PERSISTENT_REDUCTION must be 0 (off), 16, 32, 64 or 128')
+    # a block over the reduction cap is not built (register_blocks); a row the cap cannot hold stays looped
+    persistent_max = min(persistent_max, reduction_block) if reduction_rows == 1 and no_x_dim else 0
+    _PERSISTENT_MAX[0] = persistent_max
     tiled = int(os.environ.get('TNCA_TILED_POINTWISE', '2'))
     if tiled not in (0, 1, 2, 3):
         raise ValueError('TNCA_TILED_POINTWISE must be 0, 1, 2 or 3')
@@ -747,7 +814,9 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     config.cpu_backend = 'cpp' if native else 'triton'
     if tensor_descriptors:
         _enable_tensor_descriptors(config)
-    config.triton.persistent_reductions = False
+    # Off for every kernel the choices class above does not decide: it answers for TNCA device types itself
+    # (_persistent_reduction), a row that the reduction block can hold, one row per program.
+    config.triton.persistent_reductions = bool(persistent_max)
     # Mix-order split reductions (a reduction over a non-innermost axis
     # fused with its transpose) fail in Inductor's lowering for the tnca
     # device -- x.sum(0), x.t().sum(-1) -- while the ordinary reduction
@@ -779,7 +848,7 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
             cache_identity = configure_persistent_cache(dict(max_block=max_block,
                 tensor_descriptors=bool(tensor_descriptors), no_x_dim=bool(no_x_dim),
                 reduction_rows=reduction_rows, gemm_tile=gemm_tile, sdpa_mode=sdpa_mode,
-                reduction_block=reduction_block, gemm_auto=_GEMM_AUTO[0]))
+                reduction_block=reduction_block, gemm_auto=_GEMM_AUTO[0], persistent_max=persistent_max))
         except OSError as error:
             # An incomplete installed package or unwritable cache must not
             # silently reuse stale code or stop ordinary compilation.

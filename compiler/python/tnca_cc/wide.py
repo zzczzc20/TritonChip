@@ -694,6 +694,12 @@ def _track_form(imp, name, operands, dst, shape, count):
         sdims, _ = _parse_type(str(operands[0].get_type()))
         if sdims == shape:
             f = _form(imp, operands[0])
+        elif name == 'tt.broadcast' and sdims == 1:
+            # One element to every lane (an embedding row's offset, `64 * token` of a [1] block): lane-invariant
+            # stays lane-invariant. Without this the broadcast was built lane by lane, and every sum with a
+            # contiguous lane term after it (the row's columns) was a loop of sixteen 64-bit scalar additions.
+            f = _form(imp, operands[0])
+            f = f if f is not None and f[1] is None else None
     if f is not None:
         if not hasattr(imp, '_wide_form'):
             imp._wide_form = {}

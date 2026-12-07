@@ -50,3 +50,27 @@ E. Largest single launches of the tiny tier (board, R42): the two `tem_convoluti
 ## Next
 - the baseline run of the unchanged head is still running (2 jobs, started 17:47 HKT); the probe build and the empty-kernel ladder start when it ends (job limit).
 - tools written: `tiny_probe.v` (R-stage issue / hold / bubble per cycle, from the xfer worker's probe idea), `tiny_mkprobe.sh`, `tiny_pt.sh`, `tiny_trace.py` (per-instruction attribution), `floor_bench.py` (micro-kernel ladder for the launch floor).
+
+## 2026-12-07 ~11:00 HKT-evening (18:25 HKT) -- stand-in measurements: floor, where the cycles go, first two mechanisms (domain: sim = single-core RTL stand-in, profile core-vrf-sync-v5-x8-g2c4-dp, default knobs)
+
+The head baseline run was stopped after two points (llama_decode 177,017 and gpt2_block 173,811 cycles, both identical to the round-3 run `int3_tiny.jsonl`) to free the two job slots for diagnostics; every head probe
+run since (add 825, silu 1462, layernorm 2043, softmax fp32 1340 / fp16 2465, matmul 1007, gelu 1972, rmsnorm 1406, transpose 2268, bmm 1864, cumsum 1075, embedding 4248; 13 of 13 points) reproduced the `int3` number
+exactly, so the unchanged head = `int3_tiny.jsonl` for the stand-in (RTL deterministic). Points the candidate does not change are not re-run (code identity by hex hash, `tools/r42/tiny/kernel_hashes.py`).
+
+1. Launch floor (stand-in, `tools/r42/tiny/floor_bench.py`, micro-kernels through AOT, one program per launch): empty kernel 22 cycles; 1 vector load + 1 store 62; 2 loads + 2 stores 84; load, load, add, store 79.
+   The floor is 22 cycles per launch on the stand-in and at most 200 on the board (smallest board launch in the 113 points; a 1-program kernel of ~90 instructions), i.e. 0.6-4 % of a single-kernel tiny point.
+2. Where a tiny kernel's cycles go (per-instruction attribution, `tiny_probe.v` + `tiny_trace.py`, R-stage issue / hold / bubble per cycle):
+   - op.add fp32 n256: 828 cycles, 328 instruction issues, 468 cycles held for the load/store unit (57 %). The core's LSU has one access in flight; a 64-byte vector access costs about 18 cycles, a scalar `s.ld.d` 11-16.
+     Four contexts each load three kernel-argument pointers before their first program (12 LSU accesses, ~130 cycles = 16 %), then every program does 4 vector loads + 2 stores. The kernel is LSU-bound; its instruction count is not the limit.
+   - op.layernorm fp16 d64 (4 programs): 2046 cycles, 956 issues, 1005 held: lsu 412, fpu 294 (vf.reduce 42-85 per use, v.rcp.approx 38-63, v.rsqrt.approx 40), vrf 116, rsv 115, hazard 29.
+   - op.matmul fp16 m16 k32 n16 (1 program, 1009 cycles): prologue to the first K step 235 cycles (descriptor build 14 scalar stores and 2 fences ~110, scalar signed-division preamble ~50, three 4-word `.li` chains ~24),
+     K loop 560 (transfer-engine waits 235, `mb.wait`), epilogue 210 (16 x `a.vread` + convert + 16 row stores, 7-8 LSU cycles each).
+   - Stand-in vs board on the same kernels (per launch of the round-4 records vs `int3` per launch, same names and grids): single-program or one-per-core kernels run 0.7-1.6x of the stand-in time on the board
+     (matmul fp16 1.48, softmax fp32 1.56, layernorm 1.10, rmsnorm 1.03, matmul fp32 0.99, cumsum 0.93); kernels with 8+ programs are 0.4-0.7x (three cores). So the instruction-level critical path of a program is at least
+     two thirds of its board time: compile-side cycles of a tiny kernel carry to the board at about 0.65-1.0 of the stand-in change (not measurable here).
+3. Mechanism A, constants in the fewest words (`codegen.const_words`; `.li` stays for O0): stand-in cycles head -> candidate, same numerics (max_rel_err identical to all digits):
+   gelu 1972 -> 1825 (-7.5 %), softmax fp32 1340 -> 1276 (-4.8 %), rmsnorm 1406 -> 1350 (-4.0 %), layernorm 2043 -> 1977 (-3.2 %), silu 1462 -> 1417 (-3.1 %), softmax fp16 2465 -> 2400 (-2.6 %), matmul 1007 -> 993 (-1.4 %), add 825 -> 825.
+4. Mechanism B, division by a compile-time float constant as a multiply by the constant reciprocal (`mathlib.exact_reciprocal`; only when the run-time refined reciprocal is provably that number, bit for bit):
+   layernorm 2043 -> 1683 (-17.6 % with A), rmsnorm 1406 -> 1217 (-13.4 % with A), max_rel_err identical. A first version read the float constant's bit pattern as an integer and gave wrong numerics (error 358 at layernorm: caught by the point's own check, fixed).
+5. Mechanism C in progress: the embedding RMSNorm kernels' 330-instruction lane-wise 64-bit index (finding B above): `wide._track_form` did not carry a one-element form through `tt.broadcast`, so the existing uniform + contiguous path (`_rebase`) never saw it. Three-line change written, not yet measured.
+6. Reduction block policy experiment prepared (REDUCTION_MIN_BLOCKS 4 -> 1 or 2: a short row runs as one wide block instead of 4 dependent 16-lane iterations): not yet run.

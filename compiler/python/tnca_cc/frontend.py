@@ -5948,6 +5948,28 @@ class TTIRImporter:
                               source='python/tnca/triton_backend/libdevice.py')
         self._math(op, fname)
 
+    def _constant_reciprocal(self, op):
+        """RN32(1/c) when the divisor of this f32 division is a compile-time constant c whose
+        refined reciprocal (mathlib.rcp) is provably that number (mathlib.exact_reciprocal), else None.
+
+        Under the default lowering (the faithful quotient a * rcp(c)) the result is bit-identical to
+        the run-time sequence. Under IEEE division (`ieee_div`, large tiles) the correction step
+        stays and only the reciprocal is the constant.
+        """
+        did = op.get_operand(1).id()
+        pending = self._pending_const.get(did)
+        if pending is None or pending[0] not in ('vector', 'tile') or pending[2] != 'f32':
+            return None
+        if os.environ.get('TNCA_CONST_RCP', '1') == '0':
+            return None
+        c = self._const.get(did)
+        if isinstance(c, bool) or not isinstance(c, (int, float)):
+            return None
+        if isinstance(c, int):
+            # A float constant is held as the bits the hardware will hold (_literal_value).
+            c = struct.unpack('<f', struct.pack('<I', c & 0xFFFFFFFF))[0]
+        return mathlib.exact_reciprocal(c)
+
     def _op_arith_divf(self, op):
         """IEEE division, which the ISA does not have (sec 8.2).
 
@@ -5960,6 +5982,26 @@ class TTIRImporter:
         # the `ieee_div` option asks for it; the default keeps the faithful
         # quotient the frozen kernels were compiled with.
         div = mathlib.div_ieee if (self.large_tiles or self.ieee_div) else mathlib.div
+        rconst = self._constant_reciprocal(op)
+        if rconst is not None:
+            # A compile-time divisor (`tl.sum(x) / 64`, a layer norm's mean and variance): the refined
+            # reciprocal is a number, so the SFU, the Newton step and the NaN test (about fifty cycles of
+            # dependent latency and nine instructions per division) are not run. The same bits.
+            ieee = bool(self.large_tiles or self.ieee_div)
+            if self._is_2d(op):
+                _shape2, elem2 = _parse_type(str(op.get_result(0).get_type()))
+                self._tile_binary(op, lambda xs, e: mathlib.div_with_rcp(
+                    self.b, xs[0], xs[1], self._fconst(rconst, e), ieee=ieee, dtype=e))
+                return
+            _, elem, _bcast = self._float_shape(op)
+            den = self._vec(op.get_operand(1), elem) if ieee else None
+            self._v[op.get_result(0).id()] = mathlib.div_with_rcp(
+                self.b, self._vec(op.get_operand(0), elem), den, self._fconst(rconst, elem), ieee=ieee, dtype=elem)
+            if (self._equal_a_stage_enabled()
+                    and all(self._uniform_lanes(op.get_operand(i))
+                            for i in range(op.get_num_operands()))):
+                self._uniform_vectors.add(op.get_result(0).id())
+            return
         if self._is_2d(op):
             shape2, elem2 = _parse_type(str(op.get_result(0).get_type()))
             divisor = self._tiles.get(op.get_operand(1).id())

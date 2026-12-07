@@ -1,0 +1,3158 @@
+{
+ "domain": "board, round-4 records (ab-int4) vs R41 run-3 records; device-cycles-serial-grid medians; R42 135 MHz, R41 100 MHz",
+ "smallest_launch_cycles_in_ab_int4": 200,
+ "points": 27,
+ "geo_cycles_ratio": 1.578244338529644,
+ "geo_time_ratio": 2.1306298570150193,
+ "median_r42_cycles": 2254,
+ "rows": [
+  {
+   "point": "op.add/tiny/fp32-n256",
+   "family": "add",
+   "launches": 1,
+   "r42_cycles": 580,
+   "r41_cycles": 781,
+   "cycles_ratio": 1.346551724137931,
+   "time_ratio": 1.817844827586207,
+   "eta": 0.6620689655172414,
+   "bound_value": 384.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 8.0,
+    "mem_bytes": 384.0
+   },
+   "floor_share": 0.3448275862068966,
+   "min_launch": 580,
+   "max_launch": 580,
+   "med_launch": 580,
+   "r42_launches": [
+    [
+     "triton_poi_fused_add_0",
+     [
+      8,
+      1,
+      1
+     ],
+     580
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_add_0",
+     [
+      16,
+      1,
+      1
+     ],
+     781
+    ]
+   ],
+   "makespan": 587,
+   "makespan_over_serial": 1.0120689655172415
+  },
+  {
+   "point": "op.transpose/tiny/fp32-r32-c32",
+   "family": "transpose",
+   "launches": 1,
+   "r42_cycles": 852,
+   "r41_cycles": 2083,
+   "cycles_ratio": 2.4448356807511735,
+   "time_ratio": 3.3005281690140844,
+   "eta": 1.2018779342723005,
+   "bound_value": 1024.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "mem_bytes": 1024.0
+   },
+   "floor_share": 0.2347417840375587,
+   "min_launch": 852,
+   "max_launch": 852,
+   "med_launch": 852,
+   "r42_launches": [
+    [
+     "triton_poi_fused_clone_t_0",
+     [
+      2,
+      2,
+      1
+     ],
+     852
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_clone_t_0",
+     [
+      2,
+      2,
+      1
+     ],
+     2083
+    ]
+   ],
+   "makespan": 859,
+   "makespan_over_serial": 1.0082159624413145
+  },
+  {
+   "point": "op.silu/tiny/fp16-n256",
+   "family": "silu",
+   "launches": 1,
+   "r42_cycles": 886,
+   "r41_cycles": 1149,
+   "cycles_ratio": 1.2968397291196387,
+   "time_ratio": 1.7507336343115125,
+   "eta": 0.14446952595936793,
+   "bound_value": 128.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 24.0,
+    "mem_bytes": 128.0
+   },
+   "floor_share": 0.22573363431151242,
+   "min_launch": 922,
+   "max_launch": 922,
+   "med_launch": 922,
+   "r42_launches": [
+    [
+     "triton_poi_fused_silu_0",
+     [
+      8,
+      1,
+      1
+     ],
+     922
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_silu_0",
+     [
+      16,
+      1,
+      1
+     ],
+     1186
+    ]
+   ],
+   "makespan": 893,
+   "makespan_over_serial": 1.007900677200903
+  },
+  {
+   "point": "op.cumsum/tiny/fp32-r4-c64",
+   "family": "cumsum",
+   "launches": 1,
+   "r42_cycles": 1004,
+   "r41_cycles": 2579,
+   "cycles_ratio": 2.568725099601594,
+   "time_ratio": 3.467778884462151,
+   "eta": 0.2549800796812749,
+   "bound_value": 256.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 8.0,
+    "mem_bytes": 256.0
+   },
+   "floor_share": 0.199203187250996,
+   "min_launch": 1004,
+   "max_launch": 1004,
+   "med_launch": 1004,
+   "r42_launches": [
+    [
+     "triton_red_fused_cumsum_0",
+     [
+      4,
+      1,
+      1
+     ],
+     1004
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused_cumsum_0",
+     [
+      4,
+      1,
+      1
+     ],
+     2579
+    ]
+   ],
+   "makespan": 1011,
+   "makespan_over_serial": 1.0069721115537849
+  },
+  {
+   "point": "op.add/tiny/fp16-n1000",
+   "family": "add",
+   "launches": 1,
+   "r42_cycles": 1020,
+   "r41_cycles": 2208,
+   "cycles_ratio": 2.164705882352941,
+   "time_ratio": 2.9223529411764706,
+   "eta": 0.7352941176470589,
+   "bound_value": 750.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 31.25,
+    "mem_bytes": 750.0
+   },
+   "floor_share": 0.19607843137254902,
+   "min_launch": 1061,
+   "max_launch": 1061,
+   "med_launch": 1061,
+   "r42_launches": [
+    [
+     "triton_poi_fused_add_0",
+     [
+      8,
+      1,
+      1
+     ],
+     1061
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_add_0",
+     [
+      63,
+      1,
+      1
+     ],
+     2419
+    ]
+   ],
+   "makespan": 1027,
+   "makespan_over_serial": 1.0068627450980392
+  },
+  {
+   "point": "op.swiglu/tiny/fp16-n256",
+   "family": "swiglu",
+   "launches": 1,
+   "r42_cycles": 1065,
+   "r41_cycles": 1287,
+   "cycles_ratio": 1.208450704225352,
+   "time_ratio": 1.6314084507042252,
+   "eta": 0.18028169014084508,
+   "bound_value": 192.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 32.0,
+    "mem_bytes": 192.0
+   },
+   "floor_share": 0.18779342723004694,
+   "min_launch": 1107,
+   "max_launch": 1107,
+   "med_launch": 1107,
+   "r42_launches": [
+    [
+     "triton_poi_fused_mul_silu_0",
+     [
+      8,
+      1,
+      1
+     ],
+     1107
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_mul_silu_0",
+     [
+      16,
+      1,
+      1
+     ],
+     1313
+    ]
+   ],
+   "makespan": 1072,
+   "makespan_over_serial": 1.0065727699530516
+  },
+  {
+   "point": "op.gelu_tanh/tiny/fp16-n256",
+   "family": "gelu_tanh",
+   "launches": 1,
+   "r42_cycles": 1154,
+   "r41_cycles": 1407,
+   "cycles_ratio": 1.2192374350086654,
+   "time_ratio": 1.6459705372616986,
+   "eta": 0.11091854419410745,
+   "bound_value": 128.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 40.0,
+    "mem_bytes": 128.0
+   },
+   "floor_share": 0.1733102253032929,
+   "min_launch": 1191,
+   "max_launch": 1191,
+   "med_launch": 1191,
+   "r42_launches": [
+    [
+     "triton_poi_fused_gelu_0",
+     [
+      8,
+      1,
+      1
+     ],
+     1191
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_gelu_0",
+     [
+      16,
+      1,
+      1
+     ],
+     1444
+    ]
+   ],
+   "makespan": 1161,
+   "makespan_over_serial": 1.0060658578856152
+  },
+  {
+   "point": "op.bmm/tiny/fp16-b2-m16-k16-n16",
+   "family": "bmm",
+   "launches": 1,
+   "r42_cycles": 1360,
+   "r41_cycles": 1527,
+   "cycles_ratio": 1.1227941176470588,
+   "time_ratio": 1.5157720588235295,
+   "eta": 0.2823529411764706,
+   "bound_value": 384.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 256.0,
+    "mem_bytes": 384.0
+   },
+   "floor_share": 0.14705882352941177,
+   "min_launch": 1375,
+   "max_launch": 1375,
+   "med_launch": 1375,
+   "r42_launches": [
+    [
+     "triton_tem_fused_bmm_0",
+     [
+      1,
+      2,
+      1
+     ],
+     1375
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_tem_fused_bmm_0",
+     [
+      1,
+      2,
+      1
+     ],
+     1561
+    ]
+   ],
+   "makespan": 1367,
+   "makespan_over_serial": 1.0051470588235294
+  },
+  {
+   "point": "op.matmul/tiny/fp16-m16-k32-n16",
+   "family": "matmul",
+   "launches": 1,
+   "r42_cycles": 1441,
+   "r41_cycles": 1992,
+   "cycles_ratio": 1.3823733518390007,
+   "time_ratio": 1.8662040249826508,
+   "eta": 0.2220680083275503,
+   "bound_value": 320.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 256.0,
+    "mem_bytes": 320.0
+   },
+   "floor_share": 0.13879250520471895,
+   "min_launch": 1487,
+   "max_launch": 1487,
+   "med_launch": 1487,
+   "r42_launches": [
+    [
+     "triton_tem_fused_mm_0",
+     [
+      1,
+      1,
+      1
+     ],
+     1487
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_tem_fused_mm_0",
+     [
+      1,
+      1,
+      1
+     ],
+     2012
+    ]
+   ],
+   "makespan": 1448,
+   "makespan_over_serial": 1.0048577376821652
+  },
+  {
+   "point": "op.rmsnorm/tiny/fp16-r4-d64",
+   "family": "rmsnorm",
+   "launches": 1,
+   "r42_cycles": 1450,
+   "r41_cycles": 2825,
+   "cycles_ratio": 1.9482758620689655,
+   "time_ratio": 2.6301724137931033,
+   "eta": 0.0993103448275862,
+   "bound_value": 144.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 24.125,
+    "mem_bytes": 144.0
+   },
+   "floor_share": 0.13793103448275862,
+   "min_launch": 1444,
+   "max_launch": 1444,
+   "med_launch": 1444,
+   "r42_launches": [
+    [
+     "triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0",
+     [
+      4,
+      1,
+      1
+     ],
+     1444
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0",
+     [
+      4,
+      1,
+      1
+     ],
+     2822
+    ]
+   ],
+   "makespan": 1457,
+   "makespan_over_serial": 1.0048275862068965
+  },
+  {
+   "point": "op.softmax/tiny/fp16-r4-c64",
+   "family": "softmax",
+   "launches": 1,
+   "r42_cycles": 1709,
+   "r41_cycles": 2615,
+   "cycles_ratio": 1.5301345816266823,
+   "time_ratio": 2.065681685196021,
+   "eta": 0.07489760093622001,
+   "bound_value": 128.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 32.0,
+    "mem_bytes": 128.0
+   },
+   "floor_share": 0.11702750146284377,
+   "min_launch": 1744,
+   "max_launch": 1744,
+   "med_launch": 1744,
+   "r42_launches": [
+    [
+     "triton_red_fused__softmax_0",
+     [
+      4,
+      1,
+      1
+     ],
+     1744
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused__softmax_0",
+     [
+      4,
+      1,
+      1
+     ],
+     2639
+    ]
+   ],
+   "makespan": 1716,
+   "makespan_over_serial": 1.0040959625511996
+  },
+  {
+   "point": "op.softmax/tiny/fp32-r3-c37",
+   "family": "softmax",
+   "launches": 1,
+   "r42_cycles": 1957,
+   "r41_cycles": 1936,
+   "cycles_ratio": 0.9892692897291773,
+   "time_ratio": 1.3355135411343895,
+   "eta": 0.056719468574348494,
+   "bound_value": 111.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 13.875,
+    "mem_bytes": 111.0
+   },
+   "floor_share": 0.10219724067450178,
+   "min_launch": 2097,
+   "max_launch": 2097,
+   "med_launch": 2097,
+   "r42_launches": [
+    [
+     "triton_red_fused__softmax_0",
+     [
+      3,
+      1,
+      1
+     ],
+     2097
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused__softmax_0",
+     [
+      3,
+      1,
+      1
+     ],
+     2066
+    ]
+   ],
+   "makespan": 1964,
+   "makespan_over_serial": 1.0035769034236075
+  },
+  {
+   "point": "op.argmax/tiny/fp16-r2-v256",
+   "family": "argmax",
+   "launches": 1,
+   "r42_cycles": 2224,
+   "r41_cycles": 3093,
+   "cycles_ratio": 1.3907374100719425,
+   "time_ratio": 1.877495503597122,
+   "eta": 0.05845323741007194,
+   "bound_value": 130.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 16.0,
+    "mem_bytes": 130.0
+   },
+   "floor_share": 0.08992805755395683,
+   "min_launch": 2272,
+   "max_launch": 2272,
+   "med_launch": 2272,
+   "r42_launches": [
+    [
+     "triton_red_fused_argmax_0",
+     [
+      2,
+      1,
+      1
+     ],
+     2272
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused_argmax_0",
+     [
+      2,
+      1,
+      1
+     ],
+     3133
+    ]
+   ],
+   "makespan": 2231,
+   "makespan_over_serial": 1.0031474820143884
+  },
+  {
+   "point": "op.layernorm/tiny/fp16-r4-d64",
+   "family": "layernorm",
+   "launches": 1,
+   "r42_cycles": 2254,
+   "r41_cycles": 3582,
+   "cycles_ratio": 1.5891748003549246,
+   "time_ratio": 2.145385980479148,
+   "eta": 0.0709849157054126,
+   "bound_value": 160.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 32.125,
+    "mem_bytes": 160.0
+   },
+   "floor_share": 0.08873114463176575,
+   "min_launch": 2256,
+   "max_launch": 2256,
+   "med_launch": 2256,
+   "r42_launches": [
+    [
+     "triton_red_fused_native_layer_norm_0",
+     [
+      4,
+      1,
+      1
+     ],
+     2256
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused_native_layer_norm_0",
+     [
+      4,
+      1,
+      1
+     ],
+     3592
+    ]
+   ],
+   "makespan": 2261,
+   "makespan_over_serial": 1.0031055900621118
+  },
+  {
+   "point": "op.embedding/tiny/fp16-v256-d64-t16",
+   "family": "embedding",
+   "launches": 1,
+   "r42_cycles": 2486,
+   "r41_cycles": 19537,
+   "cycles_ratio": 7.85880933226066,
+   "time_ratio": 10.60939259855189,
+   "eta": 0.21238938053097345,
+   "bound_value": 528.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "mem_bytes": 528.0
+   },
+   "floor_share": 0.08045052292839903,
+   "min_launch": 2500,
+   "max_launch": 2500,
+   "med_launch": 2500,
+   "r42_launches": [
+    [
+     "triton_poi_fused_embedding_0",
+     [
+      8,
+      1,
+      1
+     ],
+     2500
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_embedding_0",
+     [
+      64,
+      1,
+      1
+     ],
+     19907
+    ]
+   ],
+   "makespan": 2493,
+   "makespan_over_serial": 1.0028157683024939
+  },
+  {
+   "point": "op.matmul/tiny/fp32-m16-k32-n16",
+   "family": "matmul",
+   "launches": 1,
+   "r42_cycles": 3174,
+   "r41_cycles": 4945,
+   "cycles_ratio": 1.5579710144927537,
+   "time_ratio": 2.1032608695652173,
+   "eta": 0.20163831127914303,
+   "bound_value": 640.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 256.0,
+    "mem_bytes": 640.0
+   },
+   "floor_share": 0.0630119722747322,
+   "min_launch": 3167,
+   "max_launch": 3167,
+   "med_launch": 3167,
+   "r42_launches": [
+    [
+     "triton_tem_fused_mm_0",
+     [
+      1,
+      1,
+      1
+     ],
+     3167
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_tem_fused_mm_0",
+     [
+      1,
+      1,
+      1
+     ],
+     4944
+    ]
+   ],
+   "makespan": 3181,
+   "makespan_over_serial": 1.0022054190296157
+  },
+  {
+   "point": "op.gemv/tiny/fp16-k64-n64",
+   "family": "gemv",
+   "launches": 1,
+   "r42_cycles": 3418,
+   "r41_cycles": 5246,
+   "cycles_ratio": 1.534815681685196,
+   "time_ratio": 2.0720011702750147,
+   "eta": 0.30895260386190754,
+   "bound_value": 1056.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 128.0,
+    "mem_bytes": 1056.0
+   },
+   "floor_share": 0.058513750731421885,
+   "min_launch": 3425,
+   "max_launch": 3425,
+   "med_launch": 3425,
+   "r42_launches": [
+    [
+     "triton_tem_fused_mm_t_0",
+     [
+      4,
+      1,
+      1
+     ],
+     3425
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_tem_fused_mm_t_0",
+     [
+      4,
+      1,
+      1
+     ],
+     5246
+    ]
+   ],
+   "makespan": 3425,
+   "makespan_over_serial": 1.0020479812755998
+  },
+  {
+   "point": "op.linear/tiny/fp16-m16-k64-n64",
+   "family": "linear",
+   "launches": 1,
+   "r42_cycles": 3650,
+   "r41_cycles": 4898,
+   "cycles_ratio": 1.341917808219178,
+   "time_ratio": 1.8115890410958904,
+   "eta": 0.5698630136986301,
+   "bound_value": 2080.0,
+   "bound_binding": "fp_lane",
+   "bound_terms": {
+    "fp_lane": 2080.0,
+    "mem_bytes": 1552.0
+   },
+   "floor_share": 0.0547945205479452,
+   "min_launch": 3650,
+   "max_launch": 3650,
+   "med_launch": 3650,
+   "r42_launches": [
+    [
+     "triton_tem_fused_addmm_t_0",
+     [
+      4,
+      1,
+      1
+     ],
+     3650
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_tem_fused_addmm_t_0",
+     [
+      4,
+      1,
+      1
+     ],
+     4912
+    ]
+   ],
+   "makespan": 3657,
+   "makespan_over_serial": 1.001917808219178
+  },
+  {
+   "point": "op.rope/tiny/fp16-b1-h2-s16-d16",
+   "family": "rope",
+   "launches": 3,
+   "r42_cycles": 3990,
+   "r41_cycles": 4276,
+   "cycles_ratio": 1.0716791979949876,
+   "time_ratio": 1.446766917293233,
+   "eta": 0.0962406015037594,
+   "bound_value": 384.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 48.0,
+    "mem_bytes": 384.0
+   },
+   "floor_share": 0.15037593984962405,
+   "min_launch": 914,
+   "max_launch": 2192,
+   "med_launch": 964,
+   "r42_launches": [
+    [
+     "triton_poi_fused_neg_split_0",
+     [
+      8,
+      1,
+      1
+     ],
+     964
+    ],
+    [
+     "triton_poi_fused_cat_neg_split_1",
+     [
+      8,
+      1,
+      1
+     ],
+     914
+    ],
+    [
+     "triton_poi_fused_add_mul_2",
+     [
+      8,
+      1,
+      1
+     ],
+     2192
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_neg_split_0",
+     [
+      16,
+      1,
+      1
+     ],
+     1009
+    ],
+    [
+     "triton_poi_fused_cat_neg_split_1",
+     [
+      16,
+      1,
+      1
+     ],
+     1015
+    ],
+    [
+     "triton_poi_fused_add_mul_2",
+     [
+      32,
+      1,
+      1
+     ],
+     2365
+    ]
+   ],
+   "makespan": 286005,
+   "makespan_over_serial": 71.68045112781955
+  },
+  {
+   "point": "op.attention_decode/tiny/fp16-b1-h2-l16-d16",
+   "family": "attention_decode",
+   "launches": 3,
+   "r42_cycles": 6723,
+   "r41_cycles": 9982,
+   "cycles_ratio": 1.4847538301353562,
+   "time_ratio": 2.0044176706827312,
+   "eta": 0.04045812881154247,
+   "bound_value": 272.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 36.0,
+    "mem_bytes": 272.0
+   },
+   "floor_share": 0.0892458723784025,
+   "min_launch": 582,
+   "max_launch": 4205,
+   "med_launch": 2000,
+   "r42_launches": [
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     [
+      32,
+      1,
+      1
+     ],
+     2000
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     [
+      2,
+      1,
+      1
+     ],
+     582
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     [
+      32,
+      1,
+      1
+     ],
+     4205
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     [
+      32,
+      1,
+      1
+     ],
+     1905
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     [
+      2,
+      1,
+      1
+     ],
+     1527
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     [
+      32,
+      1,
+      1
+     ],
+     6579
+    ]
+   ],
+   "makespan": 612201,
+   "makespan_over_serial": 91.06068719321732
+  },
+  {
+   "point": "op.attention_prefill/tiny/fp16-b1-h2-s16-d16",
+   "family": "attention_prefill",
+   "launches": 7,
+   "r42_cycles": 12430,
+   "r41_cycles": 23742,
+   "cycles_ratio": 1.91005631536605,
+   "time_ratio": 2.578576025744167,
+   "eta": 0.041190667739340305,
+   "bound_value": 512.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 306.0,
+    "mem_bytes": 512.0
+   },
+   "floor_share": 0.11263073209975864,
+   "min_launch": 506,
+   "max_launch": 3809,
+   "med_launch": 2001,
+   "r42_launches": [
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     [
+      8,
+      1,
+      1
+     ],
+     506
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     [
+      1,
+      2,
+      1
+     ],
+     2054
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     [
+      1,
+      2,
+      1
+     ],
+     2018
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     [
+      32,
+      1,
+      1
+     ],
+     3809
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     [
+      8,
+      1,
+      1
+     ],
+     526
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     [
+      1,
+      2,
+      1
+     ],
+     2001
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     [
+      8,
+      1,
+      1
+     ],
+     1571
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     [
+      32,
+      1,
+      1
+     ],
+     915
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     [
+      1,
+      2,
+      1
+     ],
+     3119
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     [
+      1,
+      2,
+      1
+     ],
+     2625
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     [
+      32,
+      1,
+      1
+     ],
+     11614
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     [
+      32,
+      1,
+      1
+     ],
+     932
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     [
+      1,
+      2,
+      1
+     ],
+     2720
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     [
+      32,
+      1,
+      1
+     ],
+     1884
+    ]
+   ],
+   "makespan": 2122026,
+   "makespan_over_serial": 170.7181013676589
+  },
+  {
+   "point": "model.mlp/tiny/fp16-t16-d64",
+   "family": "mlp",
+   "launches": 2,
+   "r42_cycles": 35738,
+   "r41_cycles": 45059,
+   "cycles_ratio": 1.2608148189602104,
+   "time_ratio": 1.702100005596284,
+   "eta": 0.4620292126028317,
+   "bound_value": 16512.0,
+   "bound_binding": "fp_lane",
+   "bound_terms": {
+    "fp_lane": 16512.0,
+    "mem_bytes": 8784.0
+   },
+   "floor_share": 0.01119256813475852,
+   "min_launch": 8903,
+   "max_launch": 26835,
+   "med_launch": 17869.0,
+   "r42_launches": [
+    [
+     "triton_tem_fused_addmm_gelu_t_0",
+     [
+      16,
+      1,
+      1
+     ],
+     26835
+    ],
+    [
+     "triton_tem_fused_addmm_gelu_t_1",
+     [
+      4,
+      1,
+      1
+     ],
+     8903
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_tem_fused_addmm_gelu_t_0",
+     [
+      16,
+      1,
+      1
+     ],
+     32297
+    ],
+    [
+     "triton_tem_fused_addmm_gelu_t_1",
+     [
+      4,
+      1,
+      1
+     ],
+     12762
+    ]
+   ],
+   "makespan": 446063,
+   "makespan_over_serial": 12.481476299736975
+  },
+  {
+   "point": "op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8",
+   "family": "conv2d",
+   "launches": 3,
+   "r42_cycles": 60230,
+   "r41_cycles": 74786,
+   "cycles_ratio": 1.2416735845923959,
+   "time_ratio": 1.6762593391997345,
+   "eta": 0.008766395483978085,
+   "bound_value": 528.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 484.0,
+    "mem_bytes": 528.0
+   },
+   "floor_share": 0.009961813049975095,
+   "min_launch": 2406,
+   "max_launch": 55218,
+   "med_launch": 3018,
+   "r42_launches": [
+    [
+     "triton_poi_fused_convolution_0",
+     [
+      4,
+      1,
+      1
+     ],
+     3018
+    ],
+    [
+     "triton_poi_fused_convolution_1",
+     [
+      1,
+      2,
+      1
+     ],
+     2406
+    ],
+    [
+     "triton_tem_fused_convolution_2",
+     [
+      4,
+      1,
+      1
+     ],
+     55218
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_convolution_0",
+     [
+      4,
+      1,
+      1
+     ],
+     3262
+    ],
+    [
+     "triton_poi_fused_convolution_1",
+     [
+      1,
+      2,
+      1
+     ],
+     2612
+    ],
+    [
+     "triton_tem_fused_convolution_2",
+     [
+      4,
+      1,
+      1
+     ],
+     68874
+    ]
+   ],
+   "makespan": 984665,
+   "makespan_over_serial": 16.34841441142288
+  },
+  {
+   "point": "model.gpt2_block/tiny/fp16-d64-h4-b1-s16",
+   "family": "gpt2_block",
+   "launches": 13,
+   "r42_cycles": 85434,
+   "r41_cycles": 127042,
+   "cycles_ratio": 1.487019219514479,
+   "time_ratio": 2.0074759463445466,
+   "eta": 0.29572535524498444,
+   "bound_value": 25265.0,
+   "bound_binding": "fp_lane",
+   "bound_terms": {
+    "fp_lane": 25265.0,
+    "mem_bytes": 13008.0
+   },
+   "floor_share": 0.03043284874874172,
+   "min_launch": 2370,
+   "max_launch": 26588,
+   "med_launch": 4481,
+   "r42_launches": [
+    [
+     "triton_red_fused_native_layer_norm_0",
+     [
+      16,
+      1,
+      1
+     ],
+     4481
+    ],
+    [
+     "triton_tem_fused_addmm_native_layer_norm_t_view_1",
+     [
+      12,
+      1,
+      1
+     ],
+     7481
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_2",
+     [
+      8,
+      1,
+      1
+     ],
+     2370
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_3",
+     [
+      1,
+      4,
+      1
+     ],
+     4896
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_4",
+     [
+      1,
+      4,
+      1
+     ],
+     3749
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     [
+      64,
+      1,
+      1
+     ],
+     7139
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_6",
+     [
+      8,
+      1,
+      1
+     ],
+     2609
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_4",
+     [
+      1,
+      4,
+      1
+     ],
+     3626
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_7",
+     [
+      8,
+      1,
+      1
+     ],
+     2781
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_addmm_t_transpose_view_8",
+     [
+      4,
+      1,
+      1
+     ],
+     3829
+    ],
+    [
+     "triton_red_fused_add_native_layer_norm_view_9",
+     [
+      16,
+      1,
+      1
+     ],
+     5580
+    ],
+    [
+     "triton_tem_fused_add_addmm_gelu_native_layer_norm_t_view_10",
+     [
+      16,
+      1,
+      1
+     ],
+     26588
+    ],
+    [
+     "triton_tem_fused_add_addmm_gelu_t_view_11",
+     [
+      4,
+      1,
+      1
+     ],
+     10305
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused_native_layer_norm_0",
+     [
+      16,
+      1,
+      1
+     ],
+     7088
+    ],
+    [
+     "triton_tem_fused_addmm_native_layer_norm_t_view_1",
+     [
+      12,
+      1,
+      1
+     ],
+     10064
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_2",
+     [
+      64,
+      1,
+      1
+     ],
+     3397
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_3",
+     [
+      1,
+      4,
+      1
+     ],
+     5750
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_4",
+     [
+      1,
+      4,
+      1
+     ],
+     5039
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     [
+      64,
+      1,
+      1
+     ],
+     22004
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_6",
+     [
+      64,
+      1,
+      1
+     ],
+     3299
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_4",
+     [
+      1,
+      4,
+      1
+     ],
+     4926
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_7",
+     [
+      64,
+      1,
+      1
+     ],
+     3596
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_addmm_t_transpose_view_8",
+     [
+      4,
+      1,
+      1
+     ],
+     5224
+    ],
+    [
+     "triton_red_fused_add_native_layer_norm_view_9",
+     [
+      16,
+      1,
+      1
+     ],
+     10451
+    ],
+    [
+     "triton_tem_fused_add_addmm_gelu_native_layer_norm_t_view_10",
+     [
+      16,
+      1,
+      1
+     ],
+     32138
+    ],
+    [
+     "triton_tem_fused_add_addmm_gelu_t_view_11",
+     [
+      4,
+      1,
+      1
+     ],
+     14066
+    ]
+   ],
+   "makespan": 5767657,
+   "makespan_over_serial": 67.51008965985439
+  },
+  {
+   "point": "model.llama_decode/tiny/fp16-b1-p16",
+   "family": "llama_decode",
+   "launches": 42,
+   "r42_cycles": 135302,
+   "r41_cycles": 275826,
+   "cycles_ratio": 2.038595142717772,
+   "time_ratio": 2.752103442668992,
+   "eta": 0.17171216981271525,
+   "bound_value": 23233.0,
+   "bound_binding": "mem_bytes",
+   "bound_terms": {
+    "fp_lane": 2956.25,
+    "mem_bytes": 23233.0
+   },
+   "floor_share": 0.06208333949239479,
+   "min_launch": 200,
+   "max_launch": 11778,
+   "med_launch": 1898.0,
+   "r42_launches": [
+    [
+     "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     [
+      1,
+      1,
+      1
+     ],
+     1609
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     3484
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3543
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      2,
+      1,
+      1
+     ],
+     352
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      2,
+      1,
+      1
+     ],
+     316
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      1,
+      1,
+      1
+     ],
+     303
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      1,
+      1,
+      1
+     ],
+     201
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_7",
+     [
+      8,
+      1,
+      1
+     ],
+     1526
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     [
+      2,
+      1,
+      1
+     ],
+     594
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     [
+      68,
+      1,
+      1
+     ],
+     5627
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_10",
+     [
+      4,
+      1,
+      1
+     ],
+     1720
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3455
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_7",
+     [
+      8,
+      1,
+      1
+     ],
+     1110
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_11",
+     [
+      2,
+      1,
+      1
+     ],
+     249
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_12",
+     [
+      64,
+      1,
+      1
+     ],
+     8722
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     3519
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_13",
+     [
+      1,
+      1,
+      1
+     ],
+     1640
+    ],
+    [
+     "triton_tem_fused_mm_t_view_14",
+     [
+      8,
+      1,
+      1
+     ],
+     6430
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      8,
+      1,
+      1
+     ],
+     11473
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     [
+      4,
+      1,
+      1
+     ],
+     5227
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_17",
+     [
+      1,
+      1,
+      1
+     ],
+     2025
+    ],
+    [
+     "triton_tem_fused_mm_t_view_18",
+     [
+      4,
+      1,
+      1
+     ],
+     3546
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3447
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      2,
+      1,
+      1
+     ],
+     486
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      2,
+      1,
+      1
+     ],
+     322
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      1,
+      1,
+      1
+     ],
+     283
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      1,
+      1,
+      1
+     ],
+     200
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_19",
+     [
+      8,
+      1,
+      1
+     ],
+     1974
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     [
+      2,
+      1,
+      1
+     ],
+     578
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     [
+      68,
+      1,
+      1
+     ],
+     5682
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_10",
+     [
+      4,
+      1,
+      1
+     ],
+     1822
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3482
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_19",
+     [
+      8,
+      1,
+      1
+     ],
+     1631
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_11",
+     [
+      2,
+      1,
+      1
+     ],
+     317
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_12",
+     [
+      64,
+      1,
+      1
+     ],
+     8735
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     3654
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_20",
+     [
+      1,
+      1,
+      1
+     ],
+     1715
+    ],
+    [
+     "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_21",
+     [
+      8,
+      1,
+      1
+     ],
+     6422
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      8,
+      1,
+      1
+     ],
+     11778
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     [
+      4,
+      1,
+      1
+     ],
+     5123
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_22",
+     [
+      1,
+      1,
+      1
+     ],
+     886
+    ],
+    [
+     "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_t_view_23",
+     [
+      16,
+      1,
+      1
+     ],
+     9843
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     [
+      1,
+      1,
+      1
+     ],
+     6936
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     5624
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     5172
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      2,
+      1,
+      1
+     ],
+     408
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      2,
+      1,
+      1
+     ],
+     315
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      1,
+      1,
+      1
+     ],
+     237
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      1,
+      1,
+      1
+     ],
+     199
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_7",
+     [
+      32,
+      1,
+      1
+     ],
+     1540
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     [
+      2,
+      1,
+      1
+     ],
+     638
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     [
+      68,
+      1,
+      1
+     ],
+     39122
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_10",
+     [
+      4,
+      1,
+      1
+     ],
+     3223
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     5233
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_7",
+     [
+      32,
+      1,
+      1
+     ],
+     1206
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_11",
+     [
+      2,
+      1,
+      1
+     ],
+     352
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_12",
+     [
+      64,
+      1,
+      1
+     ],
+     10019
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     5346
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_13",
+     [
+      1,
+      1,
+      1
+     ],
+     7201
+    ],
+    [
+     "triton_tem_fused_mm_t_view_14",
+     [
+      8,
+      1,
+      1
+     ],
+     10153
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      8,
+      1,
+      1
+     ],
+     17662
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     [
+      4,
+      1,
+      1
+     ],
+     8946
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_17",
+     [
+      1,
+      1,
+      1
+     ],
+     7853
+    ],
+    [
+     "triton_tem_fused_mm_t_view_18",
+     [
+      4,
+      1,
+      1
+     ],
+     5335
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     5352
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      2,
+      1,
+      1
+     ],
+     423
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      2,
+      1,
+      1
+     ],
+     329
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      1,
+      1,
+      1
+     ],
+     264
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      1,
+      1,
+      1
+     ],
+     186
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_19",
+     [
+      32,
+      1,
+      1
+     ],
+     1945
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     [
+      2,
+      1,
+      1
+     ],
+     623
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     [
+      68,
+      1,
+      1
+     ],
+     39840
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_10",
+     [
+      4,
+      1,
+      1
+     ],
+     3322
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     5318
+    ],
+    [
+     "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_19",
+     [
+      32,
+      1,
+      1
+     ],
+     1674
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_11",
+     [
+      2,
+      1,
+      1
+     ],
+     360
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_12",
+     [
+      64,
+      1,
+      1
+     ],
+     10215
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     5535
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_20",
+     [
+      1,
+      1,
+      1
+     ],
+     5195
+    ],
+    [
+     "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_21",
+     [
+      8,
+      1,
+      1
+     ],
+     9549
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      8,
+      1,
+      1
+     ],
+     17537
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     [
+      4,
+      1,
+      1
+     ],
+     8988
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_22",
+     [
+      1,
+      1,
+      1
+     ],
+     1846
+    ],
+    [
+     "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_t_view_23",
+     [
+      16,
+      1,
+      1
+     ],
+     14907
+    ]
+   ],
+   "makespan": 19458463,
+   "makespan_over_serial": 143.81504338442892
+  },
+  {
+   "point": "model.resnet_block/tiny/fp32-n1-c8-hw8",
+   "family": "resnet_block",
+   "launches": 5,
+   "r42_cycles": 144538,
+   "r41_cycles": 171290,
+   "cycles_ratio": 1.1850862748896485,
+   "time_ratio": 1.5998664711010255,
+   "eta": 0.013394401472277186,
+   "bound_value": 1936.0,
+   "bound_binding": "fp_lane",
+   "bound_terms": {
+    "fp_lane": 1936.0,
+    "mem_bytes": 1120.0
+   },
+   "floor_share": 0.0069185958017960675,
+   "min_launch": 3840,
+   "max_launch": 67451,
+   "med_launch": 4680,
+   "r42_launches": [
+    [
+     "triton_poi_fused_convolution_0",
+     [
+      4,
+      1,
+      1
+     ],
+     3840
+    ],
+    [
+     "triton_poi_fused_convolution_1",
+     [
+      1,
+      4,
+      1
+     ],
+     4613
+    ],
+    [
+     "triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2",
+     [
+      4,
+      1,
+      1
+     ],
+     61604
+    ],
+    [
+     "triton_poi_fused_convolution_1",
+     [
+      1,
+      4,
+      1
+     ],
+     4680
+    ],
+    [
+     "triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3",
+     [
+      4,
+      1,
+      1
+     ],
+     67451
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_poi_fused_convolution_0",
+     [
+      4,
+      1,
+      1
+     ],
+     3865
+    ],
+    [
+     "triton_poi_fused_convolution_1",
+     [
+      1,
+      4,
+      1
+     ],
+     5050
+    ],
+    [
+     "triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2",
+     [
+      4,
+      1,
+      1
+     ],
+     75644
+    ],
+    [
+     "triton_poi_fused_convolution_1",
+     [
+      1,
+      4,
+      1
+     ],
+     5251
+    ],
+    [
+     "triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3",
+     [
+      4,
+      1,
+      1
+     ],
+     80352
+    ]
+   ],
+   "makespan": 2216576,
+   "makespan_over_serial": 15.33559340796192
+  },
+  {
+   "point": "model.llama_prefill/tiny/fp16-b1-s16",
+   "family": "llama_prefill",
+   "launches": 40,
+   "r42_cycles": 268670,
+   "r41_cycles": 394979,
+   "cycles_ratio": 1.4701269215022146,
+   "time_ratio": 1.9846713440279897,
+   "eta": 0.14329102616592845,
+   "bound_value": 38498.0,
+   "bound_binding": "fp_lane",
+   "bound_terms": {
+    "fp_lane": 38498.0,
+    "mem_bytes": 22944.0
+   },
+   "floor_share": 0.02977630550489448,
+   "min_launch": 948,
+   "max_launch": 25266,
+   "med_launch": 3537.5,
+   "r42_launches": [
+    [
+     "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     [
+      16,
+      1,
+      1
+     ],
+     22563
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     3480
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3531
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      8,
+      1,
+      1
+     ],
+     1848
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      8,
+      1,
+      1
+     ],
+     1662
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      8,
+      1,
+      1
+     ],
+     1412
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      8,
+      1,
+      1
+     ],
+     1006
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     [
+      1,
+      4,
+      1
+     ],
+     25266
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     3641
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     [
+      64,
+      1,
+      1
+     ],
+     7190
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3482
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     [
+      8,
+      1,
+      1
+     ],
+     2634
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     3639
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     [
+      8,
+      1,
+      1
+     ],
+     2760
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     3428
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_12",
+     [
+      16,
+      1,
+      1
+     ],
+     20761
+    ],
+    [
+     "triton_tem_fused_mm_t_view_13",
+     [
+      8,
+      1,
+      1
+     ],
+     6210
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     [
+      8,
+      1,
+      1
+     ],
+     11791
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      4,
+      1,
+      1
+     ],
+     5042
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_16",
+     [
+      16,
+      1,
+      1
+     ],
+     22584
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     3473
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3433
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      8,
+      1,
+      1
+     ],
+     2339
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      8,
+      1,
+      1
+     ],
+     1667
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      8,
+      1,
+      1
+     ],
+     1395
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      8,
+      1,
+      1
+     ],
+     948
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     [
+      1,
+      4,
+      1
+     ],
+     25106
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     3655
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     [
+      64,
+      1,
+      1
+     ],
+     7423
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     3544
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     [
+      8,
+      1,
+      1
+     ],
+     2602
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     3666
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     [
+      8,
+      1,
+      1
+     ],
+     2750
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     3429
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_17",
+     [
+      16,
+      1,
+      1
+     ],
+     15440
+    ],
+    [
+     "triton_tem_fused_mm_t_view_13",
+     [
+      8,
+      1,
+      1
+     ],
+     6317
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     [
+      8,
+      1,
+      1
+     ],
+     11676
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      4,
+      1,
+      1
+     ],
+     5118
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_slice_18",
+     [
+      1,
+      1,
+      1
+     ],
+     958
+    ],
+    [
+     "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_slice_t_view_19",
+     [
+      16,
+      1,
+      1
+     ],
+     9801
+    ]
+   ],
+   "r41_launches": [
+    [
+     "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     [
+      16,
+      1,
+      1
+     ],
+     34587
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     4421
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     4348
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      32,
+      1,
+      1
+     ],
+     2269
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      32,
+      1,
+      1
+     ],
+     2026
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      16,
+      1,
+      1
+     ],
+     1519
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      16,
+      1,
+      1
+     ],
+     1210
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     [
+      1,
+      4,
+      1
+     ],
+     32602
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     4900
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     [
+      64,
+      1,
+      1
+     ],
+     21416
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     4895
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     [
+      64,
+      1,
+      1
+     ],
+     3326
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     4948
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     [
+      64,
+      1,
+      1
+     ],
+     3273
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     4263
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_12",
+     [
+      16,
+      1,
+      1
+     ],
+     30947
+    ],
+    [
+     "triton_tem_fused_mm_t_view_13",
+     [
+      8,
+      1,
+      1
+     ],
+     8248
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     [
+      8,
+      1,
+      1
+     ],
+     17024
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      4,
+      1,
+      1
+     ],
+     6787
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_16",
+     [
+      16,
+      1,
+      1
+     ],
+     33497
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     4323
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     4230
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     [
+      32,
+      1,
+      1
+     ],
+     2417
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     [
+      32,
+      1,
+      1
+     ],
+     1868
+    ],
+    [
+     "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     [
+      16,
+      1,
+      1
+     ],
+     1530
+    ],
+    [
+     "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     [
+      16,
+      1,
+      1
+     ],
+     1209
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     [
+      1,
+      4,
+      1
+     ],
+     32612
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     4949
+    ],
+    [
+     "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     [
+      64,
+      1,
+      1
+     ],
+     21347
+    ],
+    [
+     "triton_tem_fused_mm_t_view_2",
+     [
+      2,
+      1,
+      1
+     ],
+     4980
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     [
+      64,
+      1,
+      1
+     ],
+     3320
+    ],
+    [
+     "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     [
+      1,
+      4,
+      1
+     ],
+     4937
+    ],
+    [
+     "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     [
+      64,
+      1,
+      1
+     ],
+     3296
+    ],
+    [
+     "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     [
+      4,
+      1,
+      1
+     ],
+     4255
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_17",
+     [
+      16,
+      1,
+      1
+     ],
+     23642
+    ],
+    [
+     "triton_tem_fused_mm_t_view_13",
+     [
+      8,
+      1,
+      1
+     ],
+     8638
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     [
+      8,
+      1,
+      1
+     ],
+     16775
+    ],
+    [
+     "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     [
+      4,
+      1,
+      1
+     ],
+     6762
+    ],
+    [
+     "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_slice_18",
+     [
+      1,
+      1,
+      1
+     ],
+     1837
+    ],
+    [
+     "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_slice_t_view_19",
+     [
+      16,
+      1,
+      1
+     ],
+     14910
+    ]
+   ],
+   "makespan": 21761867,
+   "makespan_over_serial": 80.99850001861019
+  }
+ ]
+}

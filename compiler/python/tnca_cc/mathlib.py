@@ -80,6 +80,44 @@ def rcp(b, k, x, dtype='f32'):
     return _keep_unrefined(b, r1, r0)
 
 
+def exact_reciprocal(c):
+    """RN32(1/c) when `rcp` above returns exactly that for the constant c (taken as the binary32 it rounds to), else None.
+
+    `rcp` is the SFU's 2**-22 estimate r0 and one Newton step, r1 = RN32(r0 - r0*e) with e = x*r0 - 1
+    formed in one rounding: before its last rounding the value is 1/x to better than 2**-43 (the
+    estimate's squared error, 2**-44, and the rounding of e, 2**-46), so r1 is the binary32 nearest
+    to 1/x unless 1/x lies within that distance of a midpoint between two binary32 numbers. For a
+    constant c that is a compile-time question: return the nearest binary32 when 1/c is farther
+    than 2**-40 (relative) from both midpoints, so the run-time sequence (SFU, three
+    multiply-adds, a NaN test) can be replaced by the number it would return, bit for bit.
+    Zero, infinities, NaN, subnormals and results outside 2**-100..2**100 are left to the sequence.
+    """
+    import math
+    import struct
+    from fractions import Fraction
+    try:
+        f = struct.unpack('<f', struct.pack('<f', c))[0]
+    except (OverflowError, struct.error, TypeError):
+        return None
+    if not math.isfinite(f) or f == 0.0 or not 2.0 ** -100 < abs(f) < 2.0 ** 100:
+        return None
+    exact = 1 / Fraction(f)
+    # the binary32 below and above 1/c: spacing is a power of two inside a binade
+    e = math.floor(math.log2(abs(exact)))
+    if Fraction(2) ** e > abs(exact):
+        e -= 1
+    elif Fraction(2) ** (e + 1) <= abs(exact):
+        e += 1
+    ulp = Fraction(2) ** (e - 23)
+    lo = (abs(exact) // ulp) * ulp
+    mid = lo + ulp / 2
+    if abs(abs(exact) - mid) <= abs(exact) * Fraction(1, 1 << 40):
+        return None
+    nearest = lo if abs(exact) - lo < ulp / 2 else lo + ulp
+    out = float(nearest)
+    return -out if exact < 0 else out
+
+
 def div(b, k, a, y, dtype='f32'):
     """a/y.
 

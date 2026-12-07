@@ -83,6 +83,33 @@ def _is_fp(dtype):
     return dtype in ('f32', 'f16', 'bf16')
 
 
+
+def const_words(value):
+    """The (mnemonic, imm16, shift) words that load a 64-bit scalar constant, fewest first.
+
+    `s.movz` writes one 16-bit chunk and zeroes the rest, `s.movn` writes its
+    complement and sets the rest, `s.movk` rewrites one chunk and keeps the rest
+    (ISA sec 5, rtl/core/tnca_scalar_alu.v). The sequence starts with whichever of
+    movz / movn leaves the fewest chunks to fix, then one movk for each chunk that is
+    still wrong. Four words at most; zero is one movz.
+    """
+    v = int(value) & ((1 << 64) - 1)
+    chunks = [(v >> (16 * k)) & 0xFFFF for k in range(4)]
+    wrong_z = [k for k in range(4) if chunks[k] != 0]
+    wrong_n = [k for k in range(4) if chunks[k] != 0xFFFF]
+    if not wrong_z:
+        return [('s.movz', 0, 0)]
+    if not wrong_n:
+        return [('s.movn', 0, 0)]
+    if len(wrong_n) < len(wrong_z):
+        first, rest = wrong_n[0], wrong_n[1:]
+        words = [('s.movn', (~chunks[first]) & 0xFFFF, 16 * first)]
+    else:
+        first, rest = wrong_z[0], wrong_z[1:]
+        words = [('s.movz', chunks[first], 16 * first)]
+    return words + [('s.movk', chunks[k], 16 * k) for k in rest]
+
+
 class CodeGen:
     """Lower one role's region to assembly."""
 
@@ -685,7 +712,7 @@ class CodeGen:
         self.b.directive(self._materialise(v.reg, op.attrs['value']))
 
     def _materialise(self, reg, value):
-        """One scalar constant into a register.
+        """One scalar constant into a register, in as many words as it needs.
 
         `.li` is four words whatever the value: movz and three movk. That
         is deliberate on the assembler's side -- a pseudo-op has to be
@@ -694,14 +721,23 @@ class CodeGen:
         guess, so the compiler is what should stop asking for four words
         when it needs one.
 
-        A value that fits in the low sixteen bits is exactly what movz
-        writes: it sets those bits and zeroes the rest. Above O0 that is
-        what we ask for. The GEMM result drain spends four words per row
-        on a row number between 0 and 15, sixteen times.
+        Above O0 the compiler writes the words itself (`const_words`): a
+        value that fits in the low sixteen bits is exactly what movz writes
+        (it sets those bits and zeroes the rest); a value whose low halves are
+        zero, such as the binary32 pattern of 1.0 or -inf, is one movz at its
+        own shift; a small negative number is one movn. The words form a
+        dependent chain (each movk reads the register the one before wrote),
+        so the number of words is both issue slots and latency before the first
+        user: the four-word `.li` of a 32-bit float constant was 7 cycles
+        when 1 or 2 words were enough. The GEMM result drain spends four words
+        per row on a row number between 0 and 15, sixteen times.
+
+        Returns the directive text, one line per word.
         """
         v = int(value)
-        if self.opt_level >= 1 and 0 <= v < (1 << 16):
-            return f"s.movz       s{reg}, #{v}"
+        if self.opt_level >= 1:
+            return '\n    '.join(f"{m} s{reg}, #{imm}, lsl #{sh}" if sh else f"{m} s{reg}, #{imm}"
+                                 for m, imm, sh in const_words(v))
         return f".li       s{reg}, #{v}"
 
     def _op_program_id(self, op):
@@ -1315,8 +1351,8 @@ class CodeGen:
         # ISA sec 9A.2: token = {epoch[47:0], barrier_id[15:0]}.
         value = (epoch << 16) | bar.reg
         self.b.directive(
-            f".li       s{tok.reg}, #{value}"
-            f"          // b{bar.reg} generation {epoch} (ISA sec 9A.2)")
+            self._materialise(tok.reg, value)
+            + f"          // b{bar.reg} generation {epoch} (ISA sec 9A.2)")
         self._token_barrier[id(tok)] = bar.reg
 
     def _op_barrier_token_dyn(self, op):

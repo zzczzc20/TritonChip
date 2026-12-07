@@ -1,0 +1,24 @@
+op.add/tiny/fp16-n1000                                               2370       2337  1.014
+op.add/tiny/fp32-n256                                                 825        802  1.029
+op.argmax/tiny/fp16-r2-v256                                          1996       1994  1.001
+op.attention_decode/tiny/fp16-b1-h2-l16-d16                          9181       7455  1.232
+op.attention_prefill/tiny/fp16-b1-h2-s16-d16                        23363      22514  1.038
+op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8                            110395     108286  1.019
+op.cumsum/tiny/fp32-r4-c64                                           1075       1048  1.026
+op.embedding/tiny/fp16-v256-d64-t16                                  4248       4156  1.022
+op.gelu_tanh/tiny/fp16-n256                                          1972       1764  1.118
+op.layernorm/tiny/fp16-r4-d64                                        2043       1791  1.141
+op.matmul/tiny/fp32-m16-k32-n16                                      3184       3024  1.053
+op.rmsnorm/tiny/fp16-r4-d64                                          1406       1409  0.998
+op.rope/tiny/fp16-b1-h2-s16-d16                                      3863       3724  1.037
+op.silu/tiny/fp16-n256                                               1462       1561  0.937
+op.softmax/tiny/fp16-r4-c64                                          2465       2579  0.956
+op.softmax/tiny/fp32-r3-c37                                          1340       1279  1.048
+op.swiglu/tiny/fp16-n256                                             1660       1775  0.935
+op.transpose/tiny/fp32-r32-c32                                       2268       2208  1.027
+points 18/18  S_geo 1.0328  sum-ratio 1.0319  slower>2%: 3
+pass               op.transpose/tiny/fp32-r32-c32                             time=2268cycles eta=0.4515 err=0.0 [22.0s]
+18/18 pass in 1360s -> /home/zhongchun/r42/out/fp8_tiny_base.jsonl
+DONE 0
+base 18 {'pass'}
+new 18 {'pass'}

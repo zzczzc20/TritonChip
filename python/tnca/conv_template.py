@@ -20,9 +20,15 @@ engine moves as it lies in memory:
   * w: a rank-4 descriptor over [KH, KW, Cout, Cin] (Cin contiguous), box [1, 1, BLOCK_N, BLOCK_K]. This
     layout is the one weight copy the lowering makes.
   * acc rows are runs of the output's contiguous dimension, so the epilogue stores a row per vector store.
-A program takes BLOCK_M consecutive output columns of ONE output row (n, oh come from the program id with
-scalar arithmetic) and BLOCK_N output channels; the store is the template's own masked epilogue, with
-Inductor's epilogue fusion (bias, batch norm, activation, residual) as for upstream's template.
+A program takes BLOCK_N output channels and BLOCK_M lanes. Row tiling (the general case): the lanes are
+BLOCK_M consecutive output columns of ONE output row (n, oh come from the program id with scalar arithmetic).
+Flat tiling (stride 1, output as wide as the input, width not a multiple of BLOCK_M): the lanes are BLOCK_M
+consecutive output pixels of the image plane in row-major order, across row ends, so a tile is never cut by
+a row end (a 8-wide or 56-wide image fills every lane). A tap is then one constant shift of the flat input
+index, the box reads the image plane as one dimension (rows above and below the image fall outside it and
+are zeros), and the lanes whose tap wrapped across a row end are dropped from the accumulation by a lane
+select. The store is the template's own masked epilogue, with Inductor's epilogue fusion (bias, batch norm,
+activation, residual) as for upstream's template.
 
 Accumulation order is upstream's (taps in (kh, kw) order, each a K loop over input channels in increasing
 order, binary32), and out-of-bounds elements are zeros as upstream's masked loads are, so the result equals
@@ -58,6 +64,59 @@ SOURCE = r"""
     stride_wh : tl.constexpr = {{stride("W", 2)}}
     stride_ww : tl.constexpr = {{stride("W", 3)}}
 
+{% if FLAT %}
+    # Flat tiling (stride 1 and OUT_W == IN_W): a program takes BLOCK_M consecutive output pixels in
+    # row-major order, across row ends. A tap is then one constant shift of the flat input index,
+    # (kh*dilation_h - pad_h)*IN_W + (kw*dilation_w - pad_w), so the box is BLOCK_M consecutive elements of the
+    # image plane read as one dimension; rows above and below the image fall outside that dimension (zeros),
+    # and the lanes that wrap across a row end are dropped from the accumulation by a lane select.
+    TILES = (OUT_H * OUT_W + BLOCK_M - 1) // BLOCK_M
+    pid_m = tl.program_id(0).to(INDEX_DTYPE)
+    idx_t = pid_m % TILES
+    on = pid_m // TILES
+    m0 = idx_t * BLOCK_M
+    oc0 = tl.program_id(1).to(INDEX_DTYPE) * BLOCK_N
+    idx_m = m0 + tl.arange(0, BLOCK_M)
+    idx_y_c = oc0 + tl.arange(0, BLOCK_N)
+    ow = idx_m % OUT_W
+
+    x_desc = tl.make_tensor_descriptor(
+        X, shape=[BATCH, IN_C, IN_H * IN_W], strides=[stride_xn, stride_xc, stride_xw],
+        block_shape=[1, BLOCK_K, BLOCK_M])
+    w_desc = tl.make_tensor_descriptor(
+        W, shape=[KERNEL_H, KERNEL_W, OUT_C, IN_C], strides=[stride_wh, stride_ww, stride_wo, stride_wc],
+        block_shape=[1, 1, BLOCK_N, BLOCK_K])
+
+    # The tile is the transposed product: acc[cout, lane] += w[cout, cin] @ x[cin, lane]. A row of the
+    # activation box is a run of BLOCK_M consecutive lanes (contiguous in NCHW), a row of the weight box is a
+    # run of input channels, and a row of acc is a run of the output's contiguous dimension.
+    acc = tl.zeros((BLOCK_N, BLOCK_M), dtype=tl.float32)
+
+    BLOCK_K_COUNT = (IN_C + BLOCK_K - 1) // BLOCK_K
+    for ijk in range(KERNEL_H * KERNEL_W * BLOCK_K_COUNT):
+        k = (ijk % BLOCK_K_COUNT) * BLOCK_K
+        ij = ijk // BLOCK_K_COUNT
+        i = ij // KERNEL_W
+        j = ij % KERNEL_W
+
+        matrix_w = tl.reshape(w_desc.load([i, j, oc0, k]), [BLOCK_N, BLOCK_K])
+        matrix_x = tl.reshape(
+            x_desc.load([on, k, m0 + (i * DILATION_H - PADDING_H) * IN_W + (j * DILATION_W - PADDING_W)]),
+            [BLOCK_K, BLOCK_M])
+{% if KERNEL_W > 1 %}
+        # a lane whose tap wrapped across a row end read a pixel of the neighbouring row: it contributes zero
+        col = ow + (j * DILATION_W - PADDING_W)
+        acc += tl.where(((col >= 0) & (col < IN_W))[None, :], tl.dot(matrix_w, matrix_x, allow_tf32=ALLOW_TF32), 0.0)
+{% else %}
+        acc += tl.dot(matrix_w, matrix_x, allow_tf32=ALLOW_TF32)
+{% endif %}
+
+    mask = (idx_y_c < OUT_C)[:, None] & (idx_m < OUT_H * OUT_W)[None, :]
+    idx_n = on
+    idx_c = idx_y_c[:, None]
+    idx_h = 0
+    idx_w = idx_m[None, :]
+{% else %}
     # One program: BLOCK_M consecutive output columns of one output row (n, oh), BLOCK_N output channels.
     OUT_W_BLOCKS = (OUT_W + BLOCK_M - 1) // BLOCK_M
     pid_m = tl.program_id(0).to(INDEX_DTYPE)
@@ -100,6 +159,7 @@ SOURCE = r"""
     idx_c = idx_y_c[:, None]
     idx_h = oh
     idx_w = idx_y_w[None, :]
+{% endif %}
 
     # inductor generates a suffix
     {{store_output(("idx_n", "idx_c", "idx_h", "idx_w"), "acc", "mask", val_shape=("BLOCK_N", "BLOCK_M"))}}
@@ -160,6 +220,8 @@ def register():
 
     @SymbolicGridFn
     def conv2d_row_grid(n, c, h, w, meta, *, cdiv):
+        if meta["FLAT"]:
+            return (n * cdiv(h * w, meta["BLOCK_M"]), cdiv(c, meta["BLOCK_N"]), 1)
         return (n * h * cdiv(w, meta["BLOCK_M"]), cdiv(c, meta["BLOCK_N"]), 1)
 
     template = TritonTemplate(name="convolution2d_descriptor", grid=conv2d_row_grid, source=SOURCE)
@@ -185,14 +247,20 @@ def register():
                                   transposed=False, output_padding=(0, 0), groups=1)
         choices = []
         device_type = ir.get_device_type(x)
+        n_, c_, h_, w_ = (sv.guard_int(d) for d in x.get_size())
+        ow_ = (w_ + 2 * padding[1] - dilation[1] * (kw - 1) - 1) // stride[1] + 1
         for cfg in V.choices.get_conv_configs(device_type)(
                 sympy_product([x.get_size()[0], *x.get_size()[2:]]), out_chan, in_chan,
                 dtype_size=x.get_dtype().itemsize):
+            block_m = cfg.kwargs['BLOCK_M']
+            # Flat tiling where a row of the output is not a whole number of tiles (a tile would be cut by the
+            # row end) and the shift of a tap is one constant: stride 1, output as wide as the input.
+            flat = (stride == (1, 1) and ow_ == w_ and w_ % block_m != 0)
             template.maybe_append_choice(
                 choices, input_nodes=(x, weight), layout=layout,
                 KERNEL_H=kh, KERNEL_W=kw, STRIDE_H=stride[0], STRIDE_W=stride[1],
                 PADDING_H=padding[0], PADDING_W=padding[1], DILATION_H=dilation[0], DILATION_W=dilation[1],
-                ALLOW_TF32=torch.backends.cudnn.fp32_precision == "tf32",
+                ALLOW_TF32=torch.backends.cudnn.fp32_precision == "tf32", FLAT=flat,
                 num_stages=cfg.num_stages, num_warps=cfg.num_warps, **cfg.kwargs)
         node, _ = autotune_select_algorithm("convolution", choices, [x, weight], layout)
         if bias is not None:

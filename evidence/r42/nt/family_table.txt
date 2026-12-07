@@ -1,0 +1,38 @@
+point                                                            board cycles  MAC/c  kernels vs R42 head     model x board-rate x
+model.gpt2_block/large/fp16-d1024-h16-b1-s512                       341351643   19.7  CHANGED (pre-copy)        1.213        1.371
+model.gpt2_block/medium/fp16-d160-h5-b1-s64                           1118116   18.2  assembly identical                          
+model.gpt2_block/small/fp16-d128-h4-b1-s64                             823452   15.9  assembly identical                          
+model.gpt2_block/tiny/fp16-d64-h4-b1-s16                                85434    9.4  assembly identical                          
+model.llama_prefill/hbm/fp16-b1-s512                               1311732383   18.4  CHANGED (pre-copy)        1.122        1.210
+model.llama_prefill/large/fp16-b1-s512                            21404783855   23.7  CHANGED (pre-copy)        1.249        1.715
+model.llama_prefill/medium/fp16-b1-s64                                6131961   17.0  assembly identical                          
+model.llama_prefill/small/fp16-b1-s64                                 3881024   12.7  assembly identical                          
+model.llama_prefill/tiny/fp16-b1-s16                                   268670    4.6  assembly identical                          
+model.mlp/large/fp16-t512-d2048                                     762423106   22.5  CHANGED (pre-copy)        1.349        2.111
+model.mlp/medium/fp16-t128-d128                                        704822   23.8  assembly identical                          
+model.mlp/small/fp16-t64-d128                                          352977   23.8  assembly identical                          
+model.mlp/tiny/fp16-t16-d64                                             35738   14.7  assembly identical                          
+op.fp8_linear/xl/fp8-m1-k2048-n12288                                  9124462    2.8  assembly identical                          
+op.fp8_linear/xl/fp8-m1-k2048-n151936                               114453505    2.7  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m1-k2048-n4096                                   3189222    2.6  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m1-k6144-n2048                                   5449277    2.3  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m16-k2048-n12288                                14756179   27.3  assembly identical                          
+op.fp8_linear/xl/fp8-m16-k2048-n151936                              181086814   27.5  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m16-k6144-n2048                                  9111855   22.1  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m2048-k2048-n12288                            1944145517   26.5  assembly identical                          
+op.fp8_linear/xl/fp8-m2048-k2048-n2048                              323733591   26.5  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m2048-k2048-n4096                              651422050   26.4  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m2048-k6144-n2048                             1069365026   24.1  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m512-k2048-n12288                              502829579   25.6  not dumped (hub kernel)                      
+op.fp8_linear/xl/fp8-m512-k6144-n2048                               274856363   23.4  not dumped (hub kernel)                      
+op.linear/hbm/fp16-m512-k4096-n11008                                792597000   29.1  CHANGED (pre-copy)        1.357        1.615
+op.linear/large/fp16-m512-k2048-n8192                               367722636   23.4  CHANGED (pre-copy)        1.339        2.059
+op.linear/medium/fp16-m128-k320-n256                                   232011   45.2  assembly identical                          
+op.linear/small/fp16-m64-k256-n256                                     106772   39.3  assembly identical                          
+op.linear/tiny/fp16-m16-k64-n64                                          3650   18.0  assembly identical                          
+op.linear/xl/fp16-m2048-k2048-n6144-bias0                          1077899590   23.9  CHANGED (pre-copy)        1.449        2.265
+op.matmul/hbm/fp16-m4096-k4096-n4096                               1286435955   53.4  assembly identical                          
+op.matmul/large/fp16-m2048-k2048-n2048                              156769254   54.8  assembly identical                          
+op.matmul/medium/fp16-m128-k192-n128                                    67560   46.6  assembly identical                          
+op.matmul/small/fp16-m64-k128-n128                                      24699   42.5  assembly identical                          
+op.matmul/tiny/fp16-m16-k32-n16                                          1441    5.7  assembly identical                          

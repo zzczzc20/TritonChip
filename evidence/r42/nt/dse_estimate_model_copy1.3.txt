@@ -1,0 +1,22 @@
+model.gpt2_block/large/fp16-d1024-h16-b1-s512                  board     341351643  predicted       281510013  x 1.213
+       triton_tem_fused_addmm_native_layer_norm M512 N3072 K1024 rho 0.689 (l2 model, proxy m512 k1024 n1024)
+       triton_tem_fused__scaled_dot_product_fla M512 N1024 K1024 rho 0.689 (l2 model, proxy m512 k1024 n1024)
+       triton_tem_fused_add_addmm_gelu_native_l M512 N4096 K1024 rho 0.689 (l2 model, proxy m512 k1024 n1024)
+model.llama_prefill/hbm/fp16-b1-s512                           board    1311732383  predicted      1169141771  x 1.122
+       triton_tem_fused__to_copy_add_embedding_ M512 N1024 K1024 rho 0.689 (l2 model, proxy m512 k1024 n1024)
+       triton_tem_fused__to_copy_add_embedding_ M512 N1024 K1024 rho 0.689 (l2 model, proxy m512 k1024 n1024)
+       triton_tem_fused_mm_t_view_14 M512 N2816 K1024 rho 0.689 (l2 model, proxy m512 k1024 n1024)
+model.llama_prefill/large/fp16-b1-s512                         board   21404783855  predicted     17135480480  x 1.249
+       triton_tem_fused__to_copy_add_embedding_ M512 N2048 K2048 rho 0.687 (l2 model, proxy m512 k2048 n512)
+       triton_tem_fused_mm_t_view_2 M512 N512 K2048 rho 0.687 (l2 model, proxy m512 k2048 n512)
+       triton_tem_fused_mm_t_view_2 M512 N512 K2048 rho 0.687 (l2 model, proxy m512 k2048 n512)
+model.mlp/large/fp16-t512-d2048                                board     762423106  predicted       565117812  x 1.349
+       triton_tem_fused_addmm_gelu_t_0 M512 N8192 K2048 rho 0.687 (l2 model, proxy m512 k2048 n512)
+       triton_tem_fused_addmm_gelu_t_1 M512 N2048 K8192 rho 0.681 (l2 model, proxy m512 k8192 n128)
+op.linear/hbm/fp16-m512-k4096-n11008                           board     792597000  predicted       584237548  x 1.357
+       triton_tem_fused_addmm_t_0 M512 N11008 K4096 rho 0.663 (l2 model, proxy m512 k4096 n256)
+op.linear/large/fp16-m512-k2048-n8192                          board     367722636  predicted       274556905  x 1.339
+       triton_tem_fused_addmm_t_0 M512 N8192 K2048 rho 0.687 (l2 model, proxy m512 k2048 n512)
+op.linear/xl/fp16-m2048-k2048-n6144-bias0                      board    1077899590  predicted       744096257  x 1.449
+       triton_tem_fused_mm_t_0 M2048 N6144 K2048 rho 0.675 (l2 model, proxy m2048 k2048 n512)
+points 145, changed 7, geometric mean speedup of the 145 (cycles) 1.0125

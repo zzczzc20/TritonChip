@@ -1,0 +1,22 @@
+model.gpt2_block/large/fp16-d1024-h16-b1-s512                  board     341351643  predicted       249065402  x 1.371
+       triton_tem_fused_addmm_native_layer_norm M512 N3072 K1024 rho 0.545 (board rates K=4096 pair, used for K=1024)
+       triton_tem_fused__scaled_dot_product_fla M512 N1024 K1024 rho 0.545 (board rates K=4096 pair, used for K=1024)
+       triton_tem_fused_add_addmm_gelu_native_l M512 N4096 K1024 rho 0.545 (board rates K=4096 pair, used for K=1024)
+model.llama_prefill/hbm/fp16-b1-s512                           board    1311732383  predicted      1084017351  x 1.210
+       triton_tem_fused__to_copy_add_embedding_ M512 N1024 K1024 rho 0.545 (board rates K=4096 pair, used for K=1024)
+       triton_tem_fused__to_copy_add_embedding_ M512 N1024 K1024 rho 0.545 (board rates K=4096 pair, used for K=1024)
+       triton_tem_fused_mm_t_view_14 M512 N2816 K1024 rho 0.545 (board rates K=4096 pair, used for K=1024)
+model.llama_prefill/large/fp16-b1-s512                         board   21404783855  predicted     12480804713  x 1.715
+       triton_tem_fused__to_copy_add_embedding_ M512 N2048 K2048 rho 0.426 (board rates K=2048 pair)
+       triton_tem_fused_mm_t_view_2 M512 N512 K2048 rho 0.426 (board rates K=2048 pair)
+       triton_tem_fused_mm_t_view_2 M512 N512 K2048 rho 0.426 (board rates K=2048 pair)
+model.mlp/large/fp16-t512-d2048                                board     762423106  predicted       361218531  x 2.111
+       triton_tem_fused_addmm_gelu_t_0 M512 N8192 K2048 rho 0.426 (board rates K=2048 pair)
+       triton_tem_fused_addmm_gelu_t_1 M512 N2048 K8192 rho 0.407 (board NT K=8192 (mlp large kernel 1) over NN large)
+op.linear/hbm/fp16-m512-k4096-n11008                           board     792597000  predicted       490819640  x 1.615
+       triton_tem_fused_addmm_t_0 M512 N11008 K4096 rho 0.545 (board rates K=4096 pair)
+op.linear/large/fp16-m512-k2048-n8192                          board     367722636  predicted       178590829  x 2.059
+       triton_tem_fused_addmm_t_0 M512 N8192 K2048 rho 0.426 (board rates K=2048 pair)
+op.linear/xl/fp16-m2048-k2048-n6144-bias0                      board    1077899590  predicted       475925853  x 2.265
+       triton_tem_fused_mm_t_0 M2048 N6144 K2048 rho 0.426 (board rates K=2048 pair)
+points 145, changed 7, geometric mean speedup of the 145 (cycles) 1.0266

@@ -1,0 +1,16 @@
+model.mlp/tiny/fp16-t16-d64                                         79976      79976  1.000
+op.bmm/tiny/fp16-b2-m16-k16-n16                                      1864       1864  1.000
+op.gemv/tiny/fp16-k64-n64                                            4760       4760  1.000
+op.linear/tiny/fp16-m16-k64-n64                                      5575       5575  1.000
+op.matmul/tiny/fp16-m16-k32-n16                                      1007       1007  1.000
+points 5/5  S_geo 1.0000  sum-ratio 1.0000  slower>2%: 0
+off op.matmul/tiny/fp16-m16-k32-n16 pass 1007 0.00040886770849252635
+off op.linear/tiny/fp16-m16-k64-n64 pass 5575 0.000251381425595787
+off op.gemv/tiny/fp16-k64-n64 pass 4760 0.0003614329095968645
+off op.bmm/tiny/fp16-b2-m16-k16-n16 pass 1864 0.0004098407477536124
+off model.mlp/tiny/fp16-t16-d64 pass 79976 0.0004260301140295764
+on op.matmul/tiny/fp16-m16-k32-n16 pass 1007 0.00040886770849252635
+on op.linear/tiny/fp16-m16-k64-n64 pass 5575 0.000251381425595787
+on op.gemv/tiny/fp16-k64-n64 pass 4760 0.0003614329095968645
+on op.bmm/tiny/fp16-b2-m16-k16-n16 pass 1864 0.0004098407477536124
+on model.mlp/tiny/fp16-t16-d64 pass 79976 0.0004260301140295764

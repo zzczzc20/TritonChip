@@ -1,0 +1,87 @@
+### t2_kladder
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k1000-n256                        8185761   4.00   7438742     59634    229984    229216   2322432          0    24192   0.449
+op.linearnb/large/fp16-m128-k1024-n256                        1251583  26.81    806872    395924    384892    384124   1581056   10672004    24576   0.734
+op.linearnb/large/fp16-m128-k1536-n256                        1575383  31.95   1506297    368141    499682    498914   2367488   12781072    36864   0.635
+op.linearnb/large/fp16-m128-k2000-n256                        1659688  39.49   2593074    180602    313148    312380   3080192   12561093    48000   0.306
+op.linearnb/large/fp16-m128-k2048-n256                        2440918  27.49   1595623    787254    777675    776907   3153920   21145856    49152   0.742
+op.linearnb/large/fp16-m128-k320-n256                          270004  38.84    431645     23823     50876     50108    499712    1885853     7680   0.311
+op.linearnb/large/fp16-m128-k4096-n256                        4879957  27.50   3192718   1624152   1489410   1488642   6299648   42146597    98304   0.710
+op.linearnb/large/fp16-m128-k512-n256                          558183  30.06    496848    138432    165976    165208    794624    4376896    12288   0.633
+op.matmul/large/fp16-m128-k1000-n256                          4329921   7.57   3133858     49896    188510    187742   2322432          0    24192   0.368
+op.matmul/large/fp16-m128-k1024-n256                          1217186  27.57    891118    528097    168473    167705   1581056   10725585    24576   0.321
+op.matmul/large/fp16-m128-k1536-n256                          1816587  27.71   1297467    820082    256571    255803   2367488   16398043    36864   0.326
+op.matmul/large/fp16-m128-k2000-n256                          2219203  29.53   1835709    948135    302980    302212   3080192   19796492    48000   0.296
+op.matmul/large/fp16-m128-k2048-n256                          2384211  28.15   1765244   1057058    338250    337482   3153920   21435699    49152   0.323
+op.matmul/large/fp16-m128-k320-n256                            368244  28.48    316564    140847     48933     48165    499712    3111564     7680   0.299
+op.matmul/large/fp16-m128-k4096-n256                          4763113  28.18   3510242   2125736    670302    669534   6299648   42868156    98304   0.320
+op.matmul/large/fp16-m128-k512-n256                            593367  28.27    480124    241297     79835     79067    794624    5114130    12288   0.305
+### t3_large
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linear/large/fp16-m512-k2048-n8192                       300038447  28.63 208355173 104576407  92146540  92145772 403701760 2670459298  6291456   0.687
+op.matmul/large/fp16-m2048-k2048-n2048                      286284418  30.00 231115273 130702433  42719742  42718974 403701760 2663521437  6291456   0.318
+### t4_l2_k2048
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k2048-n256                        1095616  61.25      4082       492    789514    788746    524288          0    49152   0.753
+op.linearnb/large/fp16-m128-k320-n256                          156393  67.05     80389       873     49274     48506     81920          0     7680   0.301
+op.matmul/large/fp16-m128-k2048-n256                           733633  91.47    152278    280746    361064    360296         0          0    49152   0.344
+op.matmul/large/fp16-m128-k320-n256                            130365  80.43     38595     43146     48795     48027         0          0     7680   0.298
+### t5_l2_w32
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k2048-n256                         962156  69.75    256561      7127    530400    527328    524288          0    49152   0.506
+op.matmul/large/fp16-m128-k2048-n256                           732637  91.60    228397    268304    297387    294315         0          0    49152   0.284
+### t5_l2_w64
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k2048-n256                              0   0.00         0         0         0         0         0          0        0   0.000
+op.matmul/large/fp16-m128-k2048-n256                                0   0.00         0         0         0         0         0          0        0   0.000
+### t5_l2_s1024
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k2048-n256                         799780  83.91    752390       366     41332     17199    524288          0    49152   0.039
+op.matmul/large/fp16-m128-k2048-n256                           729860  91.95    720033     32523     41532     17399         0          0    49152   0.040
+### t6_16_16_32
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k2048-n256                        1590026  42.21     11356     80236    443808    443040    262144          0    32768   0.423
+op.matmul/large/fp16-m128-k2048-n256                          1587025  42.29    360378     84128    353038    352270         0          0    32768   0.337
+### t6_16_32_32
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k2048-n256                        2435978  27.55      4776      1766    394330    393562    262144          0    24576   0.376
+op.matmul/large/fp16-m128-k2048-n256                          1963793  34.17    271700     67858    323458    322690         0          0    24576   0.308
+### t6_16_64_16
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m128-k2048-n256                        2088896  32.13      7050       466    653772    653004    524288          0    40960   0.623
+op.matmul/large/fp16-m128-k2048-n256                          1496705  44.84    326792     14954    319542    318774         0          0    40960   0.305
+### t7_l2_large
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linear/large/fp16-m512-k2048-n8192                       133836353  64.18   1010556     74228 101085944 101085176  67108864          0  6291456   0.753
+op.matmul/large/fp16-m2048-k2048-n2048                       91194222  94.19  26650303  33480573  41499180  41498412         0          0  6291456   0.309
+### t8_l2_rtlshapes
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linearnb/large/fp16-m16-k480-n128                            22844  43.03     10806       306      5040      4272      7680          0      960   0.328
+op.linearnb/large/fp16-m16-k512-n128                            25592  40.97      6140       634     10402      9634      8192          0     1024   0.635
+op.linearnb/large/fp16-m16-k64-n64                               2213  29.61      1229        17       226         0       512          0       64   0.221
+op.matmul/large/fp16-m16-k512-n128                              23876  43.92     11773       182      5221      4453         0          0     1024   0.319
+op.matmul/large/fp16-m16-k64-n64                                 2146  30.54      1229        17       226         0         0          0       64   0.221
+### t10_l2_pp1
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linear/large/fp16-m128-k2048-n512                          2131644  62.96    471336    564858    838854    838086         0          0    98304   0.400
+op.linear/large/fp16-m64-k1024-n1024                          1452213  46.21    296027    296465    496124    495356         0          0    49152   0.473
+op.matmul/large/fp16-m128-k2048-n512                          1467298  91.47    370028    564352    653692    652924         0          0    98304   0.312
+op.matmul/large/fp16-m64-k1024-n1024                           748261  89.69    235405    265315    300920    300152         0          0    49152   0.287
+### t10_l2_pp0
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linear/large/fp16-m128-k2048-n512                          1996002  67.24    412024      3052   1181444   1180676   1048576          0    98304   0.563
+op.linear/large/fp16-m64-k1024-n1024                          1110049  60.46     15888      2086    792114    791346    524288          0    49152   0.755
+op.matmul/large/fp16-m128-k2048-n512                          1467298  91.47    370028    564352    653692    652924         0          0    98304   0.312
+op.matmul/large/fp16-m64-k1024-n1024                           748261  89.69    235405    265315    300920    300152         0          0    49152   0.287
+### t10_dse_base_pp1
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linear/large/fp16-m128-k2048-n512                          5185598  25.88   3683400   2060485    864091    863323   6307840   41717139    98304   0.412
+op.linear/large/fp16-m64-k1024-n1024                          2866781  23.41   1959970    989177    513101    512333   3162112   20070412    49152   0.489
+op.matmul/large/fp16-m128-k2048-n512                          4521489  29.68   3659744   2001138    660118    659350   6307840   41563335    98304   0.315
+op.matmul/large/fp16-m64-k1024-n1024                          2234432  30.03   1880147    973645    321480    320712   3162112   20274791    49152   0.307
+### t10_dse_base_pp0
+point                                                          cycles  MAC/c      hits    merges      miss     evict      dmaW    admwait   dmacmd   B/MAC
+op.linear/large/fp16-m128-k2048-n512                          3451750  38.88   4876065    319032   1134351   1133583   6307840   26007729    98304   0.541
+op.linear/large/fp16-m64-k1024-n1024                          2386684  28.12   1640598    824734    718388    717620   3162112   20876254    49152   0.685
+op.matmul/large/fp16-m128-k2048-n512                          4521489  29.68   3659744   2001138    660118    659350   6307840   41563335    98304   0.315
+op.matmul/large/fp16-m64-k1024-n1024                          2234432  30.03   1880147    973645    321480    320712   3162112   20274791    49152   0.307

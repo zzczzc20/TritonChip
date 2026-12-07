@@ -1,0 +1,13 @@
+Three-core board-top RTL stand-in (domain: RTL-3c, simulation, not board), image tools/r42/images/r42img_l_sim.tcl (R41 run-3 geometry + TENSOR_LINE_HALF 1: the line-half rows of the link-2 image; no
+VRF_FWD, no clock levers), profile core-vrf-sync-v5-x8-g2c4-dp, default knobs, tools/r41/link_budget_rtl.py, device cycles of the timed call. Probes: tools/r42/nt/nt_points.py.
+Wall time of one point: 9-33 minutes (8-15 simulated cycles per second), which is why only these shapes were run.
+
+point                                           programs  cycles   note
+op.matmul  m16 k64  n64   (NN)                  4         3350
+op.linearnb m16 k64 n64   (NT, no bias)          4         3426    +2 % : nothing aliases at K = 64 (stride 128 B)
+op.matmul  m16 k512 n128  (NN)                  4         27617
+op.linearnb m16 k512 n128 (NT, row stride 1024 B: the 32 rows fall on 2 sets)  4  33152    NT / NN = 1.20
+op.linearnb m16 k480 n128 (NT, row stride 960 B: no aliasing)                  4  28790    per K = 512 equivalent 30709, NT / NN = 1.11
+
+TLM (config l2) on the same points: NN K512 23,876; NT K512 25,592 (1.07); NT K480 22,844 (per 512: 24,367, 1.02); NN k64 2,146 / NT 2,213. The stand-in is slower than the model on every
+point (1.16-1.56x) and shows a larger NT penalty (1.20 vs 1.07 at K = 512); at four programs it has no cross-program set contention, so it does not reproduce the board's 2.3x at 8192 programs.

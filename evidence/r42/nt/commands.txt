@@ -1,0 +1,22 @@
+# R42 nt: commands in the order they were run. Host: thor (nice -n 19, load checked), local host for edits and seconds-long python only.
+# Tree on thor: ~/r42/nt (mirror of branch R42-nt, `r42_sync_thor`), outputs ~/r42/nt_out (not in the repository; the numbers used are copied below / tables here).
+#
+# 0. TLM binary (domain: SystemC/TLM): cmake -S tools/performance_harness/systemc -B ~/r42/nt_out/tlm-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<SystemC 3.0.2 install of another project on the same account, read only> ; cmake --build ... --target tnca-chip
+#    configs: tlm/dse_base.cfg (= evidence/r42/dse/cfg/dse_base.cfg, unchanged), tlm/l2.cfg = dse_base + the link-2 image's engine and clock (written by the python snippet in PROGRESS.md; diff
+#    against dse_base: clock_hz 135 MHz, hbm_latency_cycles 31, tl_outlet_to_slice_cycles 16, tl_hbm_write_latency_cycles 31, dma_queue 8, dma_line_engine 1, dma_line_buffers 64,
+#    dma_line_rf_cycles 1, dma_line_elig 2 (half-line rows, TENSOR_LINE_HALF), dma_xpose_line_buffer 1), l2_noxb.cfg (no transposed line buffer), l1.cfg (whole lines only).
+# 1. probes: tools/r42/nt/nt_points.py (matched NN / NT-with-bias / NT-without-bias GEMMs at the same M, N, K), tools/r42/nt/sitecustomize.py (NT_POINTS=1 registers them in child processes)
+# 2. kernel dumps (static): ~/r42/nt_out/nt_dump.sh nt NAME POINT...   -> TNCA_KERNEL_DUMP=1 python -m archbench.run --platform tnca --profile core-vrf-sync-v5-x8-g2c4-dp --point POINT --compile-only
+#    asm diff NN vs NT: asm/nn_vs_nt_m16k64n64.diff ; K loops of the large points: asm/kloop_*.s
+# 3. TLM runs: ~/r42/nt_out/nt_tlm.sh nt CFG OUTNAME POINT...   (tools/r42/kfuse_speed_tlm_run.py --points-module tools/r42/nt/nt_points.py, default compiler knobs, TNCA_TRANSFER_POLICY=resident, 3 cores)
+#    tables: python3 tlm_tab.py tlm/<run>/runs  (reads record.json / counters.json of the run directories) -> tlm/tables_so_far.txt and tlm/classes.txt
+# 4. three-core RTL stand-in (domain: RTL-3c, board-top at the R41 run-3 geometry plus TENSOR_LINE_HALF: tools/r42/images/r42img_l_sim.tcl, profile core-vrf-sync-v5-x8-g2c4-dp):
+#    ~/r42/nt_out/nt_mc.sh nt tools/r42/images/r42img_l_sim.tcl core-vrf-sync-v5-x8-g2c4-dp NAME POINT...   (tools/r41/link_budget_rtl.py; 8-35 minutes a point)
+# 5. board rates: python3 tools/r42/nt/board_rates.py <round-4 records.tgz ...> > board_rates.txt ; python3 tools/r42/nt/fp8_block_cost.py <fp8sw evidence> <xl-cand4 records.tgz> > fp8_block_cost.txt
+# 6. whole-suite compile audit (static): ~/r42/nt_out/nt_audit.sh nt pp_on|pp_off IDS145 1 [TNCA_GEMM_PREPACK=0] ; python3 audit_cmp.py audit   -> audit/ (see audit.txt)
+# 7. gates: make compiler (thor) ; ~/r42/r42_run.sh nt core-vrf-sync-v5-x8-g2c4-dp tiny 2 NAME [--set TNCA_GEMM_PREPACK=0] ; python3 ~/r42/r42_cmp.py BASE.jsonl CAND.jsonl
+# 8. DSE-rule estimate: python3 tools/r42/nt/dse_estimate.py --board <round-4 records.tgz ...> --audit-off audit/pp_off --audit-on audit/pp_on --ratios tlm/ratios.json --copy-cpe C
+# 9. DSE-rule proxy classes (TLM l2 and dse_base): ~/r42/nt_out/nt_classes.sh (NT with TNCA_GEMM_PREPACK=0, then default; M and K of the point, N cut to N*K = 2^20) -> tlm/classes.txt, tlm/ratios_l2.json ;
+#    composites: ~/r42/nt_out/nt_comp.sh -> tlm/composite.txt
+# 10. tiny single-core RTL selection: ~/r42/nt_out/nt_tiny_sel.sh (GEMM-bearing tiny points, pre-copy on and off); the full tiny tier (~/r42/r42_run.sh nt PROFILE tiny 2 NAME) was stopped after 3 of 27 points (about 4 h)
+# 11. estimates: python3 tools/r42/nt/dse_estimate.py ... > dse_estimate_*.txt ; python3 tools/r42/nt/family_table.py audit_cmp.txt <board tgz...> dse_estimate_model_copy1.3.txt dse_estimate_boardrates_copy1.3.txt > family_table.txt

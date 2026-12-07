@@ -1,0 +1,17 @@
+#!/bin/bash
+# usage: nt_audit.sh TREE ARMNAME IDFILE JOBS [ENV=VAL ...]  compile-only kernel dumps of every point of IDFILE into ~/r42/nt_out/audit/ARMNAME/<point>/ (one process per point), then sha256 of every .s
+TREE=$1; ARM=$2; IDS=$3; JOBS=$4; shift 4
+cd ~/r42/$TREE || exit 2
+rm -rf python/tnca/data
+source ~/tc_env/env.sh
+export PYTHONPATH=$PWD:$PWD/tools/r42/nt:$PWD/python:$PWD/compiler/python:$PWD/tools/asm
+export NT_POINTS=1
+for kv in "$@"; do export "$kv"; done
+PY=$HOME/tc_env/torchenv/bin/python
+OUT=$HOME/r42/nt_out/audit/$ARM; rm -rf $OUT; mkdir -p $OUT
+run1() { p=$1; f=$(echo $p | tr '/' '_'); d=$OUT/$f; mkdir -p $d
+  TNCA_KERNEL_DUMP=1 TNCA_DUMP_DIR=$d nice -n 19 $PY -m archbench.run --platform tnca --profile core-vrf-sync-v5-x8-g2c4-dp --point $p --compile-only --jobs 1 --out $d/rec.jsonl > $d/run.log 2>&1; echo "$p exit $?"; }
+export -f run1; export OUT PY
+cat $IDS | xargs -P $JOBS -I{} bash -c 'run1 {}'
+(cd $OUT; find . -name "*.s" | sort | xargs sha256sum > ../$ARM.sha256)
+echo DONE

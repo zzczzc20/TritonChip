@@ -1,0 +1,34 @@
+32c32
+<     s.addi       s5, s1, #256                    // TensorMap 1: a 2-D tt.load (built once, at entry)
+---
+>     s.addi       s5, s1, #256                    // TensorMap 1: a tile contiguous down its columns (built once, at entry)
+150,153c150,153
+<     // a 2-D tt.load: one tile into a window (ISA sec 9E)
+<     s.mov        s17, s15                        // coordinates must be consecutive (ISA sec 9E)
+<     s.mov        s18, s14                        // coordinates must be consecutive (ISA sec 9E)
+<     t.ld.async.h w1, d1, s17, s16
+---
+>     // a tile contiguous down its columns: its transpose is a plain tile, written transposed by the engine (ISA sec 9E mod[5])
+>     s.mov        s17, s14                        // coordinates must be consecutive (ISA sec 9E)
+>     s.mov        s18, s15                        // coordinates must be consecutive (ISA sec 9E)
+>     t.ld.async.h.t w1, d1, s17, s16
+172,175c172,175
+<     // a 2-D tt.load: one tile into a window (ISA sec 9E)
+<     s.mov        s19, s17                        // coordinates must be consecutive (ISA sec 9E)
+<     s.mov        s20, s14                        // coordinates must be consecutive (ISA sec 9E)
+<     t.ld.async.h w3, d1, s19, s18
+---
+>     // a tile contiguous down its columns: its transpose is a plain tile, written transposed by the engine (ISA sec 9E mod[5])
+>     s.mov        s19, s14                        // coordinates must be consecutive (ISA sec 9E)
+>     s.mov        s20, s17                        // coordinates must be consecutive (ISA sec 9E)
+>     t.ld.async.h.t w3, d1, s19, s18
+193,196c193,196
+<     // a 2-D tt.load: one tile into a window (ISA sec 9E)
+<     s.mov        s22, s19                        // coordinates must be consecutive (ISA sec 9E)
+<     s.mov        s23, s14                        // coordinates must be consecutive (ISA sec 9E)
+<     t.ld.async.h w1, d1, s22, s20
+---
+>     // a tile contiguous down its columns: its transpose is a plain tile, written transposed by the engine (ISA sec 9E mod[5])
+>     s.mov        s22, s14                        // coordinates must be consecutive (ISA sec 9E)
+>     s.mov        s23, s19                        // coordinates must be consecutive (ISA sec 9E)
+>     t.ld.async.h.t w1, d1, s22, s20

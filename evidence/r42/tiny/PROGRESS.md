@@ -83,3 +83,15 @@ The previous session stopped on a hung tool call (a rejected / unanswered Bash a
 Measured so far (sim, probe runs, head -> const_words [+ reciprocal fold]; same max_rel_err): gelu 1972 -> 1825, softmax fp32 1340 -> 1276, rmsnorm 1406 -> 1350 -> 1217, layernorm 2043 -> 1977 -> 1683,
 silu 1462 -> 1417, softmax fp16 2465 -> 2400, matmul fp16 1007 -> 993. Code-identity table head vs candidate (hex hashes, c2 = const_words + reciprocal fold): 4 of 27 points unchanged (add fp16 / fp32, embedding, rope), 23 changed.
 Next: per-point table from the two runs, `make compiler` gate, measure the wide.py broadcast change (llama_prefill / decode embedding RMSNorm kernels), then the scalar division preamble of the GEMM templates.
+
+## 2026-12-08 ~20:50 HKT -- measured table of the 21 light tiny points, head vs candidate 03db6fbb (sim = single-core RTL, profile core-vrf-sync-v5-x8-g2c4-dp, default knobs)
+Files: `evidence/r42/tiny/sim/table_light_03db6fbb.md` (+ raw records `head_light.jsonl.gz`, `cand_03db6fbb_light.jsonl.gz`, the two head heavy points `head_llama_decode_gpt2.jsonl.gz`).
+Head = tree `~/r42/tiny_base` (R42 6feda543 code, unchanged); candidate = `~/r42/tiny_cand` (this branch at 03db6fbb: `const_words`, `exact_reciprocal` fold, one-element broadcast form in `wide._track_form`).
+21 of 21 pass, max_rel_err identical to all digits at every point (outputs unchanged at the checks), geomean head/candidate 1.030, no point slower than 2 %:
+layernorm 1.214, rmsnorm 1.155, gelu 1.081, softmax fp32 1.050, silu 1.032, swiglu 1.030, attention_decode 1.028, softmax fp16 1.027, matmul fp16 1.014, bmm 1.014, cumsum 1.011, argmax 1.005, transpose 1.005, linear 1.004, matmul fp32 1.004,
+add fp16 / fp32, embedding, rope 1.000 (identical code), attention_prefill 0.995 and gemv 0.988 (a changed kernel schedule: gemv 365 -> 355 words but +60 cycles; scheduling noise of the in-order core, not a mechanism of the change; within the 2 % limit).
+Heavy points (mlp, gpt2_block, llama_decode, conv2d, resnet_block, llama_prefill) are running (candidate: `run_cand.jsonl`; head: `run_base_heavy.jsonl`, pid 439675).
+Negative / mixed results kept (sim, head-like trees; one point each unless stated):
+- Scalar signed-division preamble of the GEMM templates (test the divisor for 1 first, skip the sign fix-ups: `frontend._scalar_sdivide_dynamic`, 25 fewer instructions per program): op.matmul fp16 tiny 993 -> 993 cycles. The preamble runs while the transfer engine is still busy with the first
+  descriptor snapshot (`td.load d1` held 39 cycles, `w.def` 46), so it is hidden; no gain, change dropped (not committed).
+- REDUCTION_MIN_BLOCKS 4 -> 1 (short rows as one wide block; trees on top of const_words + reciprocal fold): layernorm 1683 -> 2057, rmsnorm 1217 -> 1435, softmax fp16 2400 -> 2786, fp32 1276 -> 1944: worse everywhere. 4 -> 2: layernorm 1728 (+2.7 %), rmsnorm 1131 (-7 %), softmax fp16 2037 (-15 %), softmax fp32 1634 (+28 %, the cause of this one is not understood): mixed, not adopted.

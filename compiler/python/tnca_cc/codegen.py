@@ -476,6 +476,63 @@ class CodeGen:
             out[d] = dst
         return out
 
+    _WINDOW_PUT_BETWEEN = frozenset({'comment', 'const', 'sbin', 'sbini', 'scmp', 'arange', 'splat', 'vmovi', 'vbin', 'vun',
+                                    'vfma', 'vfms', 'vcvt', 'vextract', 'vcmp', 'vselect', 'pbin', 'pun', 'load', 'sload'})
+
+    class _Reg:
+        """A register number standing where `_coalescable` wants a Value (the register of a window slot)."""
+        def __init__(self, reg):
+            self.reg = reg
+
+    def _window_put_coalescable(self, ops):
+        """{position of a vector load: the window register it can load into}.
+
+        R42 fp8: `v = load(...); window_put(w, i, v)` is `v.ld Vtmp; v.mov Vw+i, Vtmp`, a register the load could have
+        written directly: the window's registers are reserved for it, so nothing else holds one. The load is the only
+        definition of `v` and the put its only reader, nothing between the two (in the same basic block) names the
+        window, so no matrix command or transfer reads or writes those registers in between. Default on,
+        TNCA_WINDOW_PUT_COALESCE=0 keeps the hand-off through a move."""
+        import os as _os
+        if _os.environ.get('TNCA_WINDOW_PUT_COALESCE', '1') == '0':
+            return {}
+        defined, uses, written = {}, {}, set()
+        for i, op in enumerate(ops):
+            for r in op.results:
+                defined.setdefault(id(r), []).append(i)
+            for v in list(op.operands) + [a for a in op.attrs.values() if isinstance(a, Value)]:
+                if isinstance(v, Value):
+                    uses.setdefault(id(v), []).append(i)
+            if op.kind in ('assign', 'vinsert') and op.operands:
+                written.add(id(op.operands[0]))
+        aliases = {}                       # id(alias value) -> id(window)
+        for op in ops:
+            if op.kind == 'window_reg':
+                aliases[id(op.results[0])] = id(op.operands[0])
+        out = {}
+        for p, op in enumerate(ops):
+            if op.kind != 'window_put':
+                continue
+            window, value = op.operands
+            if window.reg is None or not isinstance(value, Value) or value.kind != VECTOR:
+                continue
+            if id(value) in written or len(defined.get(id(value), ())) != 1 or uses.get(id(value)) != [p]:
+                continue
+            d = defined[id(value)][0]
+            if d >= p or ops[d].kind != 'load' or ops[d].attrs.get('mask') is not None or d in out:
+                continue
+            between = ops[d + 1:p]
+            # Only plain computation and reads may sit between the load and the put: a wait on a matrix command that
+            # still reads the window, a transfer into it, a fence, a branch are all reasons the write belongs at the put.
+            if any(o.kind not in self._WINDOW_PUT_BETWEEN for o in between):
+                continue
+            named = lambda v: v is window or aliases.get(id(v)) == id(window)
+            if any(named(v) for o in between
+                   for v in list(o.operands) + list(o.results)
+                   + [x for x in o.attrs.values() if isinstance(x, Value)]):
+                continue
+            out[d] = self._Reg(window.reg + op.attrs['offset'])
+        return out
+
     @staticmethod
     def _n(v, prefix):
         return f"{prefix}{v.reg}"
@@ -507,6 +564,8 @@ class CodeGen:
             ops = role.region.ops = self._sink_scalar_updates(ops)
         self._compute_last_uses(ops)
         coalesce = self._coalescable(ops) if getattr(self.kernel, 'coalesce_assigns', False) else {}
+        for d, shim in self._window_put_coalescable(ops).items():
+            coalesce.setdefault(d, shim)
         for i, op in enumerate(ops):
             dst = coalesce.get(i)
             if dst is not None and dst.reg is not None and op.results[0].reg is None:
@@ -1183,6 +1242,8 @@ class CodeGen:
         if window.reg is None:
             raise Diagnostic(f"window {window.name} has no register range")
         dst = window.reg + op.attrs['offset']
+        if id(value) in self._coalesced and value.reg == dst:
+            return                            # loaded into the window register (_window_put_coalescable)
         self._emit('v.mov', f"v{dst}", f"v{value.reg}",
                     comment='hand off through the shared window (sec 7.3)')
 

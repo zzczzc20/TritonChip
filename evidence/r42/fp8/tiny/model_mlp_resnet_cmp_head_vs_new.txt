@@ -1,0 +1,5 @@
+model.mlp/tiny/fp16-t16-d64                                         79976      61050  1.310
+model.resnet_block/tiny/fp32-n1-c8-hw8                             246924     241659  1.022
+points 2/2  S_geo 1.1570  sum-ratio 1.0799  slower>2%: 0
+base [('model.mlp/tiny/fp16-t16-d64', 'pass'), ('model.resnet_block/tiny/fp32-n1-c8-hw8', 'pass')]
+new [('model.mlp/tiny/fp16-t16-d64', 'pass'), ('model.resnet_block/tiny/fp32-n1-c8-hw8', 'pass')]

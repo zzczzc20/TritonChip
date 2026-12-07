@@ -1064,6 +1064,7 @@ class TTIRImporter:
                 values = [None] * len(carried)
                 lane_updates = []
                 yielded_shares = set()
+                in_place = []        # (carried accumulator, row getter): written row by row after the loop below
                 order = range(len(carried))
                 if self.large_tiles:
                     # Tiles first: the scalar snapshots then live for a few
@@ -1101,12 +1102,7 @@ class TTIRImporter:
                             # computed: no operation of the iteration reads this carry's old value except the
                             # chain that makes the new one, so each row is read before it is overwritten and
                             # there is no snapshot to take (a store, a fence and a load a row, then the copy).
-                            row_of = {}
-                            get = self._tile_row_getter(self._tile_of(src))
-                            for r in range(dst.rows):
-                                if r not in row_of:
-                                    row_of[r] = self.b.const(r)
-                                self.b.acc_write(dst.handle, row_of[r], get(r))
+                            in_place.append((dst, self._tile_row_getter(self._tile_of(src))))
                             self._carried_in_place = getattr(self, '_carried_in_place', 0) + 1
                             continue
                         if i in pointer_tiles:
@@ -1147,6 +1143,22 @@ class TTIRImporter:
                                 continue
                             yielded_shares.add(shared_scalars[i])
                         values[i] = self._copy_value(v)
+                if in_place:
+                    # Row by row across the carried chunks of a tile (the chunks of one row together, TNCA_ROW_MAJOR_YIELD=0
+                    # restores chunk by chunk): a per-row value the chunks share, such as the row's activation scale
+                    # splatted across the columns, is then formed once for the row (`_row_splats`) instead of once
+                    # per chunk. Each chunk's chain reads only its own old rows, so the order across chunks is free.
+                    import os as _os2
+                    if _os2.environ.get('TNCA_ROW_MAJOR_YIELD', '1') == '0':
+                        for d, g in in_place:
+                            for r in range(d.rows):
+                                self.b.acc_write(d.handle, self.b.const(r), g(r))
+                    else:
+                        for r in range(max(d.rows for d, _ in in_place)):
+                            with self._row_splats():
+                                for d, g in in_place:
+                                    if r < d.rows:
+                                        self.b.acc_write(d.handle, self.b.const(r), g(r))
                 for held, index in lane_updates:
                     self.b._emit('assign', [], [held, index])
                 for i, (dst, src) in enumerate(zip(carried, values)):
@@ -3483,30 +3495,46 @@ class TTIRImporter:
         pending = {}
         a_tile = None
         all_a_rows_equal = True
-        for idx, (s0, j) in enumerate(items):
+        # MMA overlap (R42 fp8): every command used to be awaited the moment it was issued, so the matrix unit's
+        # latency (about 1.4 x its 128 busy cycles for a 16x16x32 FP8 command) was a stall with nothing in it, 32
+        # times per 128-wide K block. With the overlap the wait of command i is placed after the issue of command
+        # i+1 (the window of i-1 is then free for the next transfer) and the staging of the NEXT K step's A rows, which
+        # does not depend on any matrix result, is emitted between the commands. Same commands, same operands, same
+        # accumulation order per accumulator: bit for bit the serial result. TNCA_X8_MMA_OVERLAP=0 = the serial form.
+        overlap = lookahead and _os.environ.get('TNCA_X8_MMA_OVERLAP', '1') != '0'
+
+        def stage_a(s0):
+            """A for K step s0, row-major (element (m, k) at m*step + k), as (emitters, finish): one emitter per
+            (column chunk, row) writes a row's bytes to scratch, `finish` fences, hands the scratch to an A window and
+            returns its Tile. The serial path runs them back to back, the overlap path spreads the emitters of the
+            next step over the commands of this one."""
+            nonlocal all_a_rows_equal
             rc = s0 // vlen
-            if idx not in pending:
-                pending[idx] = issue(*items[idx], idx % fill_count)
-            if lookahead and idx + 1 < len(items):
-                pending[idx + 1] = issue(*items[idx + 1], (idx + 1) % fill_count)
-            if j == 0:
-                # A for this K step, row-major: element (m, k) at m*step + k.
-                a_addr = self._spill_region(step * vlen)
-                repeated_rows = (self._equal_a_stage_enabled()
-                                 and step <= 64 and 64 % step == 0
-                                 and all(a_parts[rc + c].equal_rows for c in range(step // vlen)))
-                all_a_rows_equal = all_a_rows_equal and repeated_rows
-                if repeated_rows:
-                    b.comment('X8 A staging: proven equal rows share a packed register')
-                staged_rows = 64 // step if repeated_rows else vlen
-                for c in range(step // vlen):
-                    part = a_parts[rc + c]
-                    get = self._tile_row_getter(part)
-                    for r in range(staged_rows):
-                        v = get(0 if repeated_rows else r)
-                        if part.store != ae:
-                            v = b.vcvt(part.store, ae, v)
-                        b.store(b.sbini('add', a_addr, r * step + c * vlen), v, size='b')
+            a_addr = self._spill_region(step * vlen)
+            repeated_rows = (self._equal_a_stage_enabled()
+                             and step <= 64 and 64 % step == 0
+                             and all(a_parts[rc + c].equal_rows for c in range(step // vlen)))
+            all_a_rows_equal = all_a_rows_equal and repeated_rows
+            if repeated_rows:
+                b.comment('X8 A staging: proven equal rows share a packed register')
+            staged_rows = 64 // step if repeated_rows else vlen
+            emitters = []
+            getters = [self._tile_row_getter(a_parts[rc + c]) for c in range(step // vlen)]
+            # One emitter per ROW, its column chunks together: the per-row values the chunks share (the row's
+            # address, its scale and reciprocal splatted) are formed once for the row (`_row_splats`); chunk by chunk
+            # they were 16 rows apart and every chunk redid them.
+            for r in range(staged_rows):
+                def emit(r=r):
+                    with self._row_splats():
+                        for c in range(step // vlen):
+                            part = a_parts[rc + c]
+                            v = getters[c](0 if repeated_rows else r)
+                            if part.store != ae:
+                                v = b.vcvt(part.store, ae, v)
+                            b.store(b.sbini('add', a_addr, r * step + c * vlen), v, size='b')
+                emitters.append(emit)
+
+            def finish():
                 b.fence()
                 a_win = self._window_for(vlen, step, ae)
                 if repeated_rows:
@@ -3517,7 +3545,54 @@ class TTIRImporter:
                     for i in range(a_win.length):
                         b.window_put(a_win, i, b.load(a_addr if i == 0 else b.sbini('add', a_addr, i * 64),
                                                       dtype='i32', size='w'))
-                a_tile = Tile('window', a_win, vlen, step, ae)
+                return Tile('window', a_win, vlen, step, ae)
+            return emitters, finish
+
+        if overlap:
+            outstanding = []                 # tokens of MMA commands issued and not yet awaited
+
+            def drain():
+                while outstanding:
+                    b.barrier_wait(outstanding.pop(0))
+            pending[0] = issue(*items[0], 0)
+            emitters, finish = stage_a(items[0][0])
+            for emit in emitters:
+                emit()
+            a_tile = finish()
+            ahead = None                     # (emitters, finish) of the next K step, being staged
+            for idx, (s0, j) in enumerate(items):
+                if j == 0 and idx:
+                    drain()                  # the previous step's commands read the A window
+                    a_tile = ahead[1]()
+                    ahead = None
+                if j == 0 and s0 + step < k:
+                    ahead = stage_a(s0 + step)
+                    todo = list(ahead[0])
+                b_win, tok = pending.pop(idx)
+                b.barrier_wait(tok)
+                outstanding.append(self._mma_issue(accs[j], a_tile, Tile('window', b_win, step, vlen, ae)))
+                if len(outstanding) > 1:
+                    b.barrier_wait(outstanding.pop(0))   # the window of command idx-1 is free
+                if idx + 1 < len(items):
+                    pending[idx + 1] = issue(*items[idx + 1], (idx + 1) % fill_count)
+                if ahead is not None:
+                    take = len(todo) if j == nchunks - 1 else -(-len(ahead[0]) // nchunks)
+                    for emit in todo[:take]:
+                        emit()
+                    del todo[:take]
+            drain()
+            items = []                       # the serial loop below has nothing left to do
+        for idx, (s0, j) in enumerate(items):
+            rc = s0 // vlen
+            if idx not in pending:
+                pending[idx] = issue(*items[idx], idx % fill_count)
+            if lookahead and idx + 1 < len(items):
+                pending[idx + 1] = issue(*items[idx + 1], (idx + 1) % fill_count)
+            if j == 0:
+                emitters, finish = stage_a(s0)
+                for emit in emitters:
+                    emit()
+                a_tile = finish()
             b_win, tok = pending.pop(idx)
             b.barrier_wait(tok)
             self._mma_into(accs[j], a_tile, Tile('window', b_win, step, vlen, ae))
@@ -4310,6 +4385,15 @@ class TTIRImporter:
         """`_vector_to_col` of a register that already holds the lanes: for
         an i1, 0 or 1 in each."""
         def row(r):
+            memo = getattr(self, '_row_splat_memo', None)
+            if memo is not None and elem != 'i1':
+                # Inside a row-major emission (`_row_splats`) the chunks of one row ask for the same splat of the
+                # same lane: one splat, held for the few operations the row takes, instead of one per chunk.
+                key = (id(v), r, elem)
+                hit = memo.get(key)
+                if hit is None:
+                    hit = memo[key] = self.b.splat(self.b.vextract(v, r), dtype=elem)
+                return hit
             result = self.b.splat(self.b.vextract(v, r), dtype=elem)
             return (self.b.vcmp('ne', result, self.b.vmovi(0))
                     if elem == 'i1' else result)
@@ -4317,9 +4401,32 @@ class TTIRImporter:
         return Tile('lazy', row, rows or self.target.vlen, 1, elem, vector=v,
                     replicated=True, row_vector=v if elem != 'i1' else None)
 
+    def _row_splats(self):
+        """Scope in which the per-row splats `_lanes_as_col` and `_row_vector_tile` build are formed once per
+        (vector, row) and reused: the column chunks of a row, emitted together, share them. Straight-line code only:
+        the memo is dropped on leaving the scope, never carried across a label or a branch."""
+        import contextlib
+
+        @contextlib.contextmanager
+        def scope():
+            prior = getattr(self, '_row_splat_memo', None)
+            self._row_splat_memo = {}
+            try:
+                yield
+            finally:
+                self._row_splat_memo = prior
+        return scope()
+
     def _row_vector_tile(self, vec, rows, elem):
         """A [rows, 1] tile whose row r is lane r of `vec` (a splat of it wherever a row is wanted)."""
         def row(r):
+            memo = getattr(self, '_row_splat_memo', None)
+            if memo is not None:
+                key = (id(vec), r, elem)
+                hit = memo.get(key)
+                if hit is None:
+                    hit = memo[key] = self.b.splat(self.b.vextract(vec, r), dtype=elem)
+                return hit
             return self.b.splat(self.b.vextract(vec, r), dtype=elem)
         return Tile('lazy', row, rows, 1, elem, vector=vec, replicated=True, row_vector=vec)
 
@@ -4981,12 +5088,17 @@ class TTIRImporter:
             raise Unsupported(f'MMA K={a.cols} is not implemented by this target')
         return k
 
-    def _mma_into(self, acc, a, b):
+    def _mma_issue(self, acc, a, b):
+        """One matrix command, issued and not awaited: the caller waits on the returned token before anything reads
+        the accumulator or rewrites an operand window."""
         bar = self.b.barrier(name=f"mma{len(self.kernel.barriers)}")
         tok = self.b.barrier_arm(bar, arrivals=0, ops=1)
         self.b.mma_async(acc, a.handle, b.handle, tok, k=self._mma_k(a),
                          dtype=_FP8_FORMATS.get(a.dtype, a.dtype))
-        self.b.barrier_wait(tok)
+        return tok
+
+    def _mma_into(self, acc, a, b):
+        self.b.barrier_wait(self._mma_issue(acc, a, b))
 
     def _mma_fragments(self, a, b):
         """Retile immutable chunks when full operands leave no private VRF.
@@ -5976,9 +6088,17 @@ class TTIRImporter:
                     rvec = self._fconst_cache[key] = mathlib.rcp(
                         self.b, lambda c: self._fconst(c, elem2), divisor.row_vector, dtype=elem2)
                 ieee = bool(self.large_tiles or self.ieee_div)
+                def rcp_row(r):
+                    memo = getattr(self, '_row_splat_memo', None)       # `_row_splats`: one splat per (vector, row)
+                    if memo is None:
+                        return self.b.splat(self.b.vextract(rvec, r), dtype=elem2)
+                    hit = memo.get((id(rvec), r, elem2))
+                    if hit is None:
+                        hit = memo[(id(rvec), r, elem2)] = self.b.splat(self.b.vextract(rvec, r), dtype=elem2)
+                    return hit
                 self._tile_binary(
                     op, lambda xs, e: mathlib.div_with_rcp(self.b, xs[0], xs[1], xs[2], ieee=ieee, dtype=e),
-                    extra=lambda r: self.b.splat(self.b.vextract(rvec, r), dtype=elem2))
+                    extra=rcp_row)
                 return
             self._tile_binary(op, lambda xs, e: div(
                 self.b, lambda c: self._fconst(c, e), xs[0], xs[1],

@@ -996,7 +996,8 @@ def _lower_imported(module, kernel_name, params, target, prov, options, stages, 
             from tnca_cc.optimization import dominating_value_numbering
             import os as _os
             vn = dominating_value_numbering(kernel, scalar_window=int(_os.environ.get('TNCA_VN_SWIN', 64)),
-                                            vector_window=int(_os.environ.get('TNCA_VN_VWIN', 8)))
+                                            vector_window=int(_os.environ.get('TNCA_VN_VWIN', 8)),
+                                            expensive_window=int(_os.environ.get('TNCA_VN_XWIN', 64)))
             prov.record('opt_value_numbering_merged', vn['merged'])
         prov.record('opt_strength_reduced', sr['sites'])
         prov.record('opt_pure_scalar_merged', cse['merged'])
@@ -1090,7 +1091,7 @@ def _lower_imported(module, kernel_name, params, target, prov, options, stages, 
     if not programs_per_launch:
         programs_per_launch = _rctx_spmd(kernel, target, prov, options, stages,
                                          scratch_bytes, 8 * len(params))
-    for retry in ('none', 'off', 'fail'):
+    for retry in ('novec', 'none', 'off', 'fail'):
         if roles_per_program == 2:
             break
         try:
@@ -1114,9 +1115,15 @@ def _lower_imported(module, kernel_name, params, target, prov, options, stages, 
             for key in ('rctx_spmd', 'rctx_slice', 'rctx_spmd_hoisted'):
                 prov.entries.pop(key, None)
             stages.stages.pop('tnir_spmd', None)
-            programs_per_launch = (_rctx_spmd(kernel, target, prov, options, stages,
-                                              scratch_bytes, 8 * len(params), hoist=False)
-                                   if retry == 'none' else 1)
+            if retry == 'novec':
+                # R42 fp8: the first attempt hoists pure vector values out of the program loop too; when that does not
+                # fit the registers, once more with only the scalar hoisting this had before.
+                programs_per_launch = _rctx_spmd(kernel, target, prov, options, stages,
+                                                 scratch_bytes, 8 * len(params), vectors=False)
+            else:
+                programs_per_launch = (_rctx_spmd(kernel, target, prov, options, stages,
+                                                  scratch_bytes, 8 * len(params), hoist=False)
+                                       if retry == 'none' else 1)
     stages.record('asm', asm_text)
 
     code, symbols = adapter.assemble(asm_text, prov=prov)
@@ -1210,7 +1217,7 @@ def _rctx_spmd_wanted(options):
 
 
 def _rctx_spmd(kernel, target, prov, options, stages, scratch_bytes, scratch_slot,
-               hoist=True):
+               hoist=True, vectors=None):
     """R39-05: how many programs one launch runs -- one per Role Context when
     `rctx_spmd` asks for it and the kernel allows it, else one."""
     if not _rctx_spmd_wanted(options):
@@ -1243,7 +1250,8 @@ def _rctx_spmd(kernel, target, prov, options, stages, scratch_bytes, scratch_slo
         return 1
     try:
         hoisted = rctx_spmd.apply(kernel, contexts, scratch_slot, scratch_bytes, hoist=hoist,
-                                    physical_chunk=bool((options or {}).get("physical_chunks", 0)))
+                                    physical_chunk=bool((options or {}).get("physical_chunks", 0)),
+                                    hoist_vectors=vectors)
     except ValueError as e:            # nothing was changed
         prov.record('rctx_spmd_refused', str(e))
         return 1
@@ -1332,16 +1340,24 @@ def _emit_once(kernel, target, prov, opt_level, options, stages):
     # First with the default slack over program order's register peaks and
     # the default window, then with no slack and a narrow window, then
     # program order: the allocator has no spill.
-    attempts = [(None, None), ({'vector': 0, 'scalar': 0, 'pred': 0}, 16)]
+    # R42 fp8: a rung between the two: a kernel the default slack does not fit used to fall straight to none at all and
+    # a 16-operation window (the FP8 matmul's estimate: 13.9k cycles at the default, 18.7k at none), and one that fits
+    # with half the slack and a middle window now keeps most of the default's schedule.
+    # R42 fp8: the first rung (`adaptive`) gives each block the vector slack its register budget allows (up to 8 over
+    # program order's peak), the second is the previous default (4, window 48).
+    attempts = [('adaptive', None), (None, None), ({'vector': 2, 'scalar': 2, 'pred': 0}, 32), ({'vector': 0, 'scalar': 0, 'pred': 0}, 16)]
+    if os.environ.get('TNCA_SCHED_ADAPT', '1') == '0':
+        attempts = attempts[1:]
     for i, (slack, window) in enumerate(attempts):
         trial = kernel if i == 0 else copy.deepcopy(original)
-        rep = schedule_kernel(trial, target, slack=slack, window=window)
+        adaptive = slack == 'adaptive'
+        rep = schedule_kernel(trial, target, slack=None if adaptive else slack, window=window, adaptive=adaptive)
         if i == 0:
             prov.record('schedule_model', rep['model'])
             prov.record('schedule_dropped_argument_loads', rep['dropped_argument_loads'])
         prov.record('schedule_moved', rep['moved'])
         prov.record('schedule_estimate', [rep['estimate_before'], rep['estimate_after']])
-        prov.record('schedule_slack', 'default' if slack is None else 'none')
+        prov.record('schedule_slack', 'adaptive' if adaptive else 'default' if slack is None else ('none' if not slack['vector'] else 'half'))
         stages.record('tnir_sched', str(trial))
         try:
             return adapter.emit(trial, target, prov=prov, opt_level=opt_level,
@@ -1350,6 +1366,7 @@ def _emit_once(kernel, target, prov, opt_level, options, stages):
             if e.detail.get('kind') != 'ResourceError':
                 raise
             last = e
+            prov.record(f'schedule_attempt_{i}_failed', str(e)[:600].replace('\n', ' '))
     prov.record('schedule_fallback', f'program order: {str(last)[:200]}')
     return adapter.emit(original, target, prov=prov, opt_level=opt_level,
                         check_protocol=check, bank_alloc=bank_alloc, window_reuse=window_reuse)
@@ -1424,7 +1441,8 @@ def _compile_tnca_ir(build, kernel_name, signature, constexprs, target, prov,
             from tnca_cc.optimization import dominating_value_numbering
             import os as _os
             vn = dominating_value_numbering(kernel, scalar_window=int(_os.environ.get('TNCA_VN_SWIN', 64)),
-                                            vector_window=int(_os.environ.get('TNCA_VN_VWIN', 8)))
+                                            vector_window=int(_os.environ.get('TNCA_VN_VWIN', 8)),
+                                            expensive_window=int(_os.environ.get('TNCA_VN_XWIN', 64)))
             prov.record('opt_value_numbering_merged', vn['merged'])
         prov.record('opt_strength_reduced', sr['sites'])
         prov.record('opt_pure_scalar_merged', info['merged'])

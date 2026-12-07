@@ -171,7 +171,7 @@ class Model:
                            'atomic', 'atomic_cas')
 
 
-def memory_locations(ops):
+def memory_locations(ops, acc=None):
     """Where each memory access of a flat op list goes: op id -> (region, root, lo, hi).
 
     `region` is 'scratch' for an address built on the launch's scratch base (the importer tags that load or
@@ -221,6 +221,20 @@ def memory_locations(ops):
 
     locs = {}
     for o in ops:
+        if o.kind in ('acc_read', 'acc_write') and len(o.operands) >= 2 and (
+                acc if acc is not None else _os.environ.get('TNCA_SCHED_ACC_LOCS', '1') != '0'):
+            # R42 fp8: an accumulator row is its own storage. Rows of one accumulator, and different accumulators, are
+            # independent; the matrix commands and their waits (effects) still order every access against them.
+            acc, row = o.operands[0], o.operands[1]
+            at = defs.get(id(row), ())
+            rv = None
+            if len(at) == 1 and id(row) not in written and ops[at[0]].kind == 'const' and 'value' in ops[at[0]].attrs:
+                rv = int(ops[at[0]].attrs['value'])
+            if rv is not None and id(acc) not in written:
+                locs[id(o)] = (('acc', id(acc)), id(acc), rv, rv + 1)
+            else:
+                locs[id(o)] = (('acc', id(acc)), None, None, None)
+            continue
         if o.kind not in MEMREAD and o.kind not in MEMWRITE or not o.operands:
             continue
         base = o.operands[0]
@@ -317,6 +331,8 @@ def _graph(units, model, aliased, locs=None):
             n.kind = 'read'
         elif locs is not None and op.kind in MEMWRITE:
             n.kind = 'write'
+        elif locs is not None and op.kind in ('acc_read', 'acc_write') and id(op) in locs:
+            n.kind = 'read' if op.kind == 'acc_read' else 'write'
         else:
             n.kind = 'effect'
         reads = [v for v in _values_in(op) if hasattr(v, 'kind')]
@@ -382,13 +398,14 @@ _FILES = (VECTOR, SCALAR, PRED)
 # How far past program order's peak a block may go, per register file, on
 # the first attempt. aot._emit retries with none before giving up on
 # scheduling a kernel.
-SLACK = {VECTOR: 4, SCALAR: 4, PRED: 1}
+import os as _os
+SLACK = {VECTOR: int(_os.environ.get('TNCA_SCHED_VSLACK', 4)), SCALAR: 4, PRED: 1}
 # How far ahead of the oldest unscheduled operation, in program order, an
 # operation may be taken. Enough to cover the longest latency the model has
 # with independent work; small enough that a block of thousands of
 # independent operations is not hoisted wholesale (which no register file
 # survives).
-WINDOW = 48
+WINDOW = int(_os.environ.get('TNCA_SCHED_WINDOW', 48))
 
 
 class _Pressure:
@@ -470,7 +487,7 @@ class _Pressure:
         return best
 
 
-def schedule_block(block, model, dies_here, aliased, slack=None, window=None, locs=None):
+def schedule_block(block, model, dies_here, aliased, slack=None, window=None, locs=None, vector_slack=None):
     """One basic block, list-scheduled. Returns the new op list.
 
     Each step issues, among the operations whose predecessors are all
@@ -480,6 +497,9 @@ def schedule_block(block, model, dies_here, aliased, slack=None, window=None, lo
     live value to that file goes last.
     """
     slack = SLACK if slack is None else slack
+    if vector_slack is not None and vector_slack > slack[VECTOR]:
+        slack = dict(slack)
+        slack[VECTOR] = vector_slack
     window = WINDOW if window is None else window
     units, tail = _units(block)
     if len(units) < 3:
@@ -604,7 +624,58 @@ def drop_unread_argument_loads(ops):
     return keep, len(ops) - len(keep)
 
 
-def schedule_kernel(kernel, target, *, model=None, slack=None, window=None, disambiguate=None):
+ACC_GAIN = float(_os.environ.get('TNCA_SCHED_ACC_GAIN', 0.9))        # accumulator-row freedom must cut the block's estimate to this fraction
+ADAPT_MARGIN = int(_os.environ.get('TNCA_SCHED_ADAPT_MARGIN', 6))     # vector registers kept back from the budget
+ADAPT_MAX = int(_os.environ.get('TNCA_SCHED_ADAPT_MAX', 8))           # the most vector slack a block gets over program order's peak
+
+
+def _window_peak(spans, lengths, lo, hi):
+    """Most window registers live at once inside operations [lo, hi] (spans: window id -> (first, last) use)."""
+    events = []
+    for key, (a, b) in spans.items():
+        if b < lo or a > hi:
+            continue
+        events.append((max(a, lo), 0, lengths[key]))
+        events.append((min(b, hi), 1, -lengths[key]))
+    now = best = 0
+    for _t, _o, d in sorted(events):
+        now += d
+        best = max(best, now)
+    return best
+
+
+def _adaptive_budget(kernel, target, ops, last):
+    """A function (lo, hi, peak_vectors) -> vector slack for a block, from the register file's size: what the file holds
+    minus the window registers live in the block, the vector values live across it and program order's own peak, less
+    a margin. None when the kernel's windows cannot be analysed (more than one role, an unusual layout): the default."""
+    try:
+        from . import resource_lifetime as rl
+        spans = {}
+        lengths = {}
+        if kernel.windows:
+            uses = rl._uses(kernel, 'window')
+            if uses is None:
+                return None
+            spans = rl._intervals(kernel, uses)
+            lengths = {id(w): w.length for w in kernel.windows}
+        vregs = int(target.vregs_per_rctx)
+    except Exception:
+        return None
+    defined_at, kinds = {}, {}
+    for i, op in enumerate(ops):
+        for r in op.results:
+            defined_at.setdefault(id(r), i)
+            kinds[id(r)] = getattr(r, 'kind', None)
+    vec = [(vid, defined_at[vid], at) for vid, at in last.items() if kinds.get(vid) == VECTOR and vid in defined_at]
+
+    def budget(lo, hi, peak):
+        through = sum(1 for _v, d, at in vec if d < lo and at > hi)
+        free = vregs - _window_peak(spans, lengths, lo, hi) - through - peak
+        return max(0, min(free - ADAPT_MARGIN, ADAPT_MAX))
+    return budget
+
+
+def schedule_kernel(kernel, target, *, model=None, slack=None, window=None, disambiguate=None, adaptive=None):
     """Reorder every basic block of every role. Returns a report:
     {'model', 'blocks', 'moved', 'estimate_before', 'estimate_after',
     'dropped_argument_loads'}."""
@@ -622,9 +693,15 @@ def schedule_kernel(kernel, target, *, model=None, slack=None, window=None, disa
         for op in ops:
             if op.kind in ALIASES:
                 aliased.update(id(r) for r in op.results)
-        locs = memory_locations(ops) if disambiguate else None
+        locs = memory_locations(ops, acc=False) if disambiguate else None
+        # R42 fp8: a block that reads or writes accumulator rows is scheduled twice, once with the accumulator accesses
+        # ordered as before and once with a row an independent location; the second is kept only where the model says it
+        # is at least ACC_GAIN better. (On the FP8 matmul's dequantise-and-accumulate block it halves the block; on a
+        # GEMM epilogue of a few rows the gain is a few percent and the transfer-level model has measured worse.)
+        locs_acc = memory_locations(ops, acc=True) if disambiguate and _os.environ.get('TNCA_SCHED_ACC_LOCS', '1') != '0' else None
         blocks = _blocks(ops)
         last = last_uses(ops)
+        budget = _adaptive_budget(kernel, target, ops, last) if adaptive and slack is None else None
         new = []
         pos = 0
         for bi, blk in enumerate(blocks):
@@ -632,8 +709,20 @@ def schedule_kernel(kernel, target, *, model=None, slack=None, window=None, disa
             pos += len(blk)
             dies_here = {vid for vid, at in last.items() if lo <= at <= hi}
             before = estimate(blk, model, locs)
-            out = schedule_block(blk, model, dies_here, aliased, slack, window, locs)
+            extra = None
+            if budget is not None and len(blk) >= 24:
+                nodes = _graph(_units(blk)[0], model, aliased, locs)
+                peak = _Pressure(nodes, dies_here).peaks(nodes)[VECTOR]
+                extra = budget(lo, hi, peak)
+                if _os.environ.get('TNCA_SCHED_DEBUG'):
+                    print(f'sched block {bi} ops {lo}-{hi} peak {peak} extra {extra}', file=__import__('sys').stderr)
+            out = schedule_block(blk, model, dies_here, aliased, slack, window, locs, vector_slack=extra)
             after = estimate(out, model, locs)
+            if locs_acc is not None and any(o.kind in ('acc_read', 'acc_write') for o in blk):
+                out2 = schedule_block(blk, model, dies_here, aliased, slack, window, locs_acc, vector_slack=extra)
+                after2 = estimate(out2, model, locs_acc)
+                if after2 <= ACC_GAIN * after:
+                    out, after = out2, after2
             if after > before:
                 out = blk                      # never worse than program order
                 after = before

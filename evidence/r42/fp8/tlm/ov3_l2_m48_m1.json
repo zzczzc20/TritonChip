@@ -1,0 +1,222 @@
+{
+ "binary": "/home/zhongchun/r42/fp8_out/tlm-bin/tnca-chip",
+ "points": {
+  "op.fp8_linear/xl/fp8-m1-k1024-n1536": {
+   "bound": 197296.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 982894,
+    "context_park_cycles": 0,
+    "dependency_wait_cycles": 730451,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 12288,
+    "instructions": 613628,
+    "issue_queue_cycles": 18069,
+    "lsu_wait_cycles": 45964,
+    "matrix_engine_busy_cycles": 1116864,
+    "matrix_engine_commands": 32448,
+    "memory_port_service_cycles": 133952,
+    "mma_commands": 6144,
+    "pipeline_freeze_cycles": 194376
+   },
+   "demand": {
+    "fp_ops": 14432,
+    "macs": 1572864,
+    "macs_fp8": 1572864,
+    "read_bytes": 1575296,
+    "sfu_ops": 8,
+    "write_bytes": 3072
+   },
+   "device_cycles": 481620,
+   "fallbacks": [],
+   "first_call_device_cycles": 495057,
+   "launches": 1,
+   "max_rel_err": 0.0,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/fp8_out/tlm-bin/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/fp8_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/fp8_out/tlm/ov3_l2_m48_m1/runs/op.fp8_linear__xl__fp8-m1-k1024-n1536/model"
+   },
+   "model_retired": 613628,
+   "per_launch": [
+    {
+     "cycles": 481620,
+     "grid": [
+      1,
+      12,
+      1
+     ],
+     "kernel": "w8a8_block_dynamic_fp8_matmul_kernel",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 62.66,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.fp8_linear/xl/fp8-m1-k512-n1536": {
+   "bound": 98840.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 490395,
+    "context_park_cycles": 0,
+    "dependency_wait_cycles": 372954,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 6144,
+    "instructions": 406460,
+    "issue_queue_cycles": 10206,
+    "lsu_wait_cycles": 27942,
+    "matrix_engine_busy_cycles": 560064,
+    "matrix_engine_commands": 16320,
+    "memory_port_service_cycles": 67232,
+    "mma_commands": 3072,
+    "pipeline_freeze_cycles": 103846
+   },
+   "demand": {
+    "fp_ops": 7216,
+    "macs": 786432,
+    "macs_fp8": 786432,
+    "read_bytes": 787648,
+    "sfu_ops": 4,
+    "write_bytes": 3072
+   },
+   "device_cycles": 271202,
+   "fallbacks": [],
+   "first_call_device_cycles": 284994,
+   "launches": 1,
+   "max_rel_err": 1.1475470035252644e-06,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/fp8_out/tlm-bin/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/fp8_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/fp8_out/tlm/ov3_l2_m48_m1/runs/op.fp8_linear__xl__fp8-m1-k512-n1536/model"
+   },
+   "model_retired": 406460,
+   "per_launch": [
+    {
+     "cycles": 271202,
+     "grid": [
+      1,
+      12,
+      1
+     ],
+     "kernel": "w8a8_block_dynamic_fp8_matmul_kernel",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 46.8,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.fp8_linear/xl/fp8-m48-k1024-n1536": {
+   "bound": 952382.4,
+   "counters_total": {
+    "barrier_sleep_cycles": 1049670,
+    "context_park_cycles": 0,
+    "dependency_wait_cycles": 8447713,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 49152,
+    "instructions": 4794188,
+    "issue_queue_cycles": 229663,
+    "lsu_wait_cycles": 151310,
+    "matrix_engine_busy_cycles": 4467456,
+    "matrix_engine_commands": 129792,
+    "memory_port_service_cycles": 760688,
+    "mma_commands": 24576,
+    "pipeline_freeze_cycles": 362929
+   },
+   "demand": {
+    "fp_ops": 692736,
+    "macs": 75497472,
+    "macs_fp8": 75497472,
+    "read_bytes": 1671552,
+    "sfu_ops": 384,
+    "write_bytes": 147456
+   },
+   "device_cycles": 3081224,
+   "fallbacks": [],
+   "first_call_device_cycles": 3096719,
+   "launches": 1,
+   "max_rel_err": 0.00024015369836695484,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/fp8_out/tlm-bin/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/fp8_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/fp8_out/tlm/ov3_l2_m48_m1/runs/op.fp8_linear__xl__fp8-m48-k1024-n1536/model"
+   },
+   "model_retired": 4794188,
+   "per_launch": [
+    {
+     "cycles": 3081224,
+     "grid": [
+      1,
+      12,
+      1
+     ],
+     "kernel": "w8a8_block_dynamic_fp8_matmul_kernel",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 109.49,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.fp8_linear/xl/fp8-m48-k512-n1536": {
+   "bound": 476191.2,
+   "counters_total": {
+    "barrier_sleep_cycles": 524454,
+    "context_park_cycles": 0,
+    "dependency_wait_cycles": 4297601,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 24576,
+    "instructions": 2819660,
+    "issue_queue_cycles": 116026,
+    "lsu_wait_cycles": 82261,
+    "matrix_engine_busy_cycles": 2240256,
+    "matrix_engine_commands": 65280,
+    "memory_port_service_cycles": 385136,
+    "mma_commands": 12288,
+    "pipeline_freeze_cycles": 206244
+   },
+   "demand": {
+    "fp_ops": 346368,
+    "macs": 37748736,
+    "macs_fp8": 37748736,
+    "read_bytes": 835776,
+    "sfu_ops": 192,
+    "write_bytes": 147456
+   },
+   "device_cycles": 1681524,
+   "fallbacks": [],
+   "first_call_device_cycles": 1693500,
+   "launches": 1,
+   "max_rel_err": 2.52831715210356e-05,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/fp8_out/tlm-bin/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/fp8_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/fp8_out/tlm/ov3_l2_m48_m1/runs/op.fp8_linear__xl__fp8-m48-k512-n1536/model"
+   },
+   "model_retired": 2819660,
+   "per_launch": [
+    {
+     "cycles": 1681524,
+     "grid": [
+      1,
+      12,
+      1
+     ],
+     "kernel": "w8a8_block_dynamic_fp8_matmul_kernel",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 103.76,
+   "status": "pass",
+   "timing": "serial-grid"
+  }
+ },
+ "source": "/home/zhongchun/r42/fp8_out/tlm/ov3_l2_m48_m1"
+}

@@ -1,0 +1,9 @@
+# single-core RTL (profile core-vrf-sync-v5-x8-g2c4-dp, issue probe), proxy op.fp8_linear/xl/fp8-m16-k256-n128, variant ov1; line 1 = output sha256 (FP8SW_DIGEST_DIR), line 2 = record status / device cycles / correctness; then the census of the K loop with cycles per phase
+0 (16, 128) torch.float16 2911ce454f13daf00320a9ba6706d5d73ec6bb80282160f741e6a66463087819
+0 (16, 128) torch.float16 2911ce454f13daf00320a9ba6706d5d73ec6bb80282160f741e6a66463087819
+phase A: 1230 instructions; s.add 160, v.movi 134, v.ld.h 128, vf.cvt.f16.f32 128, vf.abs 128, s.addi 120, vf.max.ieee 113, v.extract 43, v.insert 32, v.splat 31
+phase B/M: 4089 instructions; v.extract 447, s.add 349, v.splat 318, s.addi 260, vf.fms 256, v.movi 221, v.st.b 159, s.mov 155, v.ld.h 128, vf.cvt.f16.f32 128
+phase C: 1162 instructions; a.vread 256, vf.mul 256, v.splat 128, vf.add 128, a.vwrite 128, v.extract 127, s.movz 127, s.addi 6, s.mov 4, s.add 1
+loop for_26: 6481 instructions; v.extract 617, s.add 510, v.splat 477, s.addi 386, vf.mul 385, v.movi 355, vf.fms 262, v.ld.h 256, vf.cvt.f16.f32 256, a.vread 256, s.movz 242, s.mov 164, v.st.b 160, vf.neg 131, vf.cmp.o 131, v.sel 131
+trip 0: 17792 cycles; A 2971, B/M 11782, C 3039; stall cycles by mnemonic: vf.cvt.f16.f32 2300, vf.fms 1278, mb.wait 1005, vf.mul 822, vf.cmp.o 639, v.mov 544, a.vwrite 507, vf.neg 501
+trip 1: 17792 cycles; A 2971, B/M 11782, C 3039; stall cycles by mnemonic: vf.cvt.f16.f32 2300, vf.fms 1278, mb.wait 1005, vf.mul 822, vf.cmp.o 639, v.mov 544, a.vwrite 507, vf.neg 501

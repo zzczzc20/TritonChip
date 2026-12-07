@@ -115,3 +115,10 @@ Negative / mixed results kept (sim, head-like trees; one point each unless state
   The RTL-bench unit tests (`make core*`) were not built here; the compiled code is checked by the ArchBench points on the single-core RTL instead.
 - Compile-only sweep of the final candidate (persistent reductions, pointer loads in persistent kernels, const words, reciprocal fold, broadcast form) over tiny, small and medium: 27 + 25 + 25 points compile, no failure (`~/r42/tiny_out/pd_pers{,_small,_medium}`; before the pointer-load fix two llama points failed to compile, see above).
 - Running (detached, 2 jobs): final candidate on all 23 changed tiny points (`run_final.jsonl`, pid 457962: lights, mlp, gpt2, llama decode, llama prefill, conv2d, resnet) and the head's remaining heavy points (`run_base_heavy.jsonl`, pid 459587: mlp, conv2d, prefill, resnet).
+
+## 2026-12-07 ~22:30 HKT (14:30 UTC) -- merged with R42 (e5882709: nt, conv, fp8); new baseline
+- `git merge R42` (local ref e5882709 = origin/R42 4c66ce6d + the fp8 merge a731f72b, which origin had not received when fetched) into R42-tiny: automatic, no conflict (merge commit 2a134be5).
+  `make compiler` on the merged tree (`~/r42/tiny_gate`): `compiler-unit PASS 211 tests, 67 skipped` (`make_compiler_merged_2a134be5.log.gz`).
+- The earlier tables of this file (6feda543 as head) are superseded for the final report: new baseline = R42 e5882709 code (tree `~/r42/tiny_nb`: merged tree with my five files restored from R42), candidate = merged tree (`~/r42/tiny_m`).
+  Old-tree runs of the heavy points were stopped (head conv2d on 6feda543 = 110,395 cycles, not the round-3 120,608: the head moved since round 3).
+- Running (detached, 2 jobs): `m_base.jsonl` (pid 471016) and `m_cand.jsonl` (pid 471018): all 27 tiny points each, light first, then llama_decode, gpt2, mlp, llama_prefill, conv2d, resnet.

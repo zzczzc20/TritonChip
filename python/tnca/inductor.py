@@ -658,6 +658,22 @@ def _install_no_x_dim():
     T.TritonKernel.want_no_x_dim = want_no_x_dim
 
 
+def _install_gemm_prepack():
+    """Row-major B for a transposed-weight GEMM that the cost model says pays (tnca/gemm_prepack.py).
+    On by default; TNCA_GEMM_PREPACK=0 is the ablation. Scoped to the device types this backend generates for."""
+    import os
+    if os.environ.get('TNCA_GEMM_PREPACK', '1') == '0':
+        return
+    from . import gemm_prepack
+
+    def device_of(x):
+        try:
+            return x.get_device()
+        except Exception:                                    # noqa: BLE001
+            return None
+    gemm_prepack.install(device_of, TNCA_DEVICE_TYPES)
+
+
 def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     """Point Inductor's CPU code generation at TNCA.
 
@@ -704,7 +720,7 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     window_reuse = int(os.environ.get('TNCA_WINDOW_REUSE', '0'))
     if window_reuse not in (0, 1):
         raise ValueError('TNCA_WINDOW_REUSE must be 0 or 1')
-    supported_tiles = ((16,16,16), (16,32,16), (16,64,16), (16,16,32), (16,32,32))
+    supported_tiles = ((16,16,16), (16,32,16), (16,64,16), (16,16,32), (16,32,32), (32,16,16), (32,32,16), (64,16,16), (64,32,16))
     if window_reuse:
         supported_tiles += ((16,64,32), (16,16,64))
     if gemm_tile not in supported_tiles:
@@ -791,6 +807,7 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     _install_choices(config)
     _install_unsplit_scan()
     _register(max_block, reduction_rows, gemm_tile)
+    _install_gemm_prepack()
     _decompose_cpu_attention()
     from . import linalg_decomp
     linalg_decomp.register()

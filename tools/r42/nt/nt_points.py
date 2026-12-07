@@ -63,6 +63,10 @@ SHAPES = [
 ]
 # K ladder at m128 n256 (64 programs of a 16x32 tile): power-of-two and neighbouring row strides
 SHAPES += [(128, k, 256) for k in (320, 512, 1000, 1024, 1536, 2000, 2048, 4096)]
+# three-core RTL stand-in shapes: M16 (4 programs), K with aliasing row stride (1024: 2048 B) and without (960: 1920 B)
+# prepack gate shapes (M >= 64, N*K >= 2^20, K*2 a multiple of 1 KiB)
+SHAPES += [(64, 1024, 1024), (128, 2048, 512), (64, 1024, 512)]
+SHAPES += [(16, 1024, 128), (16, 960, 128), (16, 2048, 128), (16, 512, 128), (16, 480, 128)]
 for _s in SHAPES:
     nn(*_s)
     nt_bias(*_s)

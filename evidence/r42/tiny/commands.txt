@@ -1,0 +1,11 @@
+# R42 tiny worker: commands in the order they were run (hosts: local = edits and small python; thor = everything else, <= 2 jobs, nice 19; no board / FPGA host / GB10 / Vivado)
+# Trees on thor: ~/r42/tiny_base = unchanged R42 head 6feda543 (+ tools/r42/tiny); ~/r42/tiny_cand = 03db6fbb; ~/r42/tiny_c2, tiny_c3, tiny_c3b = experiments (const_words + reciprocal fold; reduction block 1 / 2); ~/r42/tiny_pers = final candidate
+# 0. records (board, round 4 vs R41 run 3): python3 tools/r42/tiny/records_table.py AB_FORMAL B41_FORMAL evidence/r42/tiny/records_tiny.json evidence/r42/tiny/records_tiny.md
+#    (extracted from `git show R42:evidence/r42/board/ab-int4/records.tgz` and evidence/r41/hbm_bw/g4/run3/board/original113_records.tgz into the scratchpad; nothing extracted into the repo)
+# 1. compile-only dumps of the tiny tier (fresh compile cache per point): tools/r42/tiny/tiny_dump_points.sh TREE OUT [TIER]; code identity: tools/r42/tiny/kernel_hashes.py PD_BASE PD_CAND
+# 2. launch floor and ladder: python tools/r42/tiny/floor_bench.py (AOT micro-kernels, one program per launch)
+# 3. probe build and per-instruction attribution: tools/r42/tiny/tiny_mkprobe.sh TREE; tools/r42/tiny/tiny_pt.sh TREE OUT POINT; python3 tools/r42/tiny/tiny_trace.py PROBE LISTING (listing: tools/asm/tnca_asm.py --lst)
+# 4. cycle runs (single-core RTL stand-in, profile core-vrf-sync-v5-x8-g2c4-dp, default knobs): tools/r42/tiny/tiny_runlist.sh TREE OUT POINT...   (head: run_base, run_base_heavy, tiny_head_base; candidate: run_cand, run_cand_prefill, run_final)
+# 5. tables: python3 tools/r42/tiny/cmp_table.py BASE.jsonl... -- CAND.jsonl... --md OUT.md --json OUT.json
+# 6. micro-benchmark of a persistent reduction: python tools/r42/tiny/persist_bench.py 64 4
+# 7. gates: make compiler (thor, tree ~/r42/tiny_pers)

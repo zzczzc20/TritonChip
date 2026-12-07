@@ -107,3 +107,11 @@ Negative / mixed results kept (sim, head-like trees; one point each unless state
   hidden by the other contexts; one program per core (the board at these sizes) shows the micro-benchmark's 2x more.
   Failure found and fixed on the way: a persistent RMSNorm+embedding kernel got a 1-D tensor-descriptor load of its weight (`expand_dims`, `trans`, `reshape` of a 64-lane value: "wide register block operation tt.trans" in the register-block lowering);
   persistent kernels now use pointer loads (`_install_pointer_loads_in_persistent`), as the looped kernels do. Compile-only sweep of tiny / small / medium with this in progress (`~/r42/tiny_out/pd_pers*`).
+
+## 2026-12-07 ~21:10 HKT (13:10 UTC) -- llama_prefill with the embedding fix measured; gate; heavy runs queued
+- `model.llama_prefill/tiny` (sim, single-core RTL): head 473,919 cycles -> candidate 03db6fbb (const_words + reciprocal fold + one-element broadcast form) **358,356 cycles = 1.32x**, max_rel_err 2.2569e-04 (head 2.26e-04, tolerance 0.05), 40 launches pass.
+  The first embedding + RMSNorm launch (grid 16) 43,278 -> 11,584 cycles (3.7x). Record: `sim/cand_03db6fbb_llama_prefill.jsonl.gz`.
+- Gate: `make compiler` on the synced tree (thor `~/r42/tiny_gate`, = 21e4fa41): `compiler-unit PASS 200 tests, 67 skipped` (the skipped ones need the RTL benches / Triton / tnca-opt: `compiler-ir SKIP`), `evidence/r42/tiny/make_compiler_21e4fa41.log.gz`.
+  The RTL-bench unit tests (`make core*`) were not built here; the compiled code is checked by the ArchBench points on the single-core RTL instead.
+- Compile-only sweep of the final candidate (persistent reductions, pointer loads in persistent kernels, const words, reciprocal fold, broadcast form) over tiny, small and medium: 27 + 25 + 25 points compile, no failure (`~/r42/tiny_out/pd_pers{,_small,_medium}`; before the pointer-load fix two llama points failed to compile, see above).
+- Running (detached, 2 jobs): final candidate on all 23 changed tiny points (`run_final.jsonl`, pid 457962: lights, mlp, gpt2, llama decode, llama prefill, conv2d, resnet) and the head's remaining heavy points (`run_base_heavy.jsonl`, pid 459587: mlp, conv2d, prefill, resnet).

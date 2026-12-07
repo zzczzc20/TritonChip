@@ -12,7 +12,7 @@ def table(root):
     out = {}
     for pt in sorted(os.listdir(root)):
         d = os.path.join(root, pt)
-        if not os.path.isdir(d):
+        if not os.path.isdir(d) or pt.startswith('cache_'):
             continue
         ks = {}
         for hx in sorted(glob.glob(os.path.join(d, '*', '*.hex'))):

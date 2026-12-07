@@ -74,3 +74,12 @@ exactly, so the unchanged head = `int3_tiny.jsonl` for the stand-in (RTL determi
    layernorm 2043 -> 1683 (-17.6 % with A), rmsnorm 1406 -> 1217 (-13.4 % with A), max_rel_err identical. A first version read the float constant's bit pattern as an integer and gave wrong numerics (error 358 at layernorm: caught by the point's own check, fixed).
 5. Mechanism C in progress: the embedding RMSNorm kernels' 330-instruction lane-wise 64-bit index (finding B above): `wide._track_form` did not carry a one-element form through `tt.broadcast`, so the existing uniform + contiguous path (`_rebase`) never saw it. Three-line change written, not yet measured.
 6. Reduction block policy experiment prepared (REDUCTION_MIN_BLOCKS 4 -> 1 or 2: a short row runs as one wide block instead of 4 dependent 16-lane iterations): not yet run.
+
+## 2026-12-07 19:55 HKT (11:55 UTC) -- status after the interrupted tool call
+The previous session stopped on a hung tool call (a rejected / unanswered Bash at 10:29 UTC); nothing of mine was running on thor. Restarted, detached, 2 jobs (one each):
+- baseline of the unchanged head (tree `~/r42/tiny_base`, no change to compiler/runtime), 25 points (the two already done, llama_decode 177,017 and gpt2_block 173,811, are in `~/r42/out/tiny_head_base.jsonl`), light points first:
+  `~/r42/tiny_out/run_base.jsonl`, wrapper pid in `~/r42/tiny_out/run_base.pid` (430670), script `tools/r42/tiny/tiny_runlist.sh`.
+- candidate = this branch at 03db6fbb (`const_words`, `exact_reciprocal`, `wide._track_form` broadcast; tree `~/r42/tiny_cand`): `~/r42/tiny_out/run_cand.jsonl`, pid 430672.
+Measured so far (sim, probe runs, head -> const_words [+ reciprocal fold]; same max_rel_err): gelu 1972 -> 1825, softmax fp32 1340 -> 1276, rmsnorm 1406 -> 1350 -> 1217, layernorm 2043 -> 1977 -> 1683,
+silu 1462 -> 1417, softmax fp16 2465 -> 2400, matmul fp16 1007 -> 993. Code-identity table head vs candidate (hex hashes, c2 = const_words + reciprocal fold): 4 of 27 points unchanged (add fp16 / fp32, embedding, rope), 23 changed.
+Next: per-point table from the two runs, `make compiler` gate, measure the wide.py broadcast change (llama_prefill / decode embedding RMSNorm kernels), then the scalar division preamble of the GEMM templates.

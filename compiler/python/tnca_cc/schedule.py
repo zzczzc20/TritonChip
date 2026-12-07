@@ -171,7 +171,7 @@ class Model:
                            'atomic', 'atomic_cas')
 
 
-def memory_locations(ops):
+def memory_locations(ops, acc=None):
     """Where each memory access of a flat op list goes: op id -> (region, root, lo, hi).
 
     `region` is 'scratch' for an address built on the launch's scratch base (the importer tags that load or
@@ -221,7 +221,8 @@ def memory_locations(ops):
 
     locs = {}
     for o in ops:
-        if o.kind in ('acc_read', 'acc_write') and len(o.operands) >= 2 and _os.environ.get('TNCA_SCHED_ACC_LOCS', '0') != '0':
+        if o.kind in ('acc_read', 'acc_write') and len(o.operands) >= 2 and (
+                acc if acc is not None else _os.environ.get('TNCA_SCHED_ACC_LOCS', '1') != '0'):
             # R42 fp8: an accumulator row is its own storage. Rows of one accumulator, and different accumulators, are
             # independent; the matrix commands and their waits (effects) still order every access against them.
             acc, row = o.operands[0], o.operands[1]
@@ -623,8 +624,9 @@ def drop_unread_argument_loads(ops):
     return keep, len(ops) - len(keep)
 
 
-ADAPT_MARGIN = int(_os.environ.get('TNCA_SCHED_ADAPT_MARGIN', 4))     # vector registers kept back from the budget
-ADAPT_MAX = int(_os.environ.get('TNCA_SCHED_ADAPT_MAX', 16))          # the most vector slack a block gets over program order's peak
+ACC_GAIN = float(_os.environ.get('TNCA_SCHED_ACC_GAIN', 0.9))        # accumulator-row freedom must cut the block's estimate to this fraction
+ADAPT_MARGIN = int(_os.environ.get('TNCA_SCHED_ADAPT_MARGIN', 6))     # vector registers kept back from the budget
+ADAPT_MAX = int(_os.environ.get('TNCA_SCHED_ADAPT_MAX', 8))           # the most vector slack a block gets over program order's peak
 
 
 def _window_peak(spans, lengths, lo, hi):
@@ -691,7 +693,12 @@ def schedule_kernel(kernel, target, *, model=None, slack=None, window=None, disa
         for op in ops:
             if op.kind in ALIASES:
                 aliased.update(id(r) for r in op.results)
-        locs = memory_locations(ops) if disambiguate else None
+        locs = memory_locations(ops, acc=False) if disambiguate else None
+        # R42 fp8: a block that reads or writes accumulator rows is scheduled twice, once with the accumulator accesses
+        # ordered as before and once with a row an independent location; the second is kept only where the model says it
+        # is at least ACC_GAIN better. (On the FP8 matmul's dequantise-and-accumulate block it halves the block; on a
+        # GEMM epilogue of a few rows the gain is a few percent and the transfer-level model has measured worse.)
+        locs_acc = memory_locations(ops, acc=True) if disambiguate and _os.environ.get('TNCA_SCHED_ACC_LOCS', '1') != '0' else None
         blocks = _blocks(ops)
         last = last_uses(ops)
         budget = _adaptive_budget(kernel, target, ops, last) if adaptive and slack is None else None
@@ -711,6 +718,11 @@ def schedule_kernel(kernel, target, *, model=None, slack=None, window=None, disa
                     print(f'sched block {bi} ops {lo}-{hi} peak {peak} extra {extra}', file=__import__('sys').stderr)
             out = schedule_block(blk, model, dies_here, aliased, slack, window, locs, vector_slack=extra)
             after = estimate(out, model, locs)
+            if locs_acc is not None and any(o.kind in ('acc_read', 'acc_write') for o in blk):
+                out2 = schedule_block(blk, model, dies_here, aliased, slack, window, locs_acc, vector_slack=extra)
+                after2 = estimate(out2, model, locs_acc)
+                if after2 <= ACC_GAIN * after:
+                    out, after = out2, after2
             if after > before:
                 out = blk                      # never worse than program order
                 after = before

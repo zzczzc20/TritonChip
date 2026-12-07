@@ -1343,10 +1343,10 @@ def _emit_once(kernel, target, prov, opt_level, options, stages):
     # R42 fp8: a rung between the two: a kernel the default slack does not fit used to fall straight to none at all and
     # a 16-operation window (the FP8 matmul's estimate: 13.9k cycles at the default, 18.7k at none), and one that fits
     # with half the slack and a middle window now keeps most of the default's schedule.
-    # R42 fp8: the first rung (`adaptive`) gives each block the vector slack its register budget allows (up to 16 over
+    # R42 fp8: the first rung (`adaptive`) gives each block the vector slack its register budget allows (up to 8 over
     # program order's peak), the second is the previous default (4, window 48).
     attempts = [('adaptive', None), (None, None), ({'vector': 2, 'scalar': 2, 'pred': 0}, 32), ({'vector': 0, 'scalar': 0, 'pred': 0}, 16)]
-    if os.environ.get('TNCA_SCHED_ADAPT', '0') == '0':
+    if os.environ.get('TNCA_SCHED_ADAPT', '1') == '0':
         attempts = attempts[1:]
     for i, (slack, window) in enumerate(attempts):
         trial = kernel if i == 0 else copy.deepcopy(original)

@@ -1,0 +1,69 @@
+CHANGED model.fp8_layer_prefill_xl_fp8-b1-s512-layers1 (off kernels 11, on kernels 12)
+   on-only  triton_red_fused__scaled_dot_product_flash_attention_for_cpu_9
+CHANGED model.gpt2_block_large_fp16-d1024-h16-b1-s512 (off kernels 13, on kernels 17)
+   off-only triton_tem_fused_add_addmm_gelu_native_layer_norm_t_view_11 {'M': '512', 'N': '4096', 'K': '1024', 'stride_bk': '1', 'stride_bn': '1024'}
+   off-only triton_tem_fused_addmm_native_layer_norm_t_view_1 {'M': '512', 'N': '3072', 'K': '1024', 'stride_bk': '1', 'stride_bn': '1024'}
+   off-only triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_addmm_t_t {'M': '512', 'N': '1024', 'K': '1024', 'stride_bk': '1', 'stride_bn': '1024'}
+   off-only triton_tem_fused_add_addmm_gelu_t_view_12 {'M': '512', 'N': '1024', 'K': '4096', 'stride_bk': '1', 'stride_bn': '4096'}
+   on-only  triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_addmm_t_t
+   on-only  triton_poi_fused_add_addmm_native_layer_norm_t_view_13
+   on-only  triton_poi_fused_addmm_gelu_t_view_15
+   on-only  triton_poi_fused_addmm_native_layer_norm_t_view_1
+   on-only  triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_addmm_t_t
+   on-only  triton_tem_fused_add_addmm_gelu_native_layer_norm_t_view_14
+   on-only  triton_tem_fused_add_addmm_gelu_t_view_16
+   on-only  triton_tem_fused_addmm_native_layer_norm_t_view_2
+CHANGED model.llama_prefill_hbm_fp16-b1-s512 (off kernels 25, on kernels 27)
+   off-only triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1 {'M': '512', 'N': '1024', 'K': '1024', 'stride_bk': '1', 'stride_bn': '1024'}
+   off-only triton_tem_fused_mm_t_view_14 {'M': '512', 'N': '2816', 'K': '1024', 'stride_bk': '1', 'stride_bn': '1024'}
+   off-only triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15 {'M': '512', 'N': '2816', 'K': '1024', 'stride_bk': '1', 'stride_bn': '1024'}
+   on-only  triton_poi_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1
+   on-only  triton_poi_fused_mm_t_view_15
+   on-only  triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_2
+   on-only  triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17
+   on-only  triton_tem_fused_mm_t_view_16
+CHANGED model.llama_prefill_large_fp16-b1-s512 (off kernels 25, on kernels 29)
+   off-only triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1 {'M': '512', 'N': '2048', 'K': '2048', 'stride_bk': '1', 'stride_bn': '2048'}
+   off-only triton_tem_fused_mm_t_view_14 {'M': '512', 'N': '8192', 'K': '2048', 'stride_bk': '1', 'stride_bn': '2048'}
+   off-only triton_tem_fused_mm_t_view_2 {'M': '512', 'N': '512', 'K': '2048', 'stride_bk': '1', 'stride_bn': '2048'}
+   off-only triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16 {'M': '512', 'N': '2048', 'K': '8192', 'stride_bk': '1', 'stride_bn': '8192'}
+   off-only triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15 {'M': '512', 'N': '8192', 'K': '2048', 'stride_bk': '1', 'stride_bn': '2048'}
+   on-only  triton_poi_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1
+   on-only  triton_poi_fused__unsafe_view_mm_mul_silu_t_view_19
+   on-only  triton_poi_fused_mm_t_view_16
+   on-only  triton_poi_fused_mm_t_view_3
+   on-only  triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_2
+   on-only  triton_tem_fused__unsafe_view_mm_mul_silu_t_view_18
+   on-only  triton_tem_fused__unsafe_view_mm_mul_silu_t_view_20
+   on-only  triton_tem_fused_mm_t_view_17
+   on-only  triton_tem_fused_mm_t_view_4
+CHANGED model.mlp_large_fp16-t512-d2048 (off kernels 2, on kernels 4)
+   off-only triton_tem_fused_addmm_gelu_t_0 {'M': '512', 'N': '8192', 'K': '2048', 'stride_bk': '1', 'stride_bn': '2048'}
+   off-only triton_tem_fused_addmm_gelu_t_1 {'M': '512', 'N': '2048', 'K': '8192', 'stride_bk': '1', 'stride_bn': '8192'}
+   on-only  triton_poi_fused_addmm_gelu_t_2
+   on-only  triton_poi_fused_addmm_t_0
+   on-only  triton_tem_fused_addmm_gelu_t_1
+   on-only  triton_tem_fused_addmm_gelu_t_3
+NOKERNELS op.fp8_act_quant_xl_fp8-m2048-k6144 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m1-k2048-n151936 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m1-k2048-n4096 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m1-k6144-n2048 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m16-k2048-n151936 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m16-k6144-n2048 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m2048-k2048-n2048 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m2048-k2048-n4096 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m2048-k6144-n2048 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m512-k2048-n12288 0 0
+NOKERNELS op.fp8_linear_xl_fp8-m512-k6144-n2048 0 0
+CHANGED op.linear_hbm_fp16-m512-k4096-n11008 (off kernels 1, on kernels 2)
+   off-only triton_tem_fused_addmm_t_0 {'M': '512', 'N': '11008', 'K': '4096', 'stride_bk': '1', 'stride_bn': '4096'}
+   on-only  triton_poi_fused_addmm_t_0
+   on-only  triton_tem_fused_addmm_t_1
+CHANGED op.linear_large_fp16-m512-k2048-n8192 (off kernels 1, on kernels 1)
+   off-only triton_tem_fused_addmm_t_0 {'M': '512', 'N': '8192', 'K': '2048', 'stride_bk': '1', 'stride_bn': '2048'}
+   on-only  triton_tem_fused_addmm_t_1
+CHANGED op.linear_xl_fp16-m2048-k2048-n6144-bias0 (off kernels 1, on kernels 2)
+   off-only triton_tem_fused_mm_t_0 {'M': '2048', 'N': '6144', 'K': '2048', 'stride_bk': '1', 'stride_bn': '2048'}
+   on-only  triton_poi_fused_mm_t_0
+   on-only  triton_tem_fused_mm_t_1
+points identical 126 changed 8 unmatched/incomplete 11

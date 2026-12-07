@@ -73,3 +73,75 @@ for _s in SHAPES:
     nn(*_s)
     nt_bias(*_s)
     nt_nobias(*_s)
+
+
+# composite proxies for the correctness check of the pre-copy through fused epilogues and prologues (M = 256 rows reach the gate, d = 1024 gives N*K >= 2^20)
+import archbench.models as M   # noqa: E402
+
+
+def mlp_proxy(t, d):
+    pid = f'model.mlp/large/fp16-t{t}-d{d}'
+    if pid in DONE:
+        return pid
+    DONE.add(pid)
+
+    def mk(seed, t=t, d=d):
+        g = O.gen(seed)
+        return M.MLP(d, g, 'fp16').eval(), (O.randn(g, (t, d), 'fp16'),)
+    M.model('mlp', 'large', 'fp16', dict(t=t, d=d), mk,
+            Demand(macs=8 * t * d * d, sfu_ops=4 * t * d, read_bytes=2 * (8 * d * d + 5 * d) + t * d * 2, write_bytes=t * d * 2),
+            track=('llm', 'general'), tol=M.MODEL_TOL['fp16'], note='nt probe')
+    return pid
+
+
+def gpt2_proxy(d, h, s):
+    pid = f'model.gpt2_block/large/fp16-d{d}-h{h}-b1-s{s}'
+    if pid in DONE:
+        return pid
+    DONE.add(pid)
+
+    def mk(seed, d=d, h=h, s=s):
+        g = O.gen(seed)
+        return M.GPT2Block(d, h, g, 'fp16').eval(), (O.randn(g, (1, s, d), 'fp16'),)
+    tri = s * (s + 1) // 2
+    M.model('gpt2_block', 'large', 'fp16', dict(d=d, h=h, b=1, s=s), mk,
+            Demand(macs=s * 12 * d * d + 2 * d * tri, sfu_ops=h * tri + s * 4 * d, read_bytes=2 * 12 * d * d, write_bytes=s * d * 2),
+            track=('llm', 'general'), tol=M.MODEL_TOL['fp16'], note='nt probe')
+    return pid
+
+
+try:
+    mlp_proxy(256, 1024)
+    gpt2_proxy(1024, 16, 256)
+except Exception:        # noqa: BLE001  (a point of the real suite with these parameters already exists)
+    pass
+
+
+# robustness probes of the pre-copy's operand forms: bf16, a 3-D activation, no bias (compile-only checks)
+class _Lin3(O.torch.nn.Module):
+    def __init__(self, k, n, g, dtype):
+        super().__init__()
+        self.lin = O._linear(k, n, 'fp16', g, False)
+        if dtype == 'bf16':
+            self.lin = self.lin.to(O.torch.bfloat16)
+
+    def forward(self, x):
+        return self.lin(x)
+
+
+def lin3_proxy(b, s, k, n, dtype='fp16'):
+    pid = f'op.lin3{dtype}/large/{dtype}-b{b}-s{s}-k{k}-n{n}'
+    if pid in DONE:
+        return pid
+    DONE.add(pid)
+
+    def mk(seed, b=b, s=s, k=k, n=n, dtype=dtype):
+        g = O.gen(seed)
+        return _Lin3(k, n, g, dtype), (O.randn(g, (b, s, k), dtype),)
+    O.op(f'lin3{dtype}', 'large', dtype, dict(b=b, s=s, k=k, n=n), mk,
+         Demand(macs=b * s * k * n, read_bytes=(b * s * k + k * n) * 2, write_bytes=b * s * n * 2), note='nt probe')
+    return pid
+
+
+for _dt in ('fp16', 'bf16'):
+    lin3_proxy(2, 256, 2048, 512, _dt)

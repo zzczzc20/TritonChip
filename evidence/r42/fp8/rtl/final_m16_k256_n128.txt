@@ -1,0 +1,9 @@
+# FINAL defaults (all changes on), single-core RTL, proxy op.fp8_linear/xl/fp8-m16-k256-n128; line 1 = output sha256 (identical to the head's), line 2 = record (total device cycles; head 56635)
+0 (16, 128) torch.float16 2911ce454f13daf00320a9ba6706d5d73ec6bb80282160f741e6a66463087819
+pass 37323 {'max_rel_err': 0.0, 'tol': 0.004, 'detail': ''}
+phase A: 1239 instructions; s.add 165, v.movi 134, v.ld.h 128, vf.cvt.f16.f32 128, vf.abs 128, s.addi 122, vf.max.ieee 113, v.extract 45, v.insert 32, v.splat 31
+phase B/M: 3664 instructions; s.add 280, s.addi 258, vf.fms 256, v.extract 253, v.movi 221, v.splat 190, v.st.b 159, s.mov 155, v.ld.h 128, vf.cvt.f16.f32 128
+phase C: 842 instructions; a.vread 256, vf.mul 256, vf.add 128, a.vwrite 128, s.movz 31, v.splat 16, v.extract 15, s.addi 6, s.mov 4, s.add 1
+loop for_26: 5745 instructions; s.add 446, s.addi 386, vf.mul 385, v.movi 355, v.extract 313, vf.fms 262, v.ld.h 256, vf.cvt.f16.f32 256, a.vread 256, v.splat 237, s.mov 164, v.st.b 160, s.movz 146, vf.neg 131, vf.cmp.o 131, v.sel 131
+trip 0: 12108 cycles; A 2978, B/M 7776, C 1354; stall cycles by mnemonic: mb.wait 1005, v.ld.h 630, vf.fms 566, vf.abs 493, vf.cvt.f16.f32 471, vf.max.ieee 380, a.vread 341, v.sel 323
+trip 1: 12108 cycles; A 2978, B/M 7776, C 1354; stall cycles by mnemonic: mb.wait 1005, v.ld.h 630, vf.fms 566, vf.abs 493, vf.cvt.f16.f32 471, vf.max.ieee 380, a.vread 341, v.sel 323

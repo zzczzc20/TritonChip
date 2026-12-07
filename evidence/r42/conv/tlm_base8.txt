@@ -1,0 +1,41 @@
+## col/tlm_base8.json
+model.resnet_block/large/fp32-n8-c64-hw56  status=pass total=496283462 err=4.29e-07
+    triton_poi_fused_convolution_0                                                       grid [196, 32, 1]        4386636
+    triton_poi_fused_convolution_1                                                       grid [1, 256, 1]          205836
+    triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2             grid [1568, 4, 1]      244921723
+    triton_poi_fused_convolution_1                                                       grid [1, 256, 1]          207173
+    triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3         grid [1568, 4, 1]      246562094
+model.resnet_block/medium/fp32-n1-c24-hw16  status=pass total=1388736 err=2.72e-07
+    triton_poi_fused_convolution_0                                                       grid [16, 2, 1]            20319
+    triton_poi_fused_convolution_1                                                       grid [1, 36, 1]            38231
+    triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2             grid [16, 2, 1]           637470
+    triton_poi_fused_convolution_1                                                       grid [1, 36, 1]            38618
+    triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3         grid [16, 2, 1]           654098
+model.resnet_block/small/fp32-n1-c16-hw16  status=pass total=418596 err=2.06e-07
+    triton_poi_fused_convolution_0                                                       grid [16, 1, 1]             9041
+    triton_poi_fused_convolution_1                                                       grid [1, 16, 1]            14152
+    triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2             grid [16, 1, 1]           188561
+    triton_poi_fused_convolution_1                                                       grid [1, 16, 1]            14203
+    triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3         grid [16, 1, 1]           192639
+model.resnet_block/tiny/fp32-n1-c8-hw8  status=pass total=120345 err=1.28e-07
+    triton_poi_fused_convolution_0                                                       grid [4, 1, 1]              2041
+    triton_poi_fused_convolution_1                                                       grid [1, 4, 1]              3974
+    triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2             grid [4, 1, 1]             54899
+    triton_poi_fused_convolution_1                                                       grid [1, 4, 1]              3945
+    triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3         grid [4, 1, 1]             55486
+op.conv2d/large/fp32-n8-cin64-h56-w56-cout64  status=pass total=242437142 err=1.08e-06
+    triton_poi_fused_convolution_0                                                       grid [196, 32, 1]        4353741
+    triton_poi_fused_convolution_1                                                       grid [1, 256, 1]          207212
+    triton_tem_fused_convolution_2                                                       grid [1568, 4, 1]      237876189
+op.conv2d/medium/fp32-n1-cin24-h16-w16-cout24  status=pass total=662809 err=5.97e-07
+    triton_poi_fused_convolution_0                                                       grid [16, 2, 1]            21197
+    triton_poi_fused_convolution_1                                                       grid [1, 36, 1]            38164
+    triton_tem_fused_convolution_2                                                       grid [16, 2, 1]           603448
+op.conv2d/small/fp32-n1-cin16-h16-w16-cout16  status=pass total=194066 err=4.39e-07
+    triton_poi_fused_convolution_0                                                       grid [16, 1, 1]             9222
+    triton_poi_fused_convolution_1                                                       grid [1, 16, 1]            14016
+    triton_tem_fused_convolution_2                                                       grid [16, 1, 1]           170828
+op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8  status=pass total=53673 err=2.26e-07
+    triton_poi_fused_convolution_0                                                       grid [4, 1, 1]              1789
+    triton_poi_fused_convolution_1                                                       grid [1, 2, 1]              2088
+    triton_tem_fused_convolution_2                                                       grid [4, 1, 1]             49796

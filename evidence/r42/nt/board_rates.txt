@@ -1,0 +1,40 @@
+model.mlp/large/fp16-t512-d2048                                  762423106   22.53 MAC/cycle  ab-int4
+    triton_tem_fused_addmm_gelu_t_0        M512 N8192 K2048 stride 4096 B     376553311 cycles   22.81 MAC/cycle
+    triton_tem_fused_addmm_gelu_t_1        M512 N2048 K8192 stride 16384 B     385869795 cycles   22.26 MAC/cycle
+model.mlp/medium/fp16-t128-d128                                     704822   23.80 MAC/cycle  ab-int4
+    triton_tem_fused_addmm_gelu_t_0        M128 N512 K128 stride 256 B        471010 cycles   17.81 MAC/cycle
+    triton_tem_fused_addmm_gelu_t_1        M128 N128 K512 stride 1024 B        234983 cycles   35.70 MAC/cycle
+model.mlp/small/fp16-t64-d128                                       352977   23.77 MAC/cycle  ab-int4
+    triton_tem_fused_addmm_gelu_t_0        M64 N512 K128 stride 256 B        240301 cycles   17.45 MAC/cycle
+    triton_tem_fused_addmm_gelu_t_1        M64 N128 K512 stride 1024 B        112960 cycles   37.13 MAC/cycle
+model.mlp/tiny/fp16-t16-d64                                          35738   14.67 MAC/cycle  ab-int4
+    triton_tem_fused_addmm_gelu_t_0        M16 N256 K64 stride 128 B         26835 cycles    9.77 MAC/cycle
+    triton_tem_fused_addmm_gelu_t_1        M16 N64 K256 stride 512 B          8903 cycles   29.44 MAC/cycle
+op.bmm/large/fp16-b32-m512-k64-n512                               17821882   30.12 MAC/cycle  ab-int4
+op.bmm/medium/fp16-b16-m64-k32-n64                                  100625   20.84 MAC/cycle  ab-int4
+op.bmm/small/fp16-b8-m64-k32-n64                                     48623   21.57 MAC/cycle  ab-int4
+op.bmm/tiny/fp16-b2-m16-k16-n16                                       1360    6.02 MAC/cycle  ab-int4
+op.fp8_linear/xl/fp8-m1-k2048-n12288                               9124462    2.76 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m1-k2048-n151936                            114453505    2.72 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m1-k2048-n4096                                3189222    2.63 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m1-k6144-n2048                                5449277    2.31 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m16-k2048-n12288                             14756179   27.29 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m16-k2048-n151936                           181086814   27.49 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m16-k6144-n2048                               9111855   22.10 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m2048-k2048-n12288                         1944145517   26.51 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m2048-k2048-n2048                           323733591   26.53 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m2048-k2048-n4096                           651422050   26.37 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m2048-k6144-n2048                          1069365026   24.10 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m512-k2048-n12288                           502829579   25.62 MAC/cycle  xl-cand4
+op.fp8_linear/xl/fp8-m512-k6144-n2048                            274856363   23.44 MAC/cycle  xl-cand4
+op.linear/hbm/fp16-m512-k4096-n11008                             792597000   29.13 MAC/cycle  ab-int4
+op.linear/large/fp16-m512-k2048-n8192                            367722636   23.36 MAC/cycle  ab-int4
+op.linear/medium/fp16-m128-k320-n256                                232011   45.20 MAC/cycle  ab-int4
+op.linear/small/fp16-m64-k256-n256                                  106772   39.28 MAC/cycle  ab-int4
+op.linear/tiny/fp16-m16-k64-n64                                       3650   17.96 MAC/cycle  ab-int4
+op.linear/xl/fp16-m2048-k2048-n6144-bias0                       1077899590   23.91 MAC/cycle  xl-cand4
+op.matmul/hbm/fp16-m4096-k4096-n4096                            1286435955   53.42 MAC/cycle  ab-int4
+op.matmul/large/fp16-m2048-k2048-n2048                           156769254   54.79 MAC/cycle  ab-int4r
+op.matmul/medium/fp16-m128-k192-n128                                 67560   46.56 MAC/cycle  ab-int4
+op.matmul/small/fp16-m64-k128-n128                                   24699   42.45 MAC/cycle  ab-int4
+op.matmul/tiny/fp16-m16-k32-n16                                       1441    5.68 MAC/cycle  ab-int4

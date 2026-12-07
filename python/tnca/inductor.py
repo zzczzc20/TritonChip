@@ -47,7 +47,10 @@ this module sets, each through an upstream extension point:
     register here, and it keeps every per-row value -- an argmax index, an
     embedding's token id -- a one-row block the importer holds in a register.
   * Convolution through Inductor's Triton conv template, with one 16x16x16
-    configuration registered on the device's config heuristic.
+    configuration registered on the device's config heuristic; an ungrouped
+    2-D convolution of stride 1 along the width goes through a descriptor
+    version of it (tnca.conv_template) that reads its tiles with the tensor
+    transfer engine.
   * `scaled_dot_product_attention` on a CPU tensor is decomposed (upstream's
     own math decomposition of `_scaled_dot_product_flash_attention_for_cpu`)
     instead of being kept as a host call.
@@ -748,6 +751,22 @@ def _install_no_x_dim():
     T.TritonKernel.want_no_x_dim = want_no_x_dim
 
 
+def _install_gemm_prepack():
+    """Row-major B for a transposed-weight GEMM that the cost model says pays (tnca/gemm_prepack.py).
+    On by default; TNCA_GEMM_PREPACK=0 is the ablation. Scoped to the device types this backend generates for."""
+    import os
+    if os.environ.get('TNCA_GEMM_PREPACK', '1') == '0':
+        return
+    from . import gemm_prepack
+
+    def device_of(x):
+        try:
+            return x.get_device()
+        except Exception:                                    # noqa: BLE001
+            return None
+    gemm_prepack.install(device_of, TNCA_DEVICE_TYPES)
+
+
 def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     """Point Inductor's CPU code generation at TNCA.
 
@@ -890,11 +909,14 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     _install_choices(config)
     _install_unsplit_scan()
     _register(max_block, reduction_rows, gemm_tile)
+    _install_gemm_prepack()
     _decompose_cpu_attention()
     from . import linalg_decomp
     linalg_decomp.register()
     from . import mask_index
     mask_index.register()
+    from . import conv_template
+    conv_template.register()
     from . import online_attention
     if sdpa_mode == 'fused':
         online_attention.enable()

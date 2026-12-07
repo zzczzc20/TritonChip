@@ -1,0 +1,10 @@
+point                                                     board      TLM ref     TLM cand TLM ratio   pred board
+model.resnet_block/large/fp32-n8-c64-hw56             622972522    496283462    288773674     1.719    362490548
+model.resnet_block/medium/fp32-n1-c24-hw16              1660374      1388736       661865     2.098       791326
+model.resnet_block/small/fp32-n1-c16-hw16                508850       418596       208349     2.009       253271
+model.resnet_block/tiny/fp32-n1-c8-hw8                   145012       120345       116892     1.030       140851
+op.conv2d/large/fp32-n8-cin64-h56-w56-cout64          308012448    242437142    132722316     1.827    168621545
+op.conv2d/medium/fp32-n1-cin24-h16-w16-cout24            798696       662809       294960     2.247       355432
+op.conv2d/small/fp32-n1-cin16-h16-w16-cout16             238360       194066        83287     2.330       102297
+op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8                   61673        53673        46489     1.155        53418
+points 8; geometric mean TLM ratio over them 1.736; factor on the 145-point geomean 1.0309

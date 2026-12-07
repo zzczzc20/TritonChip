@@ -1,0 +1,9 @@
+# The three tiny points slower than 2 % in the single-core RTL (profile core-vrf-sync-v5-x8-g2c4-dp), head 6feda543 (arm fp8_tiny_base) against the final tree (fp8_tiny_new), cycles:
+#   point                          head   new    new, one mechanism off:  VN reach (TNCA_VN_XWIN=8)   vector hoist (TNCA_RCTX_VHOIST=0)   scheduler rung (TNCA_SCHED_ADAPT=0)   all three off
+#   op.silu/tiny/fp16-n256         1462   1561   1447                      1618                                1561                                    1462
+#   op.swiglu/tiny/fp16-n256       1660   1775   1640                      1791                                1775                                    1660
+#   op.softmax/tiny/fp16-r4-c64    2465   2579   2579                      2465                                2579                                    2465
+# silu / swiglu: the 64-operation value-numbering reach for expensive vector operations merges a duplicate and the order the scheduler then finds is 6-7 % worse (switching only that off gives the head's cycles or better; the
+# vector hoisting helps these two, 1618 / 1791 without it). softmax: the only difference to the head's assembly is a `.li; v.splat` (the -inf constant) hoisted in front of the program loop and the registers of
+# everything after it renamed by one; 2 instructions moved, none added, +114 cycles: the register renaming changes which operands share a bank of the 4-bank vector register file (bank conflicts). No semantic cause.
+# On the 18 changed op.* tiny points the geometric mean of head/new is 1.0328 (cmp_head_vs_new.txt), 15 points faster or equal.

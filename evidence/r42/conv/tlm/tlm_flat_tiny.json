@@ -1,0 +1,110 @@
+{
+"binary": "/home/zhongchun/r42/conv_out/tlm-build/tnca-chip",
+"points": {
+"model.resnet_block/tiny/fp32-n1-c8-hw8": {
+"bound": 1936.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 61952,
+"read_bytes": 6912,
+"sfu_ops": 0.0,
+"write_bytes": 2048
+},
+"device_cycles": 66324,
+"fallbacks": [],
+"first_call_device_cycles": 82137,
+"launches": 4,
+"max_rel_err": 1.278855455060252e-07,
+"model_retired": 145732,
+"per_launch": [
+{
+"cycles": 3267,
+"grid": [
+1,
+4,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 29488,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_1",
+"programs": 0
+},
+{
+"cycles": 3361,
+"grid": [
+1,
+4,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 30208,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_2",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 10.69,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8": {
+"bound": 528.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 15488,
+"read_bytes": 2176,
+"sfu_ops": 0.0,
+"write_bytes": 2048
+},
+"device_cycles": 26414,
+"fallbacks": [],
+"first_call_device_cycles": 40391,
+"launches": 2,
+"max_rel_err": 2.2609059887405376e-07,
+"model_retired": 65924,
+"per_launch": [
+{
+"cycles": 1875,
+"grid": [
+1,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 24539,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_1",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 27.93,
+"status": "pass",
+"timing": "serial-grid"
+}
+},
+"source": "/home/zhongchun/r42/conv_out/tlm/tlm_flat_tiny"
+}

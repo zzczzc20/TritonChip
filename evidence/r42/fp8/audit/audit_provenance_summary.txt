@@ -1,0 +1,11 @@
+# provenance of the 678 kernels of the 145-point compile audit (final tree): schedule_slack values, scheduler fallbacks, hoisted scalar/vector ops per program-loop kernel
+schedule_slack:
+    676 /optional_metadata/provenance/schedule_slack "adaptive"
+      2 /optional_metadata/provenance/schedule_slack "default"
+kernels with a schedule_fallback (program order after every rung failed):
+34
+     15 /optional_metadata/provenance/schedule_fallback "program order: [COMPILE_FAILED] out of scalar registers while compiling
+      1 /optional_metadata/provenance/schedule_fallback "program order: [COMPILE_FAILED] out of vector registers while compiling
+     18 /optional_metadata/provenance/schedule_fallback "program order: [COMPILE_FAILED] windows need more than 64 vector regist
+compile statuses of the 145 points (rec.jsonl):
+{'capacity-exceeded': 68, 'not-measured': 77}

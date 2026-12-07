@@ -1,0 +1,5 @@
+TLM link-2-like configuration (l2.cfg), 3 cores, composite proxies through fused epilogues and prologues (tools/r42/nt/nt_points.py; M = 256 rows reach the gate, d = 1024 gives N*K = 2^20), default knobs vs TNCA_GEMM_PREPACK=0
+point                                           NT cycles (pass off)   pre-copy cycles   launches off -> on   max_rel_err off / on          NT / pre-copy
+model.mlp/large/fp16-t256-d1024                          37,773,287        32,961,326          2 -> 4        4.5932e-4 / 4.5932e-4           1.146
+model.gpt2_block/large/fp16-d1024-h16-b1-s256            86,089,394        78,863,750         13 -> 17       4.0392e-4 / 4.0392e-4           1.092
+(identical errors to every printed digit: same elements, same K order. The gpt2 point also contains the attention kernels, which the pass does not touch; the four projections of the block are the four copies.)

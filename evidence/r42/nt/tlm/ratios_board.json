@@ -1,0 +1,53 @@
+{
+ "config": "board-derived",
+ "classes": [
+  {
+   "m": 512,
+   "k": 1024,
+   "rho": 0.5453013852489704,
+   "label": "board rates K=4096 pair, used for K=1024"
+  },
+  {
+   "m": 2048,
+   "k": 1024,
+   "rho": 0.5453013852489704,
+   "label": "board rates K=4096 pair, used for K=1024"
+  },
+  {
+   "m": 512,
+   "k": 2048,
+   "rho": 0.4263551743018799,
+   "label": "board rates K=2048 pair"
+  },
+  {
+   "m": 2048,
+   "k": 2048,
+   "rho": 0.4263551743018799,
+   "label": "board rates K=2048 pair"
+  },
+  {
+   "m": 512,
+   "k": 4096,
+   "rho": 0.5453013852489704,
+   "label": "board rates K=4096 pair"
+  },
+  {
+   "m": 2048,
+   "k": 4096,
+   "rho": 0.5453013852489704,
+   "label": "board rates K=4096 pair"
+  },
+  {
+   "m": 512,
+   "k": 8192,
+   "rho": 0.40700857820770214,
+   "label": "board NT K=8192 (mlp large kernel 1) over NN large"
+  },
+  {
+   "m": 2048,
+   "k": 8192,
+   "rho": 0.40700857820770214,
+   "label": "board NT K=8192 (mlp large kernel 1) over NN large"
+  }
+ ]
+}

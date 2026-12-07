@@ -16,3 +16,7 @@
 # 6. whole-suite compile audit (static): ~/r42/nt_out/nt_audit.sh nt pp_on|pp_off IDS145 1 [TNCA_GEMM_PREPACK=0] ; python3 audit_cmp.py audit   -> audit/ (see audit.txt)
 # 7. gates: make compiler (thor) ; ~/r42/r42_run.sh nt core-vrf-sync-v5-x8-g2c4-dp tiny 2 NAME [--set TNCA_GEMM_PREPACK=0] ; python3 ~/r42/r42_cmp.py BASE.jsonl CAND.jsonl
 # 8. DSE-rule estimate: python3 tools/r42/nt/dse_estimate.py --board <round-4 records.tgz ...> --audit-off audit/pp_off --audit-on audit/pp_on --ratios tlm/ratios.json --copy-cpe C
+# 9. DSE-rule proxy classes (TLM l2 and dse_base): ~/r42/nt_out/nt_classes.sh (NT with TNCA_GEMM_PREPACK=0, then default; M and K of the point, N cut to N*K = 2^20) -> tlm/classes.txt, tlm/ratios_l2.json ;
+#    composites: ~/r42/nt_out/nt_comp.sh -> tlm/composite.txt
+# 10. tiny single-core RTL selection: ~/r42/nt_out/nt_tiny_sel.sh (GEMM-bearing tiny points, pre-copy on and off); the full tiny tier (~/r42/r42_run.sh nt PROFILE tiny 2 NAME) was stopped after 3 of 27 points (about 4 h)
+# 11. estimates: python3 tools/r42/nt/dse_estimate.py ... > dse_estimate_*.txt ; python3 tools/r42/nt/family_table.py audit_cmp.txt <board tgz...> dse_estimate_model_copy1.3.txt dse_estimate_boardrates_copy1.3.txt > family_table.txt

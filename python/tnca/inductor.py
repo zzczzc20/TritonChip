@@ -720,7 +720,7 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     window_reuse = int(os.environ.get('TNCA_WINDOW_REUSE', '0'))
     if window_reuse not in (0, 1):
         raise ValueError('TNCA_WINDOW_REUSE must be 0 or 1')
-    supported_tiles = ((16,16,16), (16,32,16), (16,64,16), (16,16,32), (16,32,32), (32,16,16), (32,32,16), (64,16,16), (64,32,16))
+    supported_tiles = ((16,16,16), (16,32,16), (16,64,16), (16,16,32), (16,32,32))
     if window_reuse:
         supported_tiles += ((16,64,32), (16,16,64))
     if gemm_tile not in supported_tiles:

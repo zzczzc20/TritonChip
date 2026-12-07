@@ -1,0 +1,16 @@
+base: single-core RTL (zero-latency memory) M16 N128: K256 86744, K512 160140 cycles -> 36698 cycles per 128-K block = 7.14 MAC/cycle/core
+cand: single-core RTL (zero-latency memory) M16 N128: K256 56767, K512 100359 cycles -> 21796 cycles per 128-K block = 12.03 MAC/cycle/core
+== w8a8_block_dynamic_fp8_matmul_kernel.s: 8704 instructions
+   matrix commands (static): Counter({'m.mma.dp.async.k32.e4m3': 32})
+   innermost matrix loop [685..7119]: 6435 instructions/iteration, matrix-other 392, mma 32, scalar-branch 1486, vector-other 4318, window-barrier-transfer 207
+      mnemonics: {'v.extract': 617, 's.add': 510, 'v.splat': 477, 's.addi': 386, 'vf.mul': 385, 'v.movi': 355, '@p1': 318, 'vf.fms': 262, 'vf.cvt.f16.f32': 256, 'a.vread': 256, 's.movz': 196, 's.mov': 164}
+per block: 6435 instructions, 32 MMA k32 e4m3 commands of 16x16x32 = 262144 MAC; matrix-engine time at the roofline peak of 64 MAC/cycle/core: 4096 cycles
+board op.fp8_linear/xl/fp8-m16-k2048-n12288             27.29 MAC/cycle on 3 cores =  9.10 per core;  0.76 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m16-k2048-n151936            27.49 MAC/cycle on 3 cores =  9.16 per core;  0.76 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m16-k6144-n2048              22.10 MAC/cycle on 3 cores =  7.37 per core;  0.61 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m2048-k2048-n12288           26.51 MAC/cycle on 3 cores =  8.84 per core;  0.73 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m2048-k2048-n2048            26.53 MAC/cycle on 3 cores =  8.84 per core;  0.74 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m2048-k2048-n4096            26.37 MAC/cycle on 3 cores =  8.79 per core;  0.73 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m2048-k6144-n2048            24.10 MAC/cycle on 3 cores =  8.03 per core;  0.67 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m512-k2048-n12288            25.62 MAC/cycle on 3 cores =  8.54 per core;  0.71 of the zero-latency single-core rate
+board op.fp8_linear/xl/fp8-m512-k6144-n2048             23.44 MAC/cycle on 3 cores =  7.81 per core;  0.65 of the zero-latency single-core rate

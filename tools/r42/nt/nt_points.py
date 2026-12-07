@@ -64,6 +64,8 @@ SHAPES = [
 # K ladder at m128 n256 (64 programs of a 16x32 tile): power-of-two and neighbouring row strides
 SHAPES += [(128, k, 256) for k in (320, 512, 1000, 1024, 1536, 2000, 2048, 4096)]
 # three-core RTL stand-in shapes: M16 (4 programs), K with aliasing row stride (1024: 2048 B) and without (960: 1920 B)
+# DSE-rule proxies of the big NT GEMM classes: M and K of the point, N reduced so that N*K stays at the gate's 2^20 (copy cost per MAC unchanged)
+SHAPES += [(512, 1024, 1024), (512, 2048, 512), (512, 4096, 256), (512, 8192, 128), (2048, 2048, 512)]
 # prepack gate shapes (M >= 64, N*K >= 2^20, K*2 a multiple of 1 KiB)
 SHAPES += [(64, 1024, 1024), (128, 2048, 512), (64, 1024, 512)]
 SHAPES += [(16, 1024, 128), (16, 960, 128), (16, 2048, 128), (16, 512, 128), (16, 480, 128)]

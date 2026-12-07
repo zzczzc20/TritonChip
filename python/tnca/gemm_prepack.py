@@ -30,7 +30,6 @@ TNCA_GEMM_PREPACK=0 keeps Inductor's own choice (the ablation); the default is o
 device types this backend generates code for).
 """
 import math
-import os
 
 _MARK = '_tnca_prepack'
 
@@ -77,9 +76,6 @@ def install(device_of, device_types):
 
     def plan(mat1, mat2):
         """The realized B to hand on, or None to leave the call alone."""
-        if os.environ.get('TNCA_PREPACK_DEBUG'):
-            import sys
-            print('prepack: considering', device_of(mat1), mat1.get_size(), mat2.get_size(), file=sys.stderr)
         dev = device_of(mat1)
         if dev is None or dev.type not in device_types:
             return None
@@ -95,14 +91,8 @@ def install(device_of, device_types):
             k2, n = (int(hint(s)) for s in size2)
             b2 = realize_inputs(mat2)
             stride = [int(hint(s)) for s in b2.get_stride()]
-        except Exception as error:                           # noqa: BLE001  symbolic sizes: leave it alone
-            if os.environ.get('TNCA_PREPACK_DEBUG'):
-                import sys
-                print('prepack: no plan:', repr(error), file=sys.stderr)
+        except Exception:                                    # noqa: BLE001  symbolic sizes: leave it alone
             return None
-        if os.environ.get('TNCA_PREPACK_DEBUG'):
-            import sys
-            print('prepack: m n k', m, n, k, 'stride', stride, 'dtype', mat1.get_dtype(), file=sys.stderr)
         if k != k2 or stride[0] != 1 or stride[1] != k:        # B is [K, N] viewed over a [N, K] buffer
             return None
         if not worth_prepacking(m, n, k, mat1.get_dtype().itemsize, True):

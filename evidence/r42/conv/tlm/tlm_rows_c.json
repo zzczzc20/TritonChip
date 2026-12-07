@@ -1,0 +1,192 @@
+{
+"binary": "/home/zhongchun/r42/conv_out/tlm-build/tnca-chip",
+"points": {
+"op.conv2d/medium/fp32-n1-cin24-h16-w16-cout24": {
+"bound": 38088.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 1218816,
+"read_bytes": 45312,
+"sfu_ops": 0.0,
+"write_bytes": 24576
+},
+"device_cycles": 592183,
+"fallbacks": [],
+"first_call_device_cycles": 606759,
+"launches": 4,
+"max_rel_err": 5.966770982202807e-07,
+"model_retired": 1675372,
+"per_launch": [
+{
+"cycles": 20780,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 38124,
+"grid": [
+1,
+36,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 17899,
+"grid": [
+14,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_2",
+"programs": 0
+},
+{
+"cycles": 515380,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_tem_fused_convolution_3",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 10.46,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/small/fp32-n1-cin16-h16-w16-cout16": {
+"bound": 16928.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 541696,
+"read_bytes": 25600,
+"sfu_ops": 0.0,
+"write_bytes": 16384
+},
+"device_cycles": 126451,
+"fallbacks": [],
+"first_call_device_cycles": 140594,
+"launches": 4,
+"max_rel_err": 4.3919074712933946e-07,
+"model_retired": 316352,
+"per_launch": [
+{
+"cycles": 9581,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 14087,
+"grid": [
+1,
+16,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 5508,
+"grid": [
+9,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_2",
+"programs": 0
+},
+{
+"cycles": 97275,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_3",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 9.44,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8": {
+"bound": 528.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 15488,
+"read_bytes": 2176,
+"sfu_ops": 0.0,
+"write_bytes": 2048
+},
+"device_cycles": 87307,
+"fallbacks": [],
+"first_call_device_cycles": 101498,
+"launches": 4,
+"max_rel_err": 2.2609059887405376e-07,
+"model_retired": 199410,
+"per_launch": [
+{
+"cycles": 1789,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 2088,
+"grid": [
+1,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 2313,
+"grid": [
+3,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_2",
+"programs": 0
+},
+{
+"cycles": 81117,
+"grid": [
+8,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_3",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 27.52,
+"status": "pass",
+"timing": "serial-grid"
+}
+},
+"source": "/home/zhongchun/r42/conv_out/tlm/tlm_rows_c"
+}

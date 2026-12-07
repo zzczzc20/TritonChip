@@ -1,0 +1,128 @@
+"""`aten.convolution` on TNCA as an explicit GEMM (im2col), through the matrix path.
+
+Inductor's own lowering of a 2-D convolution is its Triton conv template: an
+implicit GEMM whose A tile is gathered from the input with per-element
+index arithmetic (n, h, w of the output pixel come from `%` and `//` of the
+program's pixel index, and every tap and padding mask is evaluated per
+element). The TNCA compiler cannot turn those loads into tensor-engine tile
+loads, so each 16x16x16 step of the template runs ~1,380 vector instructions
+around the same 528 FMA/permute instructions an `mm` step runs (single-core
+RTL, tiny and small tier; board round 4: 1.0 MAC/cycle/core on conv2d large,
+against 3.8 for the fp32 `mm` template). The `mm` template reads its tiles
+with the tensor engine (`t.ld.async`), so a convolution written as a matrix
+product reaches the GEMM rate.
+
+This module registers a decomposition of `aten.convolution.default` into
+
+    pad -> NHWC copy -> strided window view -> reshape (im2col, one gather
+    copy) -> mm / addmm against the weight as a [KH*KW*Cin, Cout] matrix
+
+for TNCA device types (`tnca.inductor.TNCA_DEVICE_TYPES`). The K index of
+the product is (kh, kw, cin), cin fastest, so one output pixel's window row
+is KW*Cin contiguous elements of the NHWC copy. Any stride, padding and
+dilation of a 2-D, non-transposed, ungrouped convolution of floating-point
+tensors of one dtype is handled; the convolution of any other kind (grouped,
+transposed, other ranks, mixed dtypes, symbolic shapes) is returned as
+`NotImplemented` to the decomposition registered before this one (or to
+Inductor's template lowering), so it behaves as it did.
+
+The result has the memory format torch's eager convolution gives it: NCHW
+contiguous for a contiguous input, channels-last for a channels-last one.
+Arithmetic: the matmul accumulates K in binary32 in increasing order, as
+every TNCA GEMM does; the order of the sum over (kh, kw, cin) differs from
+ATen's convolution, as the direct template's did.
+
+Switch: TNCA_CONV_IM2COL=0 keeps Inductor's conv template (the ablation).
+"""
+import os
+
+_registered = False
+
+
+def _tnca(*tensors):
+    from .inductor import TNCA_DEVICE_TYPES
+    return all(t.device.type in TNCA_DEVICE_TYPES for t in tensors)
+
+
+def _static(*values):
+    return all(isinstance(v, int) for v in values)
+
+
+def _supported(input, weight, stride, padding, dilation, transposed, output_padding, groups):
+    import torch
+    if os.environ.get('TNCA_CONV_IM2COL', '1') == '0':
+        return False
+    if transposed or input.ndim != 4 or weight.ndim != 4:
+        return False
+    if not _tnca(input, weight):
+        return False
+    if input.dtype != weight.dtype or input.dtype not in (torch.float32, torch.float16, torch.bfloat16):
+        return False
+    if len(stride) != 2 or len(padding) != 2 or len(dilation) != 2 or any(output_padding):
+        return False
+    if not (_static(*input.shape, *weight.shape, groups, *stride, *padding, *dilation)):
+        return False
+    if groups != 1 or weight.shape[1] != input.shape[1]:
+        return False
+    if min(stride) < 1 or min(dilation) < 1 or min(padding) < 0:
+        return False
+    n, c, h, w = input.shape
+    o, _, kh, kw = weight.shape
+    if min(n, c, h, w, o, kh, kw) < 1:
+        return False
+    oh = (h + 2 * padding[0] - dilation[0] * (kh - 1) - 1) // stride[0] + 1
+    ow = (w + 2 * padding[1] - dilation[1] * (kw - 1) - 1) // stride[1] + 1
+    return oh >= 1 and ow >= 1
+
+
+def im2col_conv2d(input, weight, bias, stride, padding, dilation):
+    """The convolution as pad, window view and one matmul (the supported case only)."""
+    import torch
+    import torch.nn.functional as F
+    n, c, h, w = input.shape
+    o, _, kh, kw = weight.shape
+    (sh, sw), (ph, pw), (dh, dw) = stride, padding, dilation
+    oh = (h + 2 * ph - dh * (kh - 1) - 1) // sh + 1
+    ow = (w + 2 * pw - dw * (kw - 1) - 1) // sw + 1
+    channels_last = (input.is_contiguous(memory_format=torch.channels_last)
+                     and not input.is_contiguous()) or (
+        weight.is_contiguous(memory_format=torch.channels_last) and not weight.is_contiguous())
+    x = F.pad(input, (pw, pw, ph, ph)) if (ph or pw) else input
+    x = x.permute(0, 2, 3, 1).contiguous()                       # NHWC, contiguous
+    hp, wp = x.shape[1], x.shape[2]
+    windows = x.as_strided((n, oh, ow, kh, kw, c),
+                           (hp * wp * c, sh * wp * c, sw * c, dh * wp * c, dw * c, 1))
+    a = windows.reshape(n * oh * ow, kh * kw * c)                # [M, K], K = (kh, kw, cin)
+    b = weight.permute(2, 3, 1, 0).reshape(kh * kw * c, o)       # [K, N]
+    # A batched matmul of one batch: Inductor's mm template may inline a pointwise producer of A into
+    # the template's loads (prologue fusion), which would turn the im2col gather back into per-element
+    # index arithmetic inside the GEMM loop; its bmm template takes its operands as they are in memory.
+    out = torch.bmm(a.unsqueeze(0), b.unsqueeze(0)).squeeze(0)
+    if bias is not None:
+        out = out + bias
+    out = out.view(n, oh, ow, o).permute(0, 3, 1, 2)
+    return out if channels_last else out.contiguous()
+
+
+def register():
+    """Add the decomposition to Inductor's own table (idempotent)."""
+    global _registered
+    if _registered:
+        return
+    import torch
+    from torch._inductor.decomposition import decompositions
+    op = torch.ops.aten.convolution.default
+    previous = decompositions.get(op)
+
+    def convolution(input, weight, bias, stride, padding, dilation,
+                    transposed, output_padding, groups):
+        if _supported(input, weight, stride, padding, dilation, transposed, output_padding, groups):
+            return im2col_conv2d(input, weight, bias, stride, padding, dilation)
+        if previous is not None:
+            return previous(input, weight, bias, stride, padding, dilation,
+                            transposed, output_padding, groups)
+        return NotImplemented
+
+    convolution._tnca_im2col = True
+    decompositions[op] = convolution
+    _registered = True

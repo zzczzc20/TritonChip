@@ -1,0 +1,222 @@
+{
+"binary": "/home/zhongchun/r42/conv_out/tlm-build/tnca-chip",
+"points": {
+"op.conv2d/medium/fp32-n1-cin24-h16-w16-cout24": {
+"bound": 38088.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 1218816,
+"read_bytes": 45312,
+"sfu_ops": 0.0,
+"write_bytes": 24576
+},
+"device_cycles": 657891,
+"fallbacks": [],
+"first_call_device_cycles": 671503,
+"launches": 5,
+"max_rel_err": 5.615784453837936e-07,
+"model_retired": 1446028,
+"per_launch": [
+{
+"cycles": 60703,
+"grid": [
+2,
+21,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 136504,
+"grid": [
+108,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 17862,
+"grid": [
+36,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_2",
+"programs": 0
+},
+{
+"cycles": 426623,
+"grid": [
+32,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_3",
+"programs": 0
+},
+{
+"cycles": 16199,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_4",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 15.79,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/small/fp32-n1-cin16-h16-w16-cout16": {
+"bound": 16928.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 541696,
+"read_bytes": 25600,
+"sfu_ops": 0.0,
+"write_bytes": 16384
+},
+"device_cycles": 256963,
+"fallbacks": [],
+"first_call_device_cycles": 270626,
+"launches": 5,
+"max_rel_err": 4.3919074712933946e-07,
+"model_retired": 536960,
+"per_launch": [
+{
+"cycles": 33941,
+"grid": [
+1,
+21,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 87838,
+"grid": [
+72,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 8434,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_2",
+"programs": 0
+},
+{
+"cycles": 117697,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_3",
+"programs": 0
+},
+{
+"cycles": 9053,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_4",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 14.98,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8": {
+"bound": 528.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 15488,
+"read_bytes": 2176,
+"sfu_ops": 0.0,
+"write_bytes": 2048
+},
+"device_cycles": 34410,
+"fallbacks": [],
+"first_call_device_cycles": 48305,
+"launches": 5,
+"max_rel_err": 1.884088323950448e-07,
+"model_retired": 71352,
+"per_launch": [
+{
+"cycles": 8260,
+"grid": [
+7,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 7557,
+"grid": [
+9,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 2717,
+"grid": [
+2,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_2",
+"programs": 0
+},
+{
+"cycles": 12939,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_3",
+"programs": 0
+},
+{
+"cycles": 2937,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_4",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 9.41,
+"status": "pass",
+"timing": "serial-grid"
+}
+},
+"source": "/home/zhongchun/r42/conv_out/tlm/tlm_im2col_c"
+}

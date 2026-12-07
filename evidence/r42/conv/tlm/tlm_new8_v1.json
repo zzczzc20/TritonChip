@@ -1,0 +1,502 @@
+{
+"binary": "/home/zhongchun/r42/conv_out/tlm-build/tnca-chip",
+"points": {
+"model.resnet_block/large/fp32-n8-c64-hw56": {
+"bound": 56434688.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 1805910016,
+"read_bytes": 6719488,
+"sfu_ops": 0.0,
+"write_bytes": 6422528
+},
+"device_cycles": 282202935,
+"fallbacks": [],
+"first_call_device_cycles": 282220016,
+"launches": 5,
+"max_rel_err": 4.2895606288839045e-07,
+"model_retired": 781294436,
+"per_launch": [
+{
+"cycles": 4381726,
+"grid": [
+196,
+32,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 96442,
+"grid": [
+36,
+4,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 136934649,
+"grid": [
+1792,
+4,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2",
+"programs": 0
+},
+{
+"cycles": 100438,
+"grid": [
+36,
+4,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 140689680,
+"grid": [
+1792,
+4,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 409.11,
+"status": "pass",
+"timing": "serial-grid"
+},
+"model.resnet_block/medium/fp32-n1-c24-hw16": {
+"bound": 76176.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 2437632,
+"read_bytes": 66816,
+"sfu_ops": 0.0,
+"write_bytes": 24576
+},
+"device_cycles": 683009,
+"fallbacks": [],
+"first_call_device_cycles": 697249,
+"launches": 5,
+"max_rel_err": 2.7203150516555184e-07,
+"model_retired": 1840004,
+"per_launch": [
+{
+"cycles": 20442,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 18705,
+"grid": [
+14,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 313842,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2",
+"programs": 0
+},
+{
+"cycles": 19318,
+"grid": [
+14,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 310702,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 10.95,
+"status": "pass",
+"timing": "serial-grid"
+},
+"model.resnet_block/small/fp32-n1-c16-hw16": {
+"bound": 33856.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 1083392,
+"read_bytes": 35328,
+"sfu_ops": 0.0,
+"write_bytes": 16384
+},
+"device_cycles": 211212,
+"fallbacks": [],
+"first_call_device_cycles": 226272,
+"launches": 5,
+"max_rel_err": 2.0612188335784598e-07,
+"model_retired": 500984,
+"per_launch": [
+{
+"cycles": 8776,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 7590,
+"grid": [
+9,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 92600,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2",
+"programs": 0
+},
+{
+"cycles": 7451,
+"grid": [
+9,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 94795,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 10.69,
+"status": "pass",
+"timing": "serial-grid"
+},
+"model.resnet_block/tiny/fp32-n1-c8-hw8": {
+"bound": 1936.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 61952,
+"read_bytes": 6912,
+"sfu_ops": 0.0,
+"write_bytes": 2048
+},
+"device_cycles": 115337,
+"fallbacks": [],
+"first_call_device_cycles": 130574,
+"launches": 5,
+"max_rel_err": 1.278855455060252e-07,
+"model_retired": 248040,
+"per_launch": [
+{
+"cycles": 2041,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 1983,
+"grid": [
+5,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 54819,
+"grid": [
+8,
+1,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_convolution_relu_2",
+"programs": 0
+},
+{
+"cycles": 2016,
+"grid": [
+5,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 54478,
+"grid": [
+8,
+1,
+1
+],
+"kernel": "triton_tem_fused__native_batch_norm_legit_no_training_add_convolution_relu_3",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 9.44,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/large/fp32-n8-cin64-h56-w56-cout64": {
+"bound": 28217344.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 902955008,
+"read_bytes": 6569984,
+"sfu_ops": 0.0,
+"write_bytes": 6422528
+},
+"device_cycles": 132889723,
+"fallbacks": [],
+"first_call_device_cycles": 132905010,
+"launches": 3,
+"max_rel_err": 1.0807534667328953e-06,
+"model_retired": 378855524,
+"per_launch": [
+{
+"cycles": 4352613,
+"grid": [
+196,
+32,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 99859,
+"grid": [
+36,
+4,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 128437251,
+"grid": [
+1792,
+4,
+1
+],
+"kernel": "triton_tem_fused_convolution_2",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 200.26,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/medium/fp32-n1-cin24-h16-w16-cout24": {
+"bound": 38088.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 1218816,
+"read_bytes": 45312,
+"sfu_ops": 0.0,
+"write_bytes": 24576
+},
+"device_cycles": 309981,
+"fallbacks": [],
+"first_call_device_cycles": 323980,
+"launches": 3,
+"max_rel_err": 5.966770982202807e-07,
+"model_retired": 889396,
+"per_launch": [
+{
+"cycles": 20673,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 18738,
+"grid": [
+14,
+2,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 270570,
+"grid": [
+16,
+2,
+1
+],
+"kernel": "triton_tem_fused_convolution_2",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 8.09,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/small/fp32-n1-cin16-h16-w16-cout16": {
+"bound": 16928.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 541696,
+"read_bytes": 25600,
+"sfu_ops": 0.0,
+"write_bytes": 16384
+},
+"device_cycles": 89255,
+"fallbacks": [],
+"first_call_device_cycles": 103513,
+"launches": 3,
+"max_rel_err": 4.3919074712933946e-07,
+"model_retired": 236830,
+"per_launch": [
+{
+"cycles": 9508,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 7376,
+"grid": [
+9,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 72371,
+"grid": [
+16,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_2",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 8.01,
+"status": "pass",
+"timing": "serial-grid"
+},
+"op.conv2d/tiny/fp32-n1-cin4-h8-w8-cout8": {
+"bound": 528.0,
+"demand": {
+"fp_ops": 0.0,
+"macs": 15488,
+"read_bytes": 2176,
+"sfu_ops": 0.0,
+"write_bytes": 2048
+},
+"device_cycles": 48822,
+"fallbacks": [],
+"first_call_device_cycles": 63455,
+"launches": 3,
+"max_rel_err": 2.2609059887405376e-07,
+"model_retired": 115694,
+"per_launch": [
+{
+"cycles": 1789,
+"grid": [
+4,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_0",
+"programs": 0
+},
+{
+"cycles": 1965,
+"grid": [
+3,
+1,
+1
+],
+"kernel": "triton_poi_fused_convolution_1",
+"programs": 0
+},
+{
+"cycles": 45068,
+"grid": [
+8,
+1,
+1
+],
+"kernel": "triton_tem_fused_convolution_2",
+"programs": 0
+}
+],
+"problems": [],
+"process_wall_s": 28.2,
+"status": "pass",
+"timing": "serial-grid"
+}
+},
+"source": "/home/zhongchun/r42/conv_out/tlm/tlm_new8_v1"
+}

@@ -122,3 +122,10 @@ Negative / mixed results kept (sim, head-like trees; one point each unless state
 - The earlier tables of this file (6feda543 as head) are superseded for the final report: new baseline = R42 e5882709 code (tree `~/r42/tiny_nb`: merged tree with my five files restored from R42), candidate = merged tree (`~/r42/tiny_m`).
   Old-tree runs of the heavy points were stopped (head conv2d on 6feda543 = 110,395 cycles, not the round-3 120,608: the head moved since round 3).
 - Running (detached, 2 jobs): `m_base.jsonl` (pid 471016) and `m_cand.jsonl` (pid 471018): all 27 tiny points each, light first, then llama_decode, gpt2, mlp, llama_prefill, conv2d, resnet.
+
+## 2026-12-07 ~23:10 HKT -- merged tree, 21 light tiny points (sim, single-core RTL; baseline = R42 e5882709 code, candidate = merged tree 2a134be5)
+`evidence/r42/tiny/sim/table_merged_light.{md,json}`, raw `merged_{base,cand}_light.jsonl.gz`. 21 of 21 pass, max_rel_err identical to all digits, geomean baseline/candidate 1.0434, none slower than 2 %:
+softmax fp16 1.405 (2579 -> 1836), rmsnorm 1.308 (1409 -> 1077), layernorm 1.132 (1791 -> 1582), gelu 1.040, attention_decode 1.026, attention_prefill 1.024, silu 1.018, swiglu 1.016, bmm 1.014, matmul fp16 1.014, cumsum 1.012, matmul fp32 1.005, transpose 1.005, argmax 1.005, linear 1.004,
+add fp16 / fp32, embedding, rope 1.000 (identical code), softmax fp32 0.991 (1279 -> 1291), gemv 0.988 (4760 -> 4820).
+fp8's tiny regressions against 6feda543 (silu 1462 -> 1561, swiglu 1660 -> 1775, softmax fp16 2465 -> 2579) are recovered partly or fully by these changes: softmax fp16 1836 (below 6feda543's 2465), silu 1533 and swiglu 1747 (28 of the 99 / 115 cycles recovered); softmax fp32 is 1291 (fp8's merge made it faster, 1340 -> 1279, mine adds +1 %).
+Heavy points (llama_decode, gpt2_block, mlp, llama_prefill, conv2d, resnet_block) are running in both trees.

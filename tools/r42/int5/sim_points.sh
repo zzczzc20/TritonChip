@@ -5,6 +5,8 @@
 # TREEDIR; the runner script (tools/r42/fp8/run_with_proxies.py: it also registers the FP8 measurement proxies, which are not in any
 # suite) comes from PROXYTREE (default TREEDIR) so that the 6feda543 tree, which lacks it, is run by the same script. Domain: sim.
 TREE=$1; OUT=$2; LIST=$3; PT=${4:-$1}
+# WAITPID=<pid>: start only after that process (an earlier point of this tree still running) has ended
+[ -n "$WAITPID" ] && while kill -0 $WAITPID 2>/dev/null; do sleep 20; done
 cd $TREE || exit 2
 rm -rf python/tnca/data
 source ~/tc_env/env.sh

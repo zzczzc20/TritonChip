@@ -129,3 +129,11 @@ softmax fp16 1.405 (2579 -> 1836), rmsnorm 1.308 (1409 -> 1077), layernorm 1.132
 add fp16 / fp32, embedding, rope 1.000 (identical code), softmax fp32 0.991 (1279 -> 1291), gemv 0.988 (4760 -> 4820).
 fp8's tiny regressions against 6feda543 (silu 1462 -> 1561, swiglu 1660 -> 1775, softmax fp16 2465 -> 2579) are recovered partly or fully by these changes: softmax fp16 1836 (below 6feda543's 2465), silu 1533 and swiglu 1747 (28 of the 99 / 115 cycles recovered); softmax fp32 is 1291 (fp8's merge made it faster, 1340 -> 1279, mine adds +1 %).
 Heavy points (llama_decode, gpt2_block, mlp, llama_prefill, conv2d, resnet_block) are running in both trees.
+
+## 2026-12-08 ~01:40 HKT (2026-12-07 17:40 UTC) -- FINAL: merged tree, all 27 tiny points (sim = single-core RTL, profile core-vrf-sync-v5-x8-g2c4-dp, default knobs)
+Baseline = R42 e5882709 code (tree `~/r42/tiny_nb`: nt + conv + fp8 merged, none of my five files), candidate = R42-tiny 2a134be5 code (merge of R42 e5882709 into R42-tiny; `~/r42/tiny_m`). Files: `sim/table_merged_all27.{md,json}`, raw `sim/merged_{base,cand}_all27.jsonl.gz`.
+27 of 27 pass on both sides, max_rel_err identical to all digits at all 27 points, geomean baseline/candidate **1.0530**, no point slower than 2 % (gemv 0.988, softmax fp32 0.991 are the slowest).
+Heavy points: llama_prefill 465,864 -> 308,660 (1.509x), gpt2_block 151,487 -> 143,773 (1.054), llama_decode 170,431 -> 166,814 (1.022), mlp 61,050 -> 60,196 (1.014), conv2d 45,237 -> 45,086 (1.003), resnet_block 113,361 -> 113,315 (1.000).
+llama_prefill per launch class (baseline -> candidate cycles): embedding + RMSNorm reductions (4 launches) 175,790 -> 20,973; everything else unchanged within 0.5 %.
+Estimate for the 145-point geomean: tiny tier only, exp(27/145 x ln 1.053) = +0.97 % if the board shows the stand-in's cycle change; the stand-in change reaches the board at about 0.65-1.0 (per-launch board/stand-in ratios of one-program kernels, see above), so +0.6 to +1.0 %.
+Not measured: small and medium tier cycles (a compile-only sweep of the pre-merge candidate over small and medium found no failure; not repeated on the merged tree); TLM; the board.

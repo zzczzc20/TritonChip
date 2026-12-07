@@ -1,0 +1,12 @@
+# R42 round 5, worker fp8: commands in the order they were run. Hosts: thor (nice -n 19, at most 2 processes of mine), local host for edits and seconds-long python only.
+# Trees on thor: ~/r42/fp8 (mirror of branch R42-fp8, r42_sync_thor), ~/r42/fp8_base (R42 6feda543 + tools/r42/fp8 only: frontend.py restored from git), ~/r42/fp8_x (experiments, same code with env knobs),
+# outputs ~/r42/fp8_out (not in the repository; the numbers used are copied to evidence/r42/fp8/).
+# 0. board records of round 4 read from git (R42:evidence/r42/board/{xl-cand4,xl-base}/records.tgz) into the scratchpad: fp8 launch maps, device cycles, kernels per launch.
+# 1. kernel dump (static): bash tools/r42/fp8/dump_point.sh TREE OUTDIR op.fp8_linear/xl/fp8-m16-k256-n128   (TNCA_KERNEL_DUMP=1, private caches; proxies from tools/r42/fp8/points.py)
+# 2. single-core RTL with the per-issue probe: bash tools/r42/fp8sw/mkprobe.sh TREE OUT/probe ; TNCA_DEVICE=OUT/probe/device.vvp TNCA_DEVICE_PLUSARGS=+iprobe=FILE FP8SW_DIGEST_DIR=DIR bash tools/r42/fp8/rtl_point.sh TREE OUTDIR POINT --counters
+#    census and cycles per phase: python3 tools/r42/fp8/census.py KERNEL.s FILE.iprobe ; stall profile as in fp8sw: tools/r42/fp8/stall_profile.py
+# 3. TLM (SystemC model; binary and l2.cfg copied from worker nt's build, link-2 engine at 135 MHz, 3 cores): bash tools/r42/fp8/tlm_run.sh TREE CFG NAME POINT... ; python3 tools/r42/fp8/cmp_col.py BASE.json NEW.json
+# 4. scheduler experiments: TNCA_SCHED_VSLACK / TNCA_SCHED_WINDOW / TNCA_SCHED_ADAPT_MAX / TNCA_SCHED_ADAPT_MARGIN / TNCA_SCHED_ACC_LOCS / TNCA_SCHED_ACC_GAIN env knobs, estimates read with tools/r42/fp8/prov.py from the .tnca provenance
+# 5. regression probes (iso_*): the 16 small points of ~/r42/fp8_out/val_ids.txt, base tree against the new tree (val_base, val_new, val_new2), bmm / mlp with single knobs flipped (iso_noacc, iso_noadapt)
+# 6. gates: make compiler (thor, from ~/r42/fp8); compile audit of the 145 points: bash tools/r42/fp8/audit.sh fp8 new ~/r42/fp8_out/ids145.txt 2 ; python3 tools/r42/fp8/audit_cmp.py evidence/r42/nt/audit_pp_off.sha256.gz new.sha256
+# 7. estimate: python3 tools/r42/fp8/dse_estimate_fp8.py --board <round-4 records.tgz ...> --rho16 R --rho1 R --rho-aq R

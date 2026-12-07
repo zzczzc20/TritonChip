@@ -1,0 +1,1 @@
+# M=1 proxy (op.fp8_linear/xl/fp8-m1-k256-n128), state 'all' (before the scheduler work): output sha256 dd09fafd... identical to the head's, total device cycles 38157 (head) -> 35353

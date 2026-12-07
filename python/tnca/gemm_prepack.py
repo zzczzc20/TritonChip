@@ -3,7 +3,7 @@
 `F.linear(x, W)` is `x @ W.t()`: Inductor hands the GEMM template a B operand whose K index is the contiguous one
 (stride_bk = 1, stride_bn = K). The template then reads every K step of B as a 16-row box of K-contiguous source
 rows and asks the transfer engine to write it transposed (ISA sec 9E `mod[5]`, `t.ld.async.h.t`). Two properties of
-the hardware make that form the slow one (doc/r42_plan.md, evidence/r42/nt/):
+the hardware are behind the slow NT form (evidence/r42/nt/):
 
   * the transposed write is the one transfer that never takes the line path (`tnca_tensor.v`:
     `le_elig`/`le_half` both require `!t_xpose`); it runs the word walk, one command at a time, with a drain per
@@ -12,7 +12,10 @@ the hardware make that form the slow one (doc/r42_plan.md, evidence/r42/nt/):
   * a K-contiguous weight tile is 32 rows `K * elem` bytes apart. When that stride is a multiple of the NUCA
     slice's set span (SETS x 64 B = 2 KiB on the board image) every row of every tile, of every program, selects
     the SAME set (the set index is `(addr >> 6) & (SETS - 1)`), and each K step uses half of a 64-byte line and
-    the other half in the next one. The lines of the six concurrent programs thrash one set of 3 x 8 ways.
+    the other half in the next one. In the SystemC/TLM model of the image that gives the transposed-weight GEMM
+    2.2x the NUCA misses per MAC of the row-major one and 1.47x its time (a cache without conflicts: 1.10x); the
+    board's 2.3x is larger than the model's figure and the split between this effect and the latency of the
+    serial word walk is not measured (evidence/r42/nt/PROGRESS.md).
 
 On the board (round-4 records, 3 cores, same grid and tile order, kernels identical but for the `.t`):
 `mm` (B row-major) 54.8 MAC/cycle at M = N = K = 2048, `addmm_t` 23.4 at M = 512, K = 2048, N = 8192, and 45.2
@@ -23,8 +26,9 @@ transpose of the weight (a clone kernel, `op.transpose` on the board moves 11 by
 unchanged `mm`/`addmm` template. Every element keeps its value and its place in the K order, so the result is
 bit-identical to the transposed-load kernel's. It is a cost decision, not a rewrite of what the program computes:
 the copy costs about `2 * elem` bytes per weight element at that rate, the template saves per MAC the difference
-of the two rates, so it pays when the weight is reused by enough rows of A (`M`) and the row stride aliases.
-The gate below is that estimate with the target's cache geometry; nothing in it names an operator or a shape.
+of the two rates, so it pays when the weight is reused by enough rows of A (`M`) and the NT form is the slow one,
+which the board records show for strides that alias (K = 2048, 4096, 8192) and not at K = 320. The gate below is
+that estimate with the target's cache geometry; nothing in it names an operator or a shape.
 
 TNCA_GEMM_PREPACK=0 keeps Inductor's own choice (the ablation); the default is on (tnca/inductor.py, for the
 device types this backend generates code for).

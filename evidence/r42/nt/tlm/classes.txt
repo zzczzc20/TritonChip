@@ -1,0 +1,7 @@
+TLM link-2-like configuration (l2.cfg), 3 cores: transposed-weight GEMM (mm_t, no bias) against copy + row-major GEMM at the same M, K (N cut so that N*K = 2^20); max_rel_err identical with and without at every class
+proxy                      NT cycles      copy    NN gemm   NN/NT copy c/elem  NT/(copy+NN)
+m512 k1024 n1024             8455005    667899    5828871   0.689       0.637         1.301
+m512 k2048 n512              8348165    635258    5737938   0.687       0.606         1.310
+m512 k4096 n256              8533155    670980    5658885   0.663       0.640         1.348
+m512 k8192 n128              8446026    694393    5749634   0.681       0.662         1.311
+m2048 k2048 n512            33783976    635202   22809081   0.675       0.606         1.441

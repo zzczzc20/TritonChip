@@ -95,3 +95,15 @@ Negative / mixed results kept (sim, head-like trees; one point each unless state
 - Scalar signed-division preamble of the GEMM templates (test the divisor for 1 first, skip the sign fix-ups: `frontend._scalar_sdivide_dynamic`, 25 fewer instructions per program): op.matmul fp16 tiny 993 -> 993 cycles. The preamble runs while the transfer engine is still busy with the first
   descriptor snapshot (`td.load d1` held 39 cycles, `w.def` 46), so it is hidden; no gain, change dropped (not committed).
 - REDUCTION_MIN_BLOCKS 4 -> 1 (short rows as one wide block; trees on top of const_words + reciprocal fold): layernorm 1683 -> 2057, rmsnorm 1217 -> 1435, softmax fp16 2400 -> 2786, fp32 1276 -> 1944: worse everywhere. 4 -> 2: layernorm 1728 (+2.7 %), rmsnorm 1131 (-7 %), softmax fp16 2037 (-15 %), softmax fp32 1634 (+28 %, the cause of this one is not understood): mixed, not adopted.
+
+## 2026-12-07 ~21:35 HKT -- candidate 4: persistent (whole-row) reductions; embedding RMSNorm kernels; (sim, single-core RTL)
+(correction: the heading of the previous block says 2026-12-08; the date is 2026-12-07.)
+- Embedding RMSNorm kernels with the one-element broadcast form (`wide._track_form`), compile-only dump, words per kernel head -> candidate: llama_prefill 641 -> 141, 691 -> 191, 735 -> 235, 440 -> 181
+  (the 257 `v.extract`/`v.insert` of the lane-wise 64-bit index are gone: 1 left). Cycles and numerics of `model.llama_prefill/tiny` with this change (candidate 03db6fbb) are in `run_cand_prefill.jsonl` (running, ~40 min).
+- Persistent reductions (`inductor.py`: `TNCA_PERSISTENT_REDUCTION`, default 64; power-of-two rows of 16..64 elements; sum / max / min only; one row per program, one block of up to four registers):
+  micro-benchmark (`tools/r42/tiny/persist_bench.py`, hand-written layer norm D=64, one program per launch, AOT): looped 1195 cycles per program, persistent 581 (2.06x; same max_rel_err 1.72e-02 against an fp32 reference).
+  Through Inductor (probe runs, head -> candidate 4, same max_rel_err to all digits): layernorm 2043 -> 1589, rmsnorm 1406 -> 1077, softmax fp16 r4 c64 2465 -> 1954, attention_decode 9181 -> 8153,
+  softmax fp32 c37 1340 -> 1276 (not persistent: a 37-element row in a 64-lane block was 19 % SLOWER than the loop, 1522 cycles; the rule is now: extent a power of two). On four contexts of one core the looped form's per-iteration latencies are partly
+  hidden by the other contexts; one program per core (the board at these sizes) shows the micro-benchmark's 2x more.
+  Failure found and fixed on the way: a persistent RMSNorm+embedding kernel got a 1-D tensor-descriptor load of its weight (`expand_dims`, `trans`, `reshape` of a 64-lane value: "wide register block operation tt.trans" in the register-block lowering);
+  persistent kernels now use pointer loads (`_install_pointer_loads_in_persistent`), as the looped kernels do. Compile-only sweep of tiny / small / medium with this in progress (`~/r42/tiny_out/pd_pers*`).

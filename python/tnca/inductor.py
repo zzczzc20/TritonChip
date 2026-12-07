@@ -570,6 +570,35 @@ def _install_narrow_blocks():
     T.TritonKernel.inductor_meta_per_kernel = inductor_meta_per_kernel
 
 
+def _install_pointer_loads_in_persistent():
+    """A persistent reduction reads its row through plain pointers, never a tensor descriptor.
+
+    Inductor offers a descriptor to a load that covers a whole contiguous 1-D tensor, and a persistent
+    kernel's whole-row block is exactly that (a layer norm's weight and bias); the looped form's 16-lane
+    blocks never are. The descriptor comes back as `expand_dims`, `trans` and `reshape` of a 64-lane value, which
+    the register-block lowering has no rule for (tt.trans), and a pointer load of the row is what the looped
+    kernels and the 16-lane importer path already run.
+    """
+    import torch._inductor.codegen.triton as T
+    check = T.TMACompatibilityChecker
+    if getattr(check.can_use_tma, '_tnca', False):
+        return
+    orig = check.can_use_tma
+
+    def can_use_tma(self):
+        if _PERSISTENT_MAX[0] and getattr(self.kernel, 'persistent_reduction', False) \
+                and V_device_type() in TNCA_DEVICE_TYPES:
+            return False
+        return orig(self)
+    can_use_tma._tnca = True
+    check.can_use_tma = can_use_tma
+
+
+def V_device_type():
+    from torch._inductor.virtualized import V
+    return V.graph.get_current_device_or_throw().type
+
+
 # The code store of the device: 16,384 words (rtl/tnca_multicore_shell.v
 # CODE_WORDS; the runtime's region below heap_base). A wide kernel must leave
 # room for the runtime's own modules, so a fallback is taken above 112 KiB.
@@ -800,6 +829,7 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     _POINTWISE_CAP[0] = (max(max_block, TILED_STREAM_BLOCK if tiled == 3 else TILED_POINTWISE_BLOCK)
                          if tiled else 0)
     _install_narrow_blocks()
+    _install_pointer_loads_in_persistent()
     _install_block_fallback()
     import torch._inductor.config as config
     # The B39 path (CPU tensors, every launch staging its arguments) runs

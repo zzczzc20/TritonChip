@@ -84,6 +84,8 @@ def run(a):
                 (run_dir/d).mkdir()
             env = {k: v for k, v in os.environ.items() if not k.startswith(('TNCA_', 'TRITON_', 'TORCHINDUCTOR_'))}
             env.update(BOARD, **THREADS, **extra)
+            if a.torch_extensions_dir:      # own build of the device extension per tree: two trees must not share one
+                env['TORCH_EXTENSIONS_DIR'] = str(a.torch_extensions_dir)
             env.update(PYTHONPATH=os.pathsep.join(str(x) for x in (root, root/'python', root/'compiler/python',
                                                                    root/'tools/asm')),
                        TRITON_CACHE_DIR=str(run_dir/'triton_cache'), TRITON_HOME=str(run_dir/'triton_home'),
@@ -193,6 +195,7 @@ def main():
     r.add_argument('--heavy-jobs', type=int, default=1)
     r.add_argument('--timeout', type=float, default=14400)
     r.add_argument('--resume', action='store_true')
+    r.add_argument('--torch-extensions-dir', type=Path)
     r.add_argument('--set', action='append', help='extra env K=V (an ablation knob)')
     m = sub.add_parser('compare')
     m.add_argument('--control', type=Path, required=True)

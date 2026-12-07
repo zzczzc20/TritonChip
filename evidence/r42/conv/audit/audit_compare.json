@@ -5,8 +5,8 @@
   "software_tree": "files:be2b380e298601187db021dd347cb3c81ce301b2329812534594f2f9d27b04a0"
  },
  "candidate": {
-  "label": "new",
-  "software_tree": "files:8178977faa4bae27f440ba6fd4c1345c8a4d31a3bc3144d0de9993e83642bdc9"
+  "label": "fin",
+  "software_tree": "files:51f1d79d146d2a47704a52fc911c85abba0ed6c68f832a19f3b1608c26501a23"
  },
  "suite": {
   "path": "spec/r40/suites/hbm.json",
@@ -608,9 +608,9 @@
     }
    ],
    "text_sha256": [
+    "1fef0533f42700b51f5644a05f86ea99dd5455953acc3efbecf72f2b53205f56",
     "797c81c351b8972ced7cce79443c2167cc6b318c92078bba5332c50fcbaa34d4",
-    "9d20f1b8cd9113dae861dbe685ae019dad0b381dae9fb92eaa8c9f85e2ad7249",
-    "c9ebb4cc83d655000cc4a2ce6521ee6fd28a3457c4d6a45813cfbe65c97d80a2"
+    "e3e02e4496611e4e2ea696ca57bc5568e55f1be539db38f1583ea8bbc93572ad"
    ]
   },
   "model.resnet_block/medium/fp32-n1-c24-hw16": {
@@ -795,8 +795,8 @@
    ],
    "text_sha256": [
     "0d392d5e2bd5d165ae1a20c11de151d7bb6d8db4e0a860257445c4453c41cc7f",
-    "d23ed7d4ffeddcd2ab1ab6490255e3c84c7630b785eef604a97367ba46cebbf3",
-    "f20027add807b41aed56cdf0eaeba96432c234f437d96d4df13df9e38e23e24a"
+    "32b4b46d452048fe1de3dc2a506f7150ab70016f2b50d88fcd652885b6756cc8",
+    "c797e126a7928219b3c35c10d9fd17a7483386e670f595aca9e49fa2967c70e6"
    ]
   },
   "op.add/hbm/fp16-n67108864": {
@@ -1092,8 +1092,8 @@
     }
    ],
    "text_sha256": [
-    "57097a9ec5376fabe47a65ce50b8e599e6b679859873264aa3d5d8b05c5e78b5",
-    "797c81c351b8972ced7cce79443c2167cc6b318c92078bba5332c50fcbaa34d4"
+    "797c81c351b8972ced7cce79443c2167cc6b318c92078bba5332c50fcbaa34d4",
+    "d7fc3a86013040875e2b0dae962ad76fe6b5d07f51a758e3250570b2e9c144be"
    ]
   },
   "op.conv2d/medium/fp32-n1-cin24-h16-w16-cout24": {
@@ -1251,8 +1251,8 @@
     }
    ],
    "text_sha256": [
-    "a29a061c7d73ca6a13a93c5543f485a5d43de175d60a9f1bff6d4f4701b225d8",
-    "d6792e086dc821b5c26090bcc63d8ad3582a1b24b1c711ca573c48ef610d7d95"
+    "7a995d51b3ef084ea5a6756d5fb15942783ee5922c5110a4f343be72719d926b",
+    "a29a061c7d73ca6a13a93c5543f485a5d43de175d60a9f1bff6d4f4701b225d8"
    ]
   },
   "op.copy/hbm/fp16-n67108864": {

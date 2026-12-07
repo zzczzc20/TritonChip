@@ -1,0 +1,7 @@
+op.add/tiny/fp32-n256                                                 825        825  1.000
+op.attention_decode/tiny/fp16-b1-h2-l16-d16                          9181       9181  1.000
+op.layernorm/tiny/fp16-r4-d64                                        2043       2043  1.000
+op.matmul/tiny/fp32-m16-k32-n16                                      3184       3184  1.000
+op.softmax/tiny/fp32-r3-c37                                          1340       1340  1.000
+op.transpose/tiny/fp32-r32-c32                                       2268       2268  1.000
+points 6/6  S_geo 1.0000  sum-ratio 1.0000  slower>2%: 0

@@ -27,7 +27,7 @@ kernel whose counts fit a slice is eligible, and its scratch is offset by
 ROLE_ID * scratch_bytes into a buffer the runtime makes that many times
 larger. Without the capability only a kernel that uses none of them is.
 """
-from .ir import Op, Value, SCALAR
+from .ir import Op, Value, SCALAR, VECTOR
 
 # Operations on per-core resources two concurrent programs would share.
 SHARED = frozenset({
@@ -90,7 +90,14 @@ def ineligible(kernel, scratch_bytes=0, slice_sizes=None):
     return None
 
 
-def _hoistable(op, invariant, arg_base, mutated):
+# R42 fp8: pure vector operations (no memory, no ownership, no fault) that may also be computed once when `hoist_vectors`
+# asks for it: the lane-index vectors, the constant splats and the reciprocals of constants every program rebuilt.
+_PURE_VECTOR = frozenset({'arange', 'splat', 'vmovi', 'vbin', 'vun', 'vfma', 'vfms', 'vcvt', 'vselect', 'reduce', 'vextract'})
+# At most this many hoisted vector values may stay live across the loop (the allocator has no spill, a context has 64).
+VECTOR_HOIST_CAP = int(__import__('os').environ.get('TNCA_RCTX_VHOIST_CAP', '24'))
+
+
+def _hoistable(op, invariant, arg_base, mutated, vectors=False):
     """Whether `op`, in the entry block, gives the same result for every
     program of a launch and may be computed once before the loop.
 
@@ -99,6 +106,8 @@ def _hoistable(op, invariant, arg_base, mutated):
     loop where the first one's ended."""
     if any(id(v) not in invariant for v in op.operands) or op.attrs.get('mask') is not None:
         return False
+    if vectors and op.kind in _PURE_VECTOR:
+        return not any(id(r) in mutated or r.kind not in (SCALAR, VECTOR) for r in op.results)
     if any(r.kind != SCALAR or id(r) in mutated for r in op.results):
         return False
     k = op.kind
@@ -116,7 +125,7 @@ def _hoistable(op, invariant, arg_base, mutated):
 
 
 def apply(kernel, contexts, scratch_slot=None, scratch_bytes=0, hoist=True,
-          pair=False, physical_chunk=False):
+          pair=False, physical_chunk=False, hoist_vectors=None):
     """Wrap the role's body in the loop over its programs. Returns the number
     of operations computed once before the loop.
 
@@ -146,7 +155,8 @@ def apply(kernel, contexts, scratch_slot=None, scratch_bytes=0, hoist=True,
     ops = region.ops
     entry = next((i for i, op in enumerate(ops) if op.kind in _CONTROL), len(ops)) \
         if hoist else 0
-    invariant, arg_base = set(), set()
+    if hoist_vectors is None:
+        hoist_vectors = __import__('os').environ.get('TNCA_RCTX_VHOIST', '1') != '0'
     mutated = {id(op.operands[i]) for op in ops
                for i in _MUTATES.get(op.kind, ()) if i < len(op.operands)}
     # A TensorMap the entry block builds from invariant values -- Inductor's
@@ -155,24 +165,40 @@ def apply(kernel, contexts, scratch_slot=None, scratch_bytes=0, hoist=True,
     # scratch, and the snapshot once every store to that map has moved. Only
     # snapshots read a map, so moving its stores reorders nothing observable.
     maps = {id(op.operands[0]) for op in ops if op.kind == 'desc_snapshot'}
-    left = {}                      # map address -> its stores still in the body
-    before, body = [], []
-    for i, op in enumerate(ops):
-        if i < entry and _hoistable(op, invariant, arg_base, mutated):
-            before.append(op)
-            invariant.update(id(r) for r in op.results)
-            if op.kind == 'special' and op.attrs.get('name') == 'arg_base':
-                arg_base.add(id(op.results[0]))
-        elif (i < entry and op.kind == 'sstore' and id(op.operands[0]) in maps
-              and all(id(v) in invariant for v in op.operands)):
-            before.append(op)
-        elif (i < entry and op.kind == 'desc_snapshot' and id(op.operands[0]) in invariant
-              and not left.get(id(op.operands[0]))):
-            before.append(op)
-        else:
-            if op.kind == 'sstore' and id(op.operands[0]) in maps:
-                left[id(op.operands[0])] = left.get(id(op.operands[0]), 0) + 1
-            body.append(op)
+
+    def split(vectors):
+        invariant, arg_base = set(), set()
+        left = {}                  # map address -> its stores still in the body
+        before, body = [], []
+        for i, op in enumerate(ops):
+            if i < entry and _hoistable(op, invariant, arg_base, mutated, vectors):
+                before.append(op)
+                invariant.update(id(r) for r in op.results)
+                if op.kind == 'special' and op.attrs.get('name') == 'arg_base':
+                    arg_base.add(id(op.results[0]))
+            elif (i < entry and op.kind == 'sstore' and id(op.operands[0]) in maps
+                  and all(id(v) in invariant for v in op.operands)):
+                before.append(op)
+            elif (i < entry and op.kind == 'desc_snapshot' and id(op.operands[0]) in invariant
+                  and not left.get(id(op.operands[0]))):
+                before.append(op)
+            else:
+                if op.kind == 'sstore' and id(op.operands[0]) in maps:
+                    left[id(op.operands[0])] = left.get(id(op.operands[0]), 0) + 1
+                body.append(op)
+        return before, body
+
+    vectors = bool(hoist and hoist_vectors)
+    before, body = split(vectors)
+    if vectors:
+        # R42 fp8: each hoisted vector value the body still reads holds a register across the whole loop and the
+        # allocator has no spill, so past the cap nothing vector is hoisted (the scalar hoisting is unchanged), and
+        # with none hoisted the result is exactly what this function always produced.
+        hoisted_vectors = {id(r) for op in before for r in op.results if r.kind == VECTOR}
+        held = {id(v) for op in body for v in list(op.operands) + [op.attrs.get('mask')]
+                if v is not None and id(v) in hoisted_vectors}
+        if not hoisted_vectors or len(held) > VECTOR_HOIST_CAP:
+            before, body = split(False)
 
     # The loop variable is the first program_id(0)'s own value, so the body
     # reads it where it read the program id; any other read is a copy.

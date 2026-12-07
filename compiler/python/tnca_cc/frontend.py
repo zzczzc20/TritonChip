@@ -6088,9 +6088,17 @@ class TTIRImporter:
                     rvec = self._fconst_cache[key] = mathlib.rcp(
                         self.b, lambda c: self._fconst(c, elem2), divisor.row_vector, dtype=elem2)
                 ieee = bool(self.large_tiles or self.ieee_div)
+                def rcp_row(r):
+                    memo = getattr(self, '_row_splat_memo', None)       # `_row_splats`: one splat per (vector, row)
+                    if memo is None:
+                        return self.b.splat(self.b.vextract(rvec, r), dtype=elem2)
+                    hit = memo.get((id(rvec), r, elem2))
+                    if hit is None:
+                        hit = memo[(id(rvec), r, elem2)] = self.b.splat(self.b.vextract(rvec, r), dtype=elem2)
+                    return hit
                 self._tile_binary(
                     op, lambda xs, e: mathlib.div_with_rcp(self.b, xs[0], xs[1], xs[2], ieee=ieee, dtype=e),
-                    extra=lambda r: self.b.splat(self.b.vextract(rvec, r), dtype=elem2))
+                    extra=rcp_row)
                 return
             self._tile_binary(op, lambda xs, e: div(
                 self.b, lambda c: self._fconst(c, e), xs[0], xs[1],

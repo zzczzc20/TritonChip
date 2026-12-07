@@ -1,0 +1,9 @@
+# variant wr1 = ov3 with TNCA_WINDOW_REUSE=1 (not adopted)
+0 (16, 128) torch.float16 2911ce454f13daf00320a9ba6706d5d73ec6bb80282160f741e6a66463087819
+pass 46987 {'max_rel_err': 0.0, 'tol': 0.004, 'detail': ''}
+phase A: 1212 instructions; s.add 157, v.movi 134, v.ld.h 128, vf.cvt.f16.f32 128, vf.abs 128, s.addi 120, vf.max.ieee 113, v.extract 42, v.insert 32, v.splat 23
+phase B/M: 3672 instructions; s.add 285, s.addi 260, vf.fms 256, v.extract 254, v.movi 221, v.splat 190, v.st.b 159, v.ld.h 128, vf.cvt.f16.f32 128, vf.mul 128
+phase C: 820 instructions; a.vread 256, vf.mul 256, vf.add 128, a.vwrite 128, v.extract 16, v.splat 16, s.movz 15, s.addi 3, s.add 1, br.nz 1
+loop for_26: 5704 instructions; s.add 443, vf.mul 385, s.addi 383, v.movi 355, v.extract 312, vf.fms 262, v.ld.h 256, vf.cvt.f16.f32 256, a.vread 256, v.splat 229, v.st.b 160, vf.neg 131, vf.cmp.o 131, v.sel 131, vf.abs 128, s.mov 128
+trip 0: 17732 cycles; A 3026, B/M 11664, C 3042; stall cycles by mnemonic: vf.cvt.f16.f32 2618, vf.fms 1315, vf.mul 1169, mb.wait 1005, vf.cmp.o 653, vf.add 560, v.mov 544, vf.neg 522
+trip 1: 17732 cycles; A 3026, B/M 11664, C 3042; stall cycles by mnemonic: vf.cvt.f16.f32 2618, vf.fms 1315, vf.mul 1169, mb.wait 1005, vf.cmp.o 653, vf.add 560, v.mov 544, vf.neg 522

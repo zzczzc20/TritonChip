@@ -1,0 +1,9 @@
+# variant ov4 = overlap + row-major + splat memo incl. reciprocal splat, before window-put coalescing
+0 (16, 128) torch.float16 2911ce454f13daf00320a9ba6706d5d73ec6bb80282160f741e6a66463087819
+pass 41121 {'max_rel_err': 0.0, 'tol': 0.004, 'detail': ''}
+phase A: 1239 instructions; s.add 165, v.movi 134, v.ld.h 128, vf.cvt.f16.f32 128, vf.abs 128, s.addi 122, vf.max.ieee 113, v.extract 45, v.insert 32, v.splat 31
+phase B/M: 3696 instructions; s.add 280, s.addi 258, vf.fms 256, v.extract 253, v.movi 221, v.splat 190, v.st.b 159, s.mov 155, v.ld.h 128, vf.cvt.f16.f32 128
+phase C: 842 instructions; a.vread 256, vf.mul 256, vf.add 128, a.vwrite 128, s.movz 31, v.splat 16, v.extract 15, s.addi 6, s.mov 4, s.add 1
+loop for_26: 5777 instructions; s.add 446, s.addi 386, vf.mul 385, v.movi 355, v.extract 313, vf.fms 262, v.ld.h 256, vf.cvt.f16.f32 256, a.vread 256, v.splat 237, s.mov 164, v.st.b 160, s.movz 146, vf.neg 131, vf.cmp.o 131, v.sel 131
+trip 0: 14007 cycles; A 2978, B/M 8041, C 2988; stall cycles by mnemonic: mb.wait 1005, vf.mul 939, v.ld.h 629, vf.fms 566, v.mov 544, vf.add 496, a.vwrite 496, vf.abs 493
+trip 1: 14007 cycles; A 2978, B/M 8041, C 2988; stall cycles by mnemonic: mb.wait 1005, vf.mul 939, v.ld.h 629, vf.fms 566, v.mov 544, vf.add 496, a.vwrite 496, vf.abs 493

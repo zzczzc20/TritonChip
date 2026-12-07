@@ -598,7 +598,12 @@ def _vn_idoms(succ):
     return idom
 
 
-def dominating_value_numbering(kernel, *, scalar_window=400, vector_window=80):
+# R42 fp8: vector operations whose result is worth holding a register for a longer reach than a splat or a constant is
+# (the refined reciprocal of a divisor shared by many numerators is a chain of six of them).
+_VN_EXPENSIVE = frozenset({'vbin', 'vun', 'vfma', 'vfms', 'vcvt', 'vselect', 'reduce', 'vextract', 'vcmp', 'pbin', 'pun'})
+
+
+def dominating_value_numbering(kernel, *, scalar_window=400, vector_window=80, expensive_window=None):
     """Merge equal pure values where the first dominates the second.
 
     Straight-line CSE inside the loop body and across it: a pure operation
@@ -666,6 +671,8 @@ def dominating_value_numbering(kernel, *, scalar_window=400, vector_window=80):
                 hit = table.get(k)
                 if hit is not None:
                     limit = scalar_window if r.kind == 'scalar' else vector_window
+                    if expensive_window is not None and r.kind in ('vector', 'pred') and o.kind in _VN_EXPENSIVE:
+                        limit = max(limit, expensive_window)
                     if i - position[id(hit)] <= limit:
                         rep[id(r)] = hit
                         note['merged'] += 1

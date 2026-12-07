@@ -16,3 +16,22 @@ for _m, _n, _k in ((16, 128, 256), (16, 128, 512), (1, 128, 256), (1, 128, 512),
         P._add(_m, _n, _k)
     except Exception:   # already registered
         pass
+
+
+# fp8_act_quant proxies (the Hub kernel `_fp8_act_quant_kernel`, one program per 128-element block): small grids for the TLM / the simulator.
+import archbench.xl as X  # noqa: E402
+
+
+def _add_aq(m, k):
+    def make(seed, device='cpu', m=m, k=k):
+        return X.ActQuant(device), (X._randn(X.gen(seed), (m, k), 1.0, X.FP16, device),)
+    X.xl('op', 'fp8_act_quant', 'fp8', dict(m=m, k=k), make, X.act_quant_demand(m, k), tol=8e-2, tol_basis=X.TOL_ACTQ,
+         mem=X.memory(m * k * 2, m * k + m * (k // X.BLOCK) * 4), fp8=True, reference=X.xl_reference,
+         note='fp8-worker proxy of the act-quant kernel')
+
+
+for _m, _k in ((16, 512), (64, 2048), (128, 2048)):
+    try:
+        _add_aq(_m, _k)
+    except Exception:
+        pass

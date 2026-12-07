@@ -40,7 +40,10 @@ this module sets, each through an upstream extension point:
     register here, and it keeps every per-row value -- an argmax index, an
     embedding's token id -- a one-row block the importer holds in a register.
   * Convolution through Inductor's Triton conv template, with one 16x16x16
-    configuration registered on the device's config heuristic.
+    configuration registered on the device's config heuristic; an ungrouped
+    2-D convolution of stride 1 along the width goes through a descriptor
+    version of it (tnca.conv_template) that reads its tiles with the tensor
+    transfer engine.
   * `scaled_dot_product_attention` on a CPU tensor is decomposed (upstream's
     own math decomposition of `_scaled_dot_product_flash_attention_for_cpu`)
     instead of being kept as a host call.
@@ -796,6 +799,8 @@ def configure(max_block=None, tensor_descriptors=None, no_x_dim=None):
     linalg_decomp.register()
     from . import mask_index
     mask_index.register()
+    from . import conv_template
+    conv_template.register()
     from . import online_attention
     if sdpa_mode == 'fused':
         online_attention.enable()

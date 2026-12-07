@@ -1,0 +1,65 @@
+{
+ "config": "l2",
+ "classes": [
+  {
+   "m": 2048,
+   "k": 2048,
+   "n": 512,
+   "label": "l2 model, proxy m2048 k2048 n512",
+   "nt_cycles": 33783976,
+   "pp_gemm_cycles": 22809081,
+   "pp_copy_cycles": 635202,
+   "rho": 0.6751449562952566,
+   "copy_cpe": 0.6057758331298828,
+   "net_ratio": 1.4410325963050352
+  },
+  {
+   "m": 512,
+   "k": 1024,
+   "n": 1024,
+   "label": "l2 model, proxy m512 k1024 n1024",
+   "nt_cycles": 8455005,
+   "pp_gemm_cycles": 5828871,
+   "pp_copy_cycles": 667899,
+   "rho": 0.6893988826736354,
+   "copy_cpe": 0.636958122253418,
+   "net_ratio": 1.3014167039929072
+  },
+  {
+   "m": 512,
+   "k": 2048,
+   "n": 512,
+   "label": "l2 model, proxy m512 k2048 n512",
+   "nt_cycles": 8348165,
+   "pp_gemm_cycles": 5737938,
+   "pp_copy_cycles": 635258,
+   "rho": 0.6873292513983612,
+   "copy_cpe": 0.6058292388916016,
+   "net_ratio": 1.309886750697766
+  },
+  {
+   "m": 512,
+   "k": 4096,
+   "n": 256,
+   "label": "l2 model, proxy m512 k4096 n256",
+   "nt_cycles": 8533155,
+   "pp_gemm_cycles": 5658885,
+   "pp_copy_cycles": 670980,
+   "rho": 0.6631644450382068,
+   "copy_cpe": 0.6398963928222656,
+   "net_ratio": 1.3480785135228002
+  },
+  {
+   "m": 512,
+   "k": 8192,
+   "n": 128,
+   "label": "l2 model, proxy m512 k8192 n128",
+   "nt_cycles": 8446026,
+   "pp_gemm_cycles": 5749634,
+   "pp_copy_cycles": 694393,
+   "rho": 0.6807502131771794,
+   "copy_cpe": 0.6622247695922852,
+   "net_ratio": 1.3106751414914928
+  }
+ ]
+}

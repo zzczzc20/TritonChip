@@ -25,3 +25,28 @@ full table `evidence/r42/tiny/records_tiny.{md,json}` (domain: board, device-cyc
 - thor: baseline of the unchanged head (tree copy `~/r42/tiny_base`, tiny tier, single-core RTL, 2 jobs) -> `~/r42/out/tiny_head_base.jsonl`.
 - thor: compile-only kernel dump of the tiny tier at the head (done, `~/r42/tiny_out/dump_head`, 76 kernels); static look: every tiny kernel starts with 3-4 pointer loads from the argument block (`s.ld.d`), reduction loops run one load -> convert -> accumulate chain per iteration (no overlap across iterations), and `v.rcp.approx` + Newton is executed at run time for division by compile-time constants (layernorm 2x per program, rmsnorm 1x).
 - Then: counters (`--counters`) per kernel on the stand-in to split issue / stall_lsu / hazard / frontend, empty-kernel floor measurement.
+
+## 2026-12-07 ~10:15 UTC (18:15 HKT) -- static findings from the compile-only kernel dump of the tiny tier at the R42 head (domain: compiler output, no cycles yet)
+
+Dump: `~/r42/tiny_out/dump_head` on thor (76 kernels, `.s` / `.hex` / IR stages), script `tools/r42/tiny/tiny_dump` (compile-only, 2 jobs, 130 s). Static scan: `.li` words, divisions, fences per kernel.
+
+A. `.li` is four words for every scalar constant (`s.movz` + three `s.movk`, a dependent chain of four, each movk waiting two cycles for the previous one). `codegen._materialise` only
+   shortened values below 2**16. The 32-bit binary32 patterns the vector math uses as constants (0.5, 1.0, -inf, NaN, log2 e, ...) need one or two words (movz with `lsl #16`; a small negative number is one `s.movn`).
+   Static counts in the tiny dump: gelu 7 `.li` (28 words -> 11), silu 3 (12 -> 5), softmax 5 (20 -> 7), layernorm / rmsnorm 5 (20 -> 6), the GEMM templates 4-12.
+   That is 10-13 % of the static words of the small reduction / pointwise kernels. First patch written (`const_words` in codegen.py; exact for all 64-bit patterns, 22k random values checked); not yet run on the simulator.
+B. The embedding + RMSNorm kernels (`triton_red_fused_*embedding_mean_mul_pow_rsqrt_*`, 440-735 words) build the 64-bit gather index of the embedding row lane by lane
+   (`v.extract` / `s.or` / `s.add` / `v.insert` x 16 lanes, about 330 instructions per loop iteration, then a `narrow_ok` trap check, then a gather) although the row base is one scalar
+   (`s.ld.d` of the token id, "the same in every lane") plus a contiguous arange: the second pass of the same kernel (`for_5`, in_ptr2) is a single contiguous `v.ld.h`.
+   Board cycles of these launches in `model.llama_prefill/tiny` (grid 16): 22,563 + 22,584 + 20,761 + 15,440 = 81,348 of 268,670 (30 %); in `model.llama_decode/tiny` (grid 1) 7,875 of 135,302 (5.8 %).
+   Candidate (general): treat `where(uniform cond, uniform a, uniform b)` and the i64 `idx * stride + arange` of a loaded scalar as uniform scalar + contiguous, so the load becomes one vector load.
+C. The GEMM templates (`tem_*`, bmm shown) execute a scalar signed-division preamble per program (sign fix-up, `cmp.eq divisor,1`, branch over a 32-iteration restoring loop) for
+   `pid % group_size` and `(pid % width) // group_size`; with `group_size` a function of the program id (Inductor's GROUP_M arithmetic) the compiler cannot prove it constant. The loop is skipped when
+   the divisor is 1 (all tiny points), but the sign handling is about 25 scalar instructions per division (a dependent chain of about twelve two-cycle operations) in every program.
+D. `v.rcp.approx` + Newton (about 45-50 cycles of dependent latency: SFU 28 + three FMA-class operations of 5) is executed at run time for division by compile-time constants:
+   layernorm 2x per program (mean, variance), rmsnorm 1x (mean). A constant divisor could be folded to RN(1/c) (the refined reciprocal equals it unless 1/c is within 2**-44 of a rounding midpoint).
+E. Largest single launches of the tiny tier (board, R42): the two `tem_convolution` of resnet_block 67k + 62k, conv2d 55k (conv worker), `tem_addmm_gelu_t` 26.8k (mlp) and 26.6k (gpt2), `poi_sdpa` 2669-word kernel 25.3k + 25.1k (llama_prefill),
+   the four embedding RMSNorm launches 81k (llama_prefill), `tem_..._mm_mul_silu` 11.7k (x4 in llama). The sum of the GEMM / conv templates is 60-95 % of every composite tiny point.
+
+## Next
+- the baseline run of the unchanged head is still running (2 jobs, started 17:47 HKT); the probe build and the empty-kernel ladder start when it ends (job limit).
+- tools written: `tiny_probe.v` (R-stage issue / hold / bubble per cycle, from the xfer worker's probe idea), `tiny_mkprobe.sh`, `tiny_pt.sh`, `tiny_trace.py` (per-instruction attribution), `floor_bench.py` (micro-kernel ladder for the launch floor).

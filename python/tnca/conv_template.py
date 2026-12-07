@@ -6,16 +6,23 @@ rows, and loads the A tile (BLOCK_M pixels x BLOCK_K input channels of one filte
 per-element index arithmetic and a mask for the padding. `tnca_cc` cannot describe that pointer as a tensor
 transfer, so it emits one gather per tile row with per-row address and mask arithmetic: a 16x16x16 step of the
 compiled kernel is ~1,380 vector instructions around the 528 of the dot, against ~600 for the `mm` template,
-whose tiles are `t.ld.async` transfers (evidence/r42/conv/PROGRESS.md).
+whose tiles are `t.ld.async` transfers (evidence/r42/conv/PROGRESS.md). Upstream's lowering also copies the
+activation to channels-last (and the weight to [Cout, KH, KW, Cin]) first, one pointwise kernel each.
 
 The transfer engine does what an implicit-GEMM convolution needs (ISA sec 9D.3, 9E): rank 1-5 descriptors,
-signed coordinates that may point anywhere, and zero for every out-of-bounds element. So this template reads
-the input through a rank-4 descriptor over the NHWC activation, box [1, 1, BLOCK_M, BLOCK_K] at coordinates
-(n, oh*stride_h + kh*dilation_h - pad_h, ow0 + kw*dilation_w - pad_w, c0): one transfer is the A tile of a tap,
-the padding and the tail of the row are the descriptor's out-of-bounds zeros, and no mask is computed. The
-weight is read through a rank-4 descriptor over [KH, KW, Cin, Cout] (Cout contiguous), box [1, 1, BLOCK_K,
-BLOCK_N]. A program takes BLOCK_M consecutive output columns of ONE output row (n, oh come from the program id
-with scalar arithmetic), BLOCK_N output channels; the store is the template's own masked epilogue.
+signed coordinates that may point anywhere, and zero for every out-of-bounds element. This template computes
+the transposed product, acc[cout, ow] += w[cout, cin] @ x[cin, ow], so that every operand is a tile the
+engine moves as it lies in memory:
+  * x: a rank-4 descriptor over the NCHW activation as it is (no layout copy), box [1, BLOCK_K, 1, BLOCK_M] at
+    (n, c0, oh*stride_h + kh*dilation_h - pad_h, ow0 + kw*dilation_w - pad_w): BLOCK_K rows, each a run of
+    BLOCK_M consecutive columns. The padding, the tail of the row and the channels past Cin are the
+    descriptor's out-of-bounds zeros; no mask is computed.
+  * w: a rank-4 descriptor over [KH, KW, Cout, Cin] (Cin contiguous), box [1, 1, BLOCK_N, BLOCK_K]. This
+    layout is the one weight copy the lowering makes.
+  * acc rows are runs of the output's contiguous dimension, so the epilogue stores a row per vector store.
+A program takes BLOCK_M consecutive output columns of ONE output row (n, oh come from the program id with
+scalar arithmetic) and BLOCK_N output channels; the store is the template's own masked epilogue, with
+Inductor's epilogue fusion (bias, batch norm, activation, residual) as for upstream's template.
 
 Accumulation order is upstream's (taps in (kh, kw) order, each a K loop over input channels in increasing
 order, binary32), and out-of-bounds elements are zeros as upstream's masked loads are, so the result equals
@@ -23,7 +30,7 @@ the upstream template's.
 
 Conditions (any other convolution takes upstream's lowering unchanged): a 2-D, ungrouped, non-transposed
 convolution of one floating-point dtype on a TNCA device type, stride 1 along the width (the box is BLOCK_M
-consecutive pixels), more than a 1x1 kernel (1x1 is a matmul; upstream already lowers it so). Switch:
+consecutive columns), more than a 1x1 kernel (1x1 is a matmul; upstream already lowers it so). Switch:
 TNCA_CONV_ROWTILE=0 keeps upstream's lowering everywhere.
 """
 import os
@@ -41,7 +48,7 @@ SOURCE = r"""
     OUT_H : tl.constexpr = {{size(None, 2)}}
     OUT_W : tl.constexpr = {{size(None, 3)}}
 
-    # Strides, in elements
+    # Strides, in elements (X: W contiguous; W is [KH, KW, Cout, Cin], Cin contiguous)
     stride_xn : tl.constexpr = {{stride("X", 0)}}
     stride_xc : tl.constexpr = {{stride("X", 1)}}
     stride_xh : tl.constexpr = {{stride("X", 2)}}
@@ -64,13 +71,16 @@ SOURCE = r"""
     idx_y_c = oc0 + tl.arange(0, BLOCK_N)
 
     x_desc = tl.make_tensor_descriptor(
-        X, shape=[BATCH, IN_H, IN_W, IN_C], strides=[stride_xn, stride_xh, stride_xw, stride_xc],
-        block_shape=[1, 1, BLOCK_M, BLOCK_K])
+        X, shape=[BATCH, IN_C, IN_H, IN_W], strides=[stride_xn, stride_xc, stride_xh, stride_xw],
+        block_shape=[1, BLOCK_K, 1, BLOCK_M])
     w_desc = tl.make_tensor_descriptor(
-        W, shape=[KERNEL_H, KERNEL_W, IN_C, OUT_C], strides=[stride_wh, stride_ww, stride_wc, stride_wo],
-        block_shape=[1, 1, BLOCK_K, BLOCK_N])
+        W, shape=[KERNEL_H, KERNEL_W, OUT_C, IN_C], strides=[stride_wh, stride_ww, stride_wo, stride_wc],
+        block_shape=[1, 1, BLOCK_N, BLOCK_K])
 
-    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+    # The tile is the transposed product: acc[cout, ow] += w[cout, cin] @ x[cin, ow]. A row of the activation
+    # box is a run of consecutive output columns (contiguous in NCHW), a row of the weight box is a run of
+    # input channels, and a row of acc is a run of the output's contiguous dimension.
+    acc = tl.zeros((BLOCK_N, BLOCK_M), dtype=tl.float32)
 
     BLOCK_K_COUNT = (IN_C + BLOCK_K - 1) // BLOCK_K
     for ijk in range(KERNEL_H * KERNEL_W * BLOCK_K_COUNT):
@@ -79,25 +89,27 @@ SOURCE = r"""
         i = ij // KERNEL_W
         j = ij % KERNEL_W
 
+        matrix_w = tl.reshape(w_desc.load([i, j, oc0, k]), [BLOCK_N, BLOCK_K])
         matrix_x = tl.reshape(
-            x_desc.load([on, oh * STRIDE_H + i * DILATION_H - PADDING_H, ow0 + j * DILATION_W - PADDING_W, k]),
-            [BLOCK_M, BLOCK_K])
-        matrix_w = tl.reshape(w_desc.load([i, j, k, oc0]), [BLOCK_K, BLOCK_N])
-        acc += tl.dot(matrix_x, matrix_w, allow_tf32=ALLOW_TF32)
+            x_desc.load([on, k, oh * STRIDE_H + i * DILATION_H - PADDING_H, ow0 + j * DILATION_W - PADDING_W]),
+            [BLOCK_K, BLOCK_M])
+        acc += tl.dot(matrix_w, matrix_x, allow_tf32=ALLOW_TF32)
 
-    mask = (idx_y_w < OUT_W)[:, None] & (idx_y_c < OUT_C)[None, :]
-    idx_n = (idx_y_w * 0 + on)[:, None]
-    idx_c = idx_y_c[None, :]
-    idx_h = (idx_y_w * 0 + oh)[:, None]
-    idx_w = idx_y_w[:, None]
+    mask = (idx_y_c < OUT_C)[:, None] & (idx_y_w < OUT_W)[None, :]
+    idx_n = on
+    idx_c = idx_y_c[:, None]
+    idx_h = oh
+    idx_w = idx_y_w[None, :]
 
     # inductor generates a suffix
-    {{store_output(("idx_n", "idx_c", "idx_h", "idx_w"), "acc", "mask", val_shape=("BLOCK_M", "BLOCK_N"))}}
+    {{store_output(("idx_n", "idx_c", "idx_h", "idx_w"), "acc", "mask", val_shape=("BLOCK_N", "BLOCK_M"))}}
 """
 
-# The weight's stride order for dims [Cout, Cin, KH, KW]: Cout contiguous, then Cin, then KW, then KH, i.e. the
-# matrix [KH, KW, Cin, Cout].
-WEIGHT_STRIDE_ORDER = [0, 1, 3, 2]
+# The weight's stride order for dims [Cout, Cin, KH, KW]: Cin contiguous, then Cout, then KW, then KH, i.e. the
+# array [KH, KW, Cout, Cin].
+WEIGHT_STRIDE_ORDER = [1, 0, 3, 2]
+# The activation: NCHW (W contiguous, then H, then C, then N).
+ACTIVATION_STRIDE_ORDER = [3, 2, 1, 0]
 
 
 def _supported(x, weight, stride, padding, dilation, transposed, output_padding, groups):
@@ -164,11 +176,10 @@ def register():
         out_chan, in_chan, kh, kw = sv.guard_int_seq(weight.get_size())
         x.realize()
         weight.realize()
-        # The activation channels-last (Cin contiguous: a box row is Cin elements), the weight as a
-        # [KH, KW, Cin, Cout] matrix (Cout contiguous): one tap's B tile is rows of Cout, which the transfer
-        # engine moves as a tile. In the channels-last [Cout, KH, KW, Cin] layout it would be a transposed
-        # tile, which fp32 does not have.
-        x = ir.ExternKernel.require_channels_last(x)
+        # The activation as it is (NCHW: a box row is a run of consecutive columns), the weight as a
+        # [KH, KW, Cout, Cin] array (Cin contiguous: a box row is a run of input channels). No copy of the
+        # activation is made when it is NCHW already.
+        x = ir.ExternKernel.require_stride_order(x, ACTIVATION_STRIDE_ORDER)
         weight = ir.ExternKernel.require_stride_order(weight, WEIGHT_STRIDE_ORDER)
         layout = conv.conv_layout(x, weight, None, stride=stride, padding=padding, dilation=dilation,
                                   transposed=False, output_padding=(0, 0), groups=1)

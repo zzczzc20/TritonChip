@@ -1,0 +1,14 @@
+point                                              base      final  ratio   status  max_rel_err launches(b->n)
+op.conv2dp/small/fp16-namehalf3x3                207722      38067   5.46     pass     3.64e-04 3->2  base:pass
+op.conv2dp/small/fp32-namebias3x3                194701      85733   2.27     pass     3.74e-07 3->2  base:pass
+op.conv2dp/small/fp32-namedilated                  None      87889    n/a     pass     3.45e-07 None->2  base:compile-failure
+op.conv2dp/small/fp32-namegrouped                106706     106706   1.00     pass     1.76e-07 3->3  base:pass
+op.conv2dp/small/fp32-namek1x3                   116805      55268   2.11     pass     2.05e-07 3->2  base:pass
+op.conv2dp/small/fp32-namek5x5                   215586     110395   1.95     pass     5.26e-07 3->2  base:pass
+op.conv2dp/small/fp32-namenarrow3x3               56130      28990   1.94     pass     2.42e-07 3->2  base:pass
+op.conv2dp/small/fp32-nameoddc                    81835      41658   1.96     pass     3.23e-07 3->2  base:pass
+op.conv2dp/small/fp32-namepointwise               10015      10015   1.00     pass     0.00e+00 3->3  base:pass
+op.conv2dp/small/fp32-nameragged3x3             1092797     494642   2.21     pass     5.64e-07 3->2  base:pass
+op.conv2dp/small/fp32-namerowstride               78266      35569   2.20     pass     4.42e-07 3->2  base:pass
+op.conv2dp/small/fp32-namestride2                 81990      81990   1.00     pass     3.58e-07 3->3  base:pass
+op.conv2dp/small/fp32-namevalid3x3               145037      58923   2.46     pass     4.05e-07 3->2  base:pass

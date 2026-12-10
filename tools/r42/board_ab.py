@@ -193,6 +193,49 @@ def subset_subject(subset, kind):
     return f'{len(ids)} original ArchBench point{"s" if len(ids) != 1 else ""} {ids} (a repeat that completes {subset["of"]}'
 
 
+WORDING = 'round4'      # set by register(): 'round4' (the registered round-4 wording, byte-identical) or 'round5'
+
+
+def link2_wording_round5(name, kind, suite, subset=None):
+    """Hypothesis and expectations of a round-5 link-2 registration: new software tree, same image as round 4."""
+    subject = subset_subject(subset, kind) if subset else {
+        ('original', 'identity'): 'three identity points (before the 113 original ArchBench points',
+        ('original', 'suite'): '113 original ArchBench points (full suite',
+        ('xl', 'identity'): 'three identity points (before the xl suite',
+        ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
+    return dict(
+        hypothesis=(f'R42 {name}: the round-5 software tree (default knobs, profile core-vrf-sync-v5-x8-g2c4-dp: the round-3 tree '
+                    'plus the round-5 compiler and lowering levers: weight pre-copy for transposed-weight fp16 GEMMs, descriptor '
+                    'implicit-GEMM convolution, FP8 W8A8 kernel pipelining and scheduling, constant lowering, constant-divisor '
+                    'reciprocal, persistent short-row reductions) on the R42 link-2 image at its qualified 135 MHz, the image of '
+                    f'round 4: the {subject}) pass their numerical and structural checks, the serial-grid cycles of the points '
+                    'whose generated code is unchanged equal their round-4 cycles within the run-to-run spread, the cycles of the '
+                    'changed points are lower where the levers apply, and the 145-point device-time geometric mean against the R41 '
+                    'run-3 image exceeds the round-4 value of 2.778x.'),
+        competing_explanations=[
+            'the simulator and model gains do not carry to the board: board per-program latency is 0.7-1.6x the single-core '
+            'stand-in on the same kernels, and the load/store unit and memory time bound several families (elementwise, gemv, decode)',
+            'the weight pre-copy (one more launch at op.linear large/hbm/xl, more at model.mlp, gpt2_block and llama_prefill) costs more '
+            'on the board than the model\'s 0.65-1.3 cycles per weight element and cancels the transposed-weight gain',
+            'a compile or numerics difference on the board host (x86_64, python 3.10.12) that the audit of the merged tree on thor '
+            '(aarch64, python 3.12, host-memory stand-in allocator) could not see; a workload fails, falls back, times out, or is omitted '
+            'from its registered checks',
+            'the card is shared: its identity, clock or load changes during the run'],
+        expected_counter_changes=[
+            'cycles change on 140 of the 145 points (compile-only audit of the merged tree: kernel text changed) and not on op.add '
+            'hbm/large/medium/small and op.copy hbm, whose generated code is identical to round 4',
+            'launch count changes at 15 points: one less at the 4 conv2d and 4 resnet_block points (convolution template), one more '
+            'at op.linear large/hbm/xl (weight pre-copy), model.mlp large 2 to 4, model.gpt2_block large 13 to 17, model.llama_prefill '
+            'hbm 78 to 94 and large 306 to 418',
+            'derived from simulator and model figures, not measured: conv2d and resnet_block 1.8-2.8x fewer cycles, FP8 matrix '
+            'multiplication (M >= 16) about 1.5x, llama_prefill tiny 1.5x, softmax / rmsnorm / layernorm tiny 1.1-1.4x; about 10-15 % '
+            'on the 145-point geometric mean over round 4; known slower cases in the simulator: op.silu and op.swiglu tiny by about 5 %',
+            'no host fallback and no upload/download inside resident calls'],
+        expected_observations=[
+            'every registered configuration completes with its numerical and structural checks passing',
+            'the experiment records the observed image, clock (counter capture after the load), software tree and raw results'])
+
+
 def link2_wording(name, kind, suite, subset=None):
     """Hypothesis and expectations of a link-2 registration (the run-3 wording above is not true for it)."""
     subject = subset_subject(subset, kind) if subset else {
@@ -200,6 +243,8 @@ def link2_wording(name, kind, suite, subset=None):
         ('original', 'suite'): '113 original ArchBench points (full suite',
         ('xl', 'identity'): 'three identity points (before the xl suite',
         ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
+    if WORDING == 'round5':
+        return link2_wording_round5(name, kind, suite, subset)
     return dict(
         hypothesis=(f'R42 {name}: the same compiled code as the round-3 candidate (profile core-vrf-sync-v5-x8-g2c4-dp, default '
                     f'knobs) on the R42 link-2 image at its qualified 135 MHz: the {subject}) pass their numerical and '
@@ -438,7 +483,9 @@ def image_registration(repo, a, img, commit, registration):
         'image_source / sources, and the identity manifest\'s clock step (clock_qualify.py of the guard tree with --clock-hz)',
         f'software: the measured tree is {commit}, derived from {base} by {changed} only, because the operating-clock module '
         'is imported from the measured tree; compiler, archbench, spec, rtl and runtime are byte-identical',
-        'hypothesis, competing_explanations, expected_*: link-2 wording (device-time comparison against the same software on the run-3 image)',
+        ('hypothesis, competing_explanations, expected_*: round-5 link-2 wording (new software tree on the round-4 image; '
+         'device-time comparison against the run-3 image and cycle comparison against round 4)' if WORDING == 'round5' else
+         'hypothesis, competing_explanations, expected_*: link-2 wording (device-time comparison against the same software on the run-3 image)'),
         'clock evidence: assembled by the runner right after the load from the pre-load reviews and the board counter capture '
         '(the capture cannot exist earlier); the registration preflight therefore runs after the load, before the queue']
     registration['boundary'] = (f'ArchBench protocol 2, device-cycles-serial-grid at the qualified {img["clock_mhz"]} MHz; '
@@ -448,6 +495,8 @@ def image_registration(repo, a, img, commit, registration):
 
 def register(a):
     repo = HERE.parents[1]
+    global WORDING
+    WORDING = getattr(a, 'wording', 'round4')
     name = a.name
     if not name.replace('-', '').replace('_', '').isalnum():
         raise SystemExit('NAME must be a simple name')
@@ -857,6 +906,9 @@ def main():
     r.add_argument('--derived-from', default=None,
                    help='non-default image: the software commit the measured COMMIT derives from; the two may differ only in the '
                         "image's tree_delta (the operating-clock module the measured process imports)")
+    r.add_argument('--wording', choices=('round4', 'round5'), default='round4',
+                   help='non-default image: the hypothesis wording (round4 = the registered round-4 text, the default; '
+                        'round5 = new software tree on the same image)')
     r.add_argument('--guard-commit', default=None,
                    help='non-default image: the commit staged as the guard tree (its tree identity is registered and checked)')
     r.add_argument('--spec-root', type=Path, default=None, help=argparse.SUPPRESS)

@@ -1,0 +1,327 @@
+{
+ "schema": "tnca-experiment-spec/1",
+ "id": "ab-int5",
+ "allowed_hosts": [
+  "acf3019"
+ ],
+ "hypothesis": "R42 ab-int5: the round-5 software tree (default knobs, profile core-vrf-sync-v5-x8-g2c4-dp: the round-3 tree plus the round-5 compiler and lowering levers: weight pre-copy for transposed-weight fp16 GEMMs, descriptor implicit-GEMM convolution, FP8 W8A8 kernel pipelining and scheduling, constant lowering, constant-divisor reciprocal, persistent short-row reductions) on the R42 link-2 image at its qualified 135 MHz, the image of round 4: the 113 original ArchBench points (full suite) pass their numerical and structural checks, the serial-grid cycles of the points whose generated code is unchanged equal their round-4 cycles within the run-to-run spread, the cycles of the changed points are lower where the levers apply, and the 145-point device-time geometric mean against the R41 run-3 image exceeds the round-4 value of 2.778x.",
+ "competing_explanations": [
+  "the simulator and model gains do not carry to the board: board per-program latency is 0.7-1.6x the single-core stand-in on the same kernels, and the load/store unit and memory time bound several families (elementwise, gemv, decode)",
+  "the weight pre-copy (one more launch at op.linear large/hbm/xl, more at model.mlp, gpt2_block and llama_prefill) costs more on the board than the model's 0.65-1.3 cycles per weight element and cancels the transposed-weight gain",
+  "a compile or numerics difference on the board host (x86_64, python 3.10.12) that the audit of the merged tree on thor (aarch64, python 3.12, host-memory stand-in allocator) could not see; a workload fails, falls back, times out, or is omitted from its registered checks",
+  "the card is shared: its identity, clock or load changes during the run"
+ ],
+ "expected_counter_changes": [
+  "cycles change on 140 of the 145 points (compile-only audit of the merged tree: kernel text changed) and not on op.add hbm/large/medium/small and op.copy hbm, whose generated code is identical to round 4",
+  "launch count changes at 15 points: one less at the 4 conv2d and 4 resnet_block points (convolution template), one more at op.linear large/hbm/xl (weight pre-copy), model.mlp large 2 to 4, model.gpt2_block large 13 to 17, model.llama_prefill hbm 78 to 94 and large 306 to 418",
+  "derived from simulator and model figures, not measured: conv2d and resnet_block 1.8-2.8x fewer cycles, FP8 matrix multiplication (M >= 16) about 1.5x, llama_prefill tiny 1.5x, softmax / rmsnorm / layernorm tiny 1.1-1.4x; about 10-15 % on the 145-point geometric mean over round 4; known slower cases in the simulator: op.silu and op.swiglu tiny by about 5 %",
+  "no host fallback and no upload/download inside resident calls"
+ ],
+ "expected_observations": [
+  "every registered configuration completes with its numerical and structural checks passing",
+  "the experiment records the observed image, clock (counter capture after the load), software tree and raw results"
+ ],
+ "board": {
+  "image": "{home}/r42/link2/tnca_u280.xclbin",
+  "image_sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+  "image_uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+  "clock_evidence": "{home}/r42/link2/qualified_clock.json",
+  "clock_hz": 135000000,
+  "device": "0000:04:00.1",
+  "mgmt_device": "0000:04:00.0",
+  "backend": "fpga-u280-multicore",
+  "backend_args": {
+   "xclbin": "{home}/r42/link2/tnca_u280.xclbin",
+   "image_profile": "core-vrf-sync-v5-x8-g2c4-dp",
+   "core_count": 3,
+   "memory_ports": 3,
+   "hbm_dma": true,
+   "hbm_bytes": 8589934592,
+   "device_clock": true
+  },
+  "profile": "core-vrf-sync-v5-x8-g2c4-dp",
+  "transport": {
+   "deadline_cycles": 200000000000,
+   "host_timeout_seconds": 28800,
+   "source": "evidence/r40/v3/campaign_fe1b/campaign.json transport"
+  },
+  "memory_map": {
+   "window_base": 0,
+   "window_bytes": 8589934592,
+   "local_limit": 131072,
+   "bank": "MBG[0:31]",
+   "physical_pcs": "PC0-PC31",
+   "source": "{home}/r42/link2/xclbin_hbm_map.json",
+   "source_sha256": "9c1bd7a7de4aad00999b1bd4e5eeaf98f52bc4fc1ed6609c016df0b63931515b"
+  },
+  "image_source": {
+   "commit": "174b18c155e87d804b0c915f44568b208c2c2f65",
+   "rtl_commit": "a0f3dd9e9952555af3e702b22a81da439b72aa32",
+   "branch": "R42",
+   "record": "{home}/r42/link2/image_source.json",
+   "parameters": "evidence/r42/clk/images/clk_joint_J1_lf_fwd.tcl",
+   "run": "evidence/r42/joint2/link2/ (link.stdout, xclbin_info.txt) and doc/r42_plan.md 2026-12-02"
+  },
+  "load_policy": "approved R42 link-2 image; loaded only by tools/r42/board_ab.py after 15 consecutive idle minutes through program.sh --check/--go; every FPGA step checks identity"
+ },
+ "sources": [
+  "tools/performance_harness",
+  "archbench",
+  "python/tnca",
+  "compiler/python",
+  "compiler/targets",
+  "tools/asm",
+  "isa",
+  "{home}/r42/link2/xclbin_hbm_map.json",
+  "{home}/r42/link2/image_source.json",
+  "archbench",
+  "spec/r40/suites",
+  "spec/r41/stage1/plan.json",
+  "{home}/r42/reg/ab-int5/ab-int5.json"
+ ],
+ "env": {
+  "MAX_JOBS": "1",
+  "OMP_NUM_THREADS": "1",
+  "MKL_NUM_THREADS": "1",
+  "CUDA_VISIBLE_DEVICES": "",
+  "PYTHONFAULTHANDLER": "1",
+  "PYTHONPATH": "{root}:{root}/python:{root}/compiler/python:{root}/tools/asm",
+  "TRITON_CACHE_DIR": "{out}/caches/triton",
+  "TORCHINDUCTOR_CACHE_DIR": "{out}/caches/inductor",
+  "TORCH_EXTENSIONS_DIR": "{out}/caches/torch-extensions"
+ },
+ "registration": {
+  "status": "registered-not-run",
+  "registered_utc": "2026-12-10T09:33:35.988015+00:00",
+  "round": "R42",
+  "name": "ab-int5",
+  "software": {
+   "commit": "348da55074d4bf9bc5fc2f5891dbaf83118e5010",
+   "host_dir": "{home}/r42/src_int5",
+   "software_tree": "files:21ae264291ef8d8c24c36c635476b622f184beee53000c9b556c24a989ae1852",
+   "staging": "git archive 348da55074d4bf9bc5fc2f5891dbaf83118e5010 -- . ':!evidence' ':!e7c' | tar x",
+   "derived_from": {
+    "commit": "e1694cd4e1d29214e5f73cc14adb2015f6627f3f",
+    "software_tree": "files:bca1f19f4e7b86f48577604cc134bdbe61d79c6458358f88dee04de002f991d5",
+    "changed_files": [
+     "python/tnca/operating_clock.py"
+    ],
+    "reason": "the measured process imports tnca.operating_clock from its own tree (archbench/platforms/tnca.py), and the commit it derives from qualifies only 100 MHz images; everything else (compiler, archbench, spec, rtl, runtime) is byte-identical, so the compiled code is the same"
+   }
+  },
+  "knobs": {
+   "TNCA_ACTIVE_CORES": "3",
+   "TNCA_TORCH_DEVICE": "native",
+   "TNCA_TRANSFER_POLICY": "resident"
+  },
+  "extra_knobs": {},
+  "image": {
+   "sha256": "7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0",
+   "uuid": "a87b5665-18d9-44ba-a18f-ffe04363ff7a",
+   "name": "r42-link2",
+   "clock_mhz": 135,
+   "qualification": "r42-link2-135mhz",
+   "clock_evidence": "{home}/r42/link2/qualified_clock.json",
+   "hbm_map_sha256": "9c1bd7a7de4aad00999b1bd4e5eeaf98f52bc4fc1ed6609c016df0b63931515b",
+   "source": {
+    "commit": "174b18c155e87d804b0c915f44568b208c2c2f65",
+    "rtl_commit": "a0f3dd9e9952555af3e702b22a81da439b72aa32",
+    "branch": "R42",
+    "record": "{home}/r42/link2/image_source.json",
+    "parameters": "evidence/r42/clk/images/clk_joint_J1_lf_fwd.tcl",
+    "run": "evidence/r42/joint2/link2/ (link.stdout, xclbin_info.txt) and doc/r42_plan.md 2026-12-02"
+   }
+  },
+  "generator": "tools/r42/board_ab.py register",
+  "changes_against_run3": [
+   "id, hypothesis, competing_explanations, expected_*: R42 wording",
+   "registration: R42 block (software commit, tree identity, knobs); the run-3 block is kept as derived_from",
+   "steps[].argv --manifest and sources: the manifest is read from {home}/r42/reg/NAME/ (outside the measured tree, so the tree stays byte-equal to its commit) instead of spec/r41/run3/board/",
+   "estimates: removed (only --dry-run reads them; evidence/ is not staged)",
+   "board.load_policy: R42 wording",
+   "optional --knob entries are added to every configuration (none for the baseline)",
+   "board.memory_map.source and sources: the staged map of the new image (same MEM_TOPOLOGY bytes and connectivity groups as the run-3 map; only its image_sha256 field, hence its file sha256, differs) instead of the run-3 file",
+   "identity manifest: the `source` step (review of the frozen RTL image source archive, an R41 delivery check) and its two tool sources are removed (the build-ledger record image_source.json replaces it as a hashed source); the three identity points are unchanged; the clock step reads the new image's evidence",
+   "image: R42 link-2 image 7c1481687d2a82c0d4da41619270e62539e980369a0a98c5ce33220f8d0fbff0 (UUID a87b5665-18d9-44ba-a18f-ffe04363ff7a) at 135 MHz instead of the run-3 image: board.image / image_sha256 / image_uuid / clock_evidence / clock_hz / backend_args.xclbin / memory_map.source_sha256 / image_source / sources, and the identity manifest's clock step (clock_qualify.py of the guard tree with --clock-hz)",
+   "software: the measured tree is 348da55074d4bf9bc5fc2f5891dbaf83118e5010, derived from e1694cd4e1d29214e5f73cc14adb2015f6627f3f by ['python/tnca/operating_clock.py'] only, because the operating-clock module is imported from the measured tree; compiler, archbench, spec, rtl and runtime are byte-identical",
+   "hypothesis, competing_explanations, expected_*: round-5 link-2 wording (new software tree on the round-4 image; device-time comparison against the run-3 image and cycle comparison against round 4)",
+   "clock evidence: assembled by the runner right after the load from the pre-load reviews and the board counter capture (the capture cannot exist earlier); the registration preflight therefore runs after the load, before the queue"
+  ],
+  "sampling": "unchanged: spec/r41/stage1/plan.json measurement.long_device_tasks (qualification record 0 warm-up + 1 timed call; a point at <= 1 s device time then gets a formal record of 3 timed calls in a new process, else the qualification record is formal)",
+  "boundary": "ArchBench protocol 2, device-cycles-serial-grid at the qualified 135 MHz; comparisons across images are made in device time (cycles / clock_hz)",
+  "guard": {
+   "commit": "01a2b256870c086ecf510546270bc53b4158d8cf",
+   "host_dir": "{home}/r42/src_guard4",
+   "software_tree": "files:ff0edbb57e9246496caba312eb7be0111652ce548253c4b34dd00062144eafde",
+   "files": {
+    "tools/r41/run2_board/auto.py": "39b76fb5da696c28c9a191d17b0e08ada468a0cf7e135265ea8329068778ff44",
+    "tools/r41/run2_board/candidate_clock.py": "34baa8e768cf3f417e95e0a0d462ad0de9114d59bdce8fcf313c4c99b1a832fc",
+    "tools/r41/run2_board/candidate_identity.py": "71e43d0beb430387d429465d7e36f941b5cb2df25393f2d59c33567f6d03834c",
+    "tools/r41/run2_board/candidate_map.py": "7773818cf451b98fbb350c2c3238f287e80816173c6807c2ddea709770167948",
+    "tools/r41/run2_board/stage.py": "c8155e97af36d188eb9dd558acdf9bd1b2ed0eb226f4ef74dbedc21384221323",
+    "tools/r41/run2_postlink/check_run2.py": "606982f5c10a11a9602f62f0859840b3ec23dab1b2e618ea2339b34785746cfa",
+    "tools/performance_harness/launches/acceptance_queue.py": "b93073017c04249b247781d89fac38deeb238ee6a9956219241ca9316e09a0f0",
+    "tools/performance_harness/experiment.py": "0eed868d71096def9feb4612a3f904502f91fc7f56902f65fa9fbd4a74c1947a",
+    "tools/performance_harness/preflight_board_manifest.py": "371ec4c568b857a70e42606b12a8af8580a596de33bc4bb207bacedb3e93553f",
+    "tools/performance_harness/clock_qualify.py": "e31044dedb9790d6d81294c818967a41bc1b6a676d71e0e7dd03b4eabbdb4932",
+    "tools/tritonchip_fpga_harness/board_lease.py": "708828b3cf09aaac19f3113a09989bfea812757da9a3797bdddebfc2f5f36c96",
+    "flow/fpga/program.sh": "04299518ca42830ee0c410da1db337bc24e198636d099998a7e17221bda5df06",
+    "flow/fpga/boards.sh": "ad9ca859b398df8f54f0f6fa5e98d4d22e23ad449bb15e8cc26968feda83ed43",
+    "python/tnca/operating_clock.py": "05bc6a9291c93c634f3bbe675d385063724bb62360080c9be935d7ab184b2128",
+    "python/tnca/backends/u50.py": "1e82b0a8b1e2255a9e13034cdae8d204e2d4c44253e747575239f08d30bda517"
+   },
+   "note": "guard code (auto.py, acceptance_queue.py, clock_qualify.py, candidate_*, board_ab.py) is taken from this tree, not from the measured one"
+  },
+  "derived_from": "evidence/r42/board/run3_registration/r3-s2-original-suite.json",
+  "derived_from_sha256": "1696ea1b9ce6d00d3c6a39a96477c46f6a5773dad22d8c49c1b65e46c35a4d77",
+  "run3_registration": {
+   "status": "registered-not-run",
+   "derived_from": "spec/r41/stage2/board/s2-original-suite.json",
+   "derived_from_sha256": "aae3c4de48fad32ae497a58309af9160a178f865fd2e59600a0c1a8ad9b0a8e1",
+   "generator": "tools/r41/run2_board/manifests.py",
+   "image_source_commit": "8d237223b9ab9cf6afc4228d6bc7149bf4a96086",
+   "source_scope": "frozen image source separately verified; runtime tree recorded by experiment.py",
+   "inherited_expected_observations": [
+    "113 configurations pass numerically (max_rel_err <= tol), evidence_level measured-board",
+    "device cycles per point recorded for the S2-01 cycles/wall-time report vs B40"
+   ],
+   "inherited_registration": {
+    "status": "registered-not-run",
+    "registered_utc": "2026-10-23",
+    "contract": "doc/r41_tasks_and_acceptance.md S2-01 (S2-04/S2-05 board items)",
+    "launch": "evidence/r41/stage2/board/launches/board_queue.sh",
+    "generator": "tools/performance_harness/stage2_board.py",
+    "expected_board_hours": 2.0,
+    "coverage": "spec/r40/suites/hbm.json (113 unique points) as existing.json + hbm-tier.json + large.json",
+    "order": "native tiny/small/medium, HBM tier, large (longest last)",
+    "sampling_rule": "plan.json measurement.long_device_tasks: qualification record (0 warm-up, 1 timed call); when every configuration of a group qualifies at <= 1 s, a formal record with 3 timed calls, else the qualification record is formal (1 timed call); anchors: 3 independent interleaved processes; borderline rechecks (3 more samples per arm, at most 2 blocks) only by a later registered judgement, never by repeating until significant",
+    "knobs": {
+     "TNCA_ACTIVE_CORES": "3",
+     "TNCA_TORCH_DEVICE": "native",
+     "TNCA_TRANSFER_POLICY": "resident"
+    },
+    "reference": "Stage 1 B40 board records of the same points and knobs (evidence/r41/stage1, evidence/r40/v3/R40-04.hbm/board_run_fe1b)"
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "original",
+   "kind": "fpga",
+   "argv": [
+    "{python}",
+    "tools/performance_harness/board_batch.py",
+    "--manifest",
+    "{home}/r42/reg/ab-int5/ab-int5.json",
+    "--batch",
+    "original",
+    "--root",
+    "{root}",
+    "--out",
+    "{out}/original",
+    "--python",
+    "{python}"
+   ],
+   "timeout_seconds": 259200,
+   "timing_boundary": "ArchBench protocol 2: cold call untimed; registered warm-up/timed steady calls; device-cycles-serial-grid and device-graph-makespan from first accepted launch to last device completion (MMIO common-clock endpoints); request-latency recorded, not ranked",
+   "cache_state": "fresh experiment-local Triton/Inductor/extension caches under {out}/caches; one ArchBench process per run",
+   "outputs": [
+    "{out}/original/batch.json",
+    "{out}/original/formal.jsonl"
+   ]
+  }
+ ],
+ "plan": "spec/r41/stage1/plan.json",
+ "plan_sha256": "6eb1a3d3d0a629ecf1db637689248177cbb1ea4382e3c5d62838ea5df90f8030",
+ "measurement": {
+  "long_device_tasks": {
+   "qualification_samples": 1,
+   "short_threshold_seconds": 1,
+   "short_timed_samples": 3,
+   "long_timed_samples": 1,
+   "anchor_stability_samples": 3
+  },
+  "host_latency": {
+   "warmup": 5,
+   "timed": 30,
+   "blocks": 3,
+   "order": "interleaved seeded A/B"
+  },
+  "borderline_device_recheck": {
+   "additional_samples_per_arm": 3,
+   "max_recheck_blocks": 2
+  },
+  "bootstrap": {
+   "resamples": 2000,
+   "seed": 20261020,
+   "alpha": 0.05
+  },
+  "overall_nonregression_budget": 0.05,
+  "report_point_regression_above": 0.05,
+  "confirmed_new_default_regression_block": 0.1
+ },
+ "suites": [
+  {
+   "path": "spec/r40/suites/existing.json",
+   "sha256": "f3e4ba5f3a346d45d3289b4b58f380d0103f4a5edfe6c88abd6b136868154a0f"
+  },
+  {
+   "path": "spec/r40/suites/large.json",
+   "sha256": "9279cf341d9c631f103a15abdbff1d6d932329fbc0a0336352bbac8b22b223bf"
+  },
+  {
+   "path": "spec/r40/suites/hbm-tier.json",
+   "sha256": "a36483591c755273db172d11455301e8a9a164932340a5827fccd0f5703d5d6f"
+  },
+  {
+   "path": "spec/r40/suites/hbm.json",
+   "sha256": "7cebc8d2c6e6cab8a688418ce16e36785cd603385bff1e6028a0657c89120dfd"
+  },
+  {
+   "path": "spec/r40/suites/R40-03.gemm-reuse.json",
+   "sha256": "2ae243782413f4970616dfef3e02aca60e8f8f34907d18cf2ea4a6ac48807c3f"
+  },
+  {
+   "path": "spec/r40/suites/R40-09.tune.json",
+   "sha256": "2e5a0c346123f6cd2fe896baa176be3dc2138d6bd4e189b62564ae67f1347484"
+  }
+ ],
+ "board_batches": {
+  "original": {
+   "sampling": "device-rule",
+   "expand": [
+    {
+     "suite": "spec/r40/suites/existing.json",
+     "sha256": "f3e4ba5f3a346d45d3289b4b58f380d0103f4a5edfe6c88abd6b136868154a0f",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     }
+    },
+    {
+     "suite": "spec/r40/suites/hbm-tier.json",
+     "sha256": "a36483591c755273db172d11455301e8a9a164932340a5827fccd0f5703d5d6f",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     }
+    },
+    {
+     "suite": "spec/r40/suites/large.json",
+     "sha256": "9279cf341d9c631f103a15abdbff1d6d932329fbc0a0336352bbac8b22b223bf",
+     "knobs": {
+      "TNCA_ACTIVE_CORES": "3",
+      "TNCA_TORCH_DEVICE": "native",
+      "TNCA_TRANSFER_POLICY": "resident"
+     }
+    }
+   ],
+   "coverage": {
+    "suite": "spec/r40/suites/hbm.json",
+    "sha256": "7cebc8d2c6e6cab8a688418ce16e36785cd603385bff1e6028a0657c89120dfd"
+   }
+  }
+ }
+}

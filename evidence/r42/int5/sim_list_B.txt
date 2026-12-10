@@ -1,0 +1,11 @@
+op.rmsnorm/small/fp16-r64-d256
+op.silu/small/fp16-n16384
+op.gemv/small/fp16-k256-n512
+op.layernorm/small/fp16-r64-d256
+op.swiglu/small/fp16-n16384
+op.softmax/small/fp16-r64-c512
+op.attention_decode/small/fp16-b1-h4-l256-d32
+op.conv2d/small/fp32-n1-cin16-h16-w16-cout16
+op.linear/small/fp16-m64-k256-n256
+model.mlp/small/fp16-t64-d128
+model.resnet_block/small/fp32-n1-c16-hw16

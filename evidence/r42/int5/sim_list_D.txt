@@ -1,0 +1,2 @@
+op.silu/tiny/fp16-n256
+op.swiglu/tiny/fp16-n256

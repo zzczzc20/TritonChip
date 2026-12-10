@@ -1,0 +1,3 @@
+op.conv2d/small/fp32-n1-cin16-h16-w16-cout16
+op.linear/small/fp16-m64-k256-n256
+model.mlp/small/fp16-t64-d128

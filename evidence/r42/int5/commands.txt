@@ -1,0 +1,12 @@
+# R42 round 5 integration gate (worker int5). thor = tmp232, S = lead scratchpad (helpers hold the credentials, not shown).
+# 0. trees: merged = R42-int5 at e29087c5 mirrored with $S/r42_sync_thor to ~/r42/int5 (software tree files:21ae264291ef8d8c24c36c635476b622f184beee53000c9b556c24a989ae1852);
+#    base = git archive 6feda543 -- . ':!evidence' ':!e7c' | tar x -C ~/r42/int5_out/base (files:be2b380e298601187db021dd347cb3c81ce301b2329812534594f2f9d27b04a0)
+# 1. environment: ~/tc_env/torchenv/bin/python -c "import sys,torch,triton,numpy; ..." ; board values from evidence/r42/board/{ab-int4,xl-cand4} records.tgz formal.jsonl field env (python 3.10.12, torch 2.14.0+cpu, triton 3.8.0, x86_64)
+#    python 3.10 syntax/name scan of the 12 changed product files: python3 tools/r42/int5/py310scan.py <files>
+# 2. make compiler (merged tree): cd ~/r42/int5; source ~/tc_env/env.sh; PYTHONPATH=$PWD/python:$PWD/compiler/python:$PWD/tools/asm nice -n 19 make compiler TORCH_PYTHON=$TORCH_PYTHON TRITON_PYTHON=$TORCH_PYTHON   -> make_compiler_merged_e29087c5.log.gz
+# 3. 145-point compile-only audit, board native path (ids145_sha.txt = point_id + point_sha256 of the board records; ordered tiny -> xl):
+#    python tools/r42/int5/audit145.py run --source-root TREE --ids ids145_ordered.txt --label merged|base6feda543 --out DIR --jobs 1 --resume --torch-extensions-dir DIR_torch_ext   (own extension dir per tree: a shared one is rebuilt (48 s) at every point when two trees alternate)
+#    python tools/r42/int5/audit145.py compare --control audit_base/report.json --candidate audit_merged/report.json --out audit_compare.json --table audit_table.md   -> audit/
+# 4. single-core RTL (profile core-vrf-sync-v5-x8-g2c4-dp, default knobs, CPU-tensor path as the earlier workers' tables, one process per point):
+#    bash tools/r42/int5/sim_points.sh TREE OUTDIR LIST [PROXYTREE]   (lists sim_list_A..E.txt) ; python3 tools/r42/int5/sim_cmp.py sim_base sim_merged
+#    base tree is run with the runner script of the merged tree (tools/r42/fp8/run_with_proxies.py, registers the FP8 measurement proxy op.fp8_linear/xl/fp8-m16-k512-n128; 6feda543 lacks the script)

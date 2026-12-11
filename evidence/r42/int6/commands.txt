@@ -1,0 +1,12 @@
+# R42 round 6 integration gate (worker int6). thor = tmp232, S = lead scratchpad (helpers hold the credentials, not shown).
+# Candidate = R42 a57ac541 (merge of fp8b + sdpa on the round-5 merged tree); base = C5 348da550 (the tree round 5 measures on the board).
+# `git diff 348da550 HEAD -- compiler python` = exactly the two levers; archbench/ spec/ rtl/ byte-identical to C5.
+# 0. trees: candidate = R42-int6 worktree mirrored with $S/r42_sync_thor to ~/r42/int6 (evidence/ is not synced);
+#    base = git archive 348da550 -- . ':!evidence' piped over ssh into ~/r42/int6_base (no copy on the local disk besides one 33 MB tar in the scratchpad)
+# 1. make compiler (candidate): tools/r42/int6/start_make_audit.sh -> make_compiler_cand_a57ac541.log.gz
+# 2. compile-only audit, 145 points, board native path (tools/r42/int5/audit145.py UNCHANGED; ids = evidence/r42/int6/ids145_ordered.txt = the int5 point_id + point_sha256 list ordered tiny -> xl):
+#    tools/r42/int6/start_audit.sh cand | base   (own torch extension dir and out dir per tree; one process each, nice 19)
+#    compare: python tools/r42/int5/audit145.py compare --control audit_base/report.json --candidate audit_cand/report.json --out audit_compare.json --table audit_table.md
+# 3. single-core RTL (sim), one process per point, private caches: tools/r42/int6/sim_worker.sh WORKER [WAITPID], queue evidence/r42/int6/sim_queue.txt (ARM POINT lines, two workers pull from it);
+#    the runner (tools/r42/fp8/run_with_proxies.py of the candidate: registers the FP8 proxies) is the same for both arms; device = the cached bench ~/.cache/tnca/devices/core-vrf-sync-v5-x8-g2c4-dp-582b6e8c52fe9aa3-4e581bdca2f2 (RTL byte-identical: both trees resolve to it)
+#    table: python3 tools/r42/int5/sim_cmp.py sim_base sim_cand

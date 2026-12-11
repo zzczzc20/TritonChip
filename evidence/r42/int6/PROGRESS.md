@@ -30,3 +30,29 @@ Candidate a57ac541: `compiler-unit PASS 225 tests, 67 skipped`; C5 348da550: `PA
 
 ### 4. Single-core RTL (sim) started 19:31; first pairs (same host, same cached bench; both arms re-run here)
 op.attention_decode tiny: 7,263 -> 6,690 cycles (1.086x), op.attention_prefill tiny: 21,993 -> 8,332 (2.640x), both pass, max_rel_err 2.16e-4 -> 4.13e-4 and 2.36e-4 -> 4.58e-4 (tolerance 2e-2); identical to the sdpa worker's head / candidate numbers to the cycle and to every digit of max_rel_err, i.e. fp8b adds no cycle to these two attention programs at this size.
+
+## Milestone 4 (2026-12-11 20:10 HKT, 1 h 35 min in): attention numerics on the points' own inputs, first merged-tree model runs, reduced FP8 layer proxies
+### 5. Eager CPU emulation of the two attention decompositions on the points' own inputs and references (`attn_numerics.txt`, `.json`; tool `tools/r42/int6/attn_numerics.py`; domain: CPU eager, NOT the device)
+`torch.nn.functional.scaled_dot_product_attention` replaced by upstream's decomposition (what C5 compiles: binary32 math form) and by `tnca.attention_decomp.make(upstream)` (the merged tree), module run eagerly in fp16 on the CPU, compared by `archbench.platforms.common.compare` with the registry reference of each point (binary32 module, or the binary64 reference for xl points) against the point's frozen tolerance. 25 attention-bearing points, **25 of 25 within tolerance, no error**:
+| group | tolerance | max_rel_err base (upstream decomposition) | max_rel_err cand (merged) |
+|---|---|---|---|
+| op.attention_prefill tiny / small / medium / large / xl s1024 / xl s2048 | 2e-2 | 2.4e-4 .. 3.1e-4 | 4.3e-4 .. 4.9e-4 |
+| op.attention_decode tiny / small / medium / large / xl l2048 / l4096 / l8192 | 2e-2 | 2.3e-5 .. 2.2e-4 | 5.0e-5 .. 4.1e-4 |
+| model.gpt2_block tiny / small / medium / large | 5e-2 | 4.8e-4 .. 6.2e-4 | 4.8e-4 .. 7.4e-4 (tiny / small / medium identical to base) |
+| model.llama_prefill tiny / small / medium | 5e-2 | 2.8e-4 .. 8.1e-4 | 3.5e-4 .. 7.4e-4 |
+| model.llama_decode tiny / small / medium | 5e-2 | 2.7e-4 .. 7.1e-4 | 3.5e-4 .. 1.0e-3 |
+| model.fp8_layer_prefill xl (real size, `emu` mode CPU twin of the FP8 kernel) / fp8_layer_decode xl | 2e-2 | 2.6e-3 / 1.4e-3 | 2.5e-3 / 8.3e-4 |
+The worst merged value of any fp16 point is 1.0e-3 against 2e-2 / 5e-2 (20x margin); the FP8 layer values are the FP8 CPU twin's own floor (2.5e-3 against 2e-2). Cross-check: the op.attention_* tiny / small values of this emulation equal the simulator's max_rel_err of the same points to 4 digits (decode tiny base 2.1625e-4 / cand 4.1264e-4, prefill tiny 2.3560e-4 / 4.5802e-4, decode small 9.6411e-5 / 2.9695e-4), so the emulation reproduces the device path for the pure attention points; the model points differ from the simulator (e.g. gpt2 tiny 4.9e-4 emulation against 2.9e-4 in the simulator) because the emulation runs every other op in fp16 eager. Not covered: fp8_decoder_* (28-layer weights), llama hbm / large (weights), kernel accumulation order on the device for the xl shapes.
+
+### 4 (continued). Single-core RTL (sim), pairs run in this gate (both arms re-run on the same cached bench) and merged-tree runs
+| point | tol | C5 cycles | merged cycles | C5/merged | max_rel_err C5 | max_rel_err merged | status |
+|---|---|---|---|---|---|---|---|
+| op.attention_prefill/tiny/fp16-b1-h2-s16-d16 | 2e-2 | 21,993 | 8,332 | 2.640 | 2.356018538251215e-04 | 4.580165973911657e-04 | pass / pass |
+| op.attention_decode/tiny/fp16-b1-h2-l16-d16 | 2e-2 | 7,263 | 6,690 | 1.086 | 2.162456512451172e-04 | 4.126429557800293e-04 | pass / pass |
+| op.fp8_linear/xl/fp8-m16-k256-n128 (proxy: one program, two K blocks) | 4e-3 | 36,989 | 23,841 | 1.552 | 0.0 | 0.0 | pass / pass |
+| op.fp8_linear/xl/fp8-m17-k128-n128 (proxy: M not a multiple of 16) | 4e-3 | 50,573 | 28,264 | 1.789 | 1.2518778167250875e-04 | 1.2518778167250875e-04 | pass / pass |
+| model.gpt2_block/tiny/fp16-d64-h4-b1-s16 (both levers: attention + fp16 GEMMs) | 5e-2 | 143,773 (recorded, see below) | 111,662 | 1.288 | 2.8864731984040254e-04 | 2.8864731984040254e-04 | pass / pass |
+Every pair run here reproduces the earlier workers' numbers to the cycle (sdpa head and candidate, fp8b head and frozen tree), so the simulator is deterministic across runs and the recorded C5-content arms of the earlier workers are used where this gate has not re-run C5 (labelled `recorded` in the tables; C5's software tree `files:21ae2642...` is the int5 merged tree). The merged gpt2 tiny (111,662) is 8 cycles above the sdpa-only candidate (111,654): fp8b adds nothing measurable to the attention program.
+
+### 6. Reduced FP8 layer proxies (sim; `tools/r42/int6/fp8_layer_proxy.py`)
+Finding: **C5 does not compile the proxy `model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128` (set A: 2 query heads, 1 KV head, head dim 128, s = 16)**: `UnsupportedError: [UNSUPPORTED] tt.expand_dims of something that is not a range` in the pointwise kernel `triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_expand_unsqueeze_view_7` (the repeat_kv of a single KV head); the merged-tree run of the same proxy is still in the simulator. This is a shape that no registry point has (the real xl layer has 8 KV heads and compiles on C5: audit); it is recorded as a C5 limitation, not as a regression. For a paired cycle comparison a second set B (4 query heads, 2 KV heads, head dim 64: ids `...-layers1-nq4-kv2-h128`) is queued behind the other points.

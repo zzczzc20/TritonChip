@@ -60,3 +60,7 @@
 22:00:49 w2 start base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128
 22:02:42 w1 done base op.matmul/small/fp16-m64-k128-n128 rc=0 wall=399s
 22:02:42 w1 start base model.llama_decode/tiny/fp16-b1-p16
+22:15:47 w1 done base model.llama_decode/tiny/fp16-b1-p16 rc=0 wall=785s
+22:15:47 w1 start base model.gpt2_block/tiny/fp16-d64-h4-b1-s16
+22:32:41 w1 done base model.gpt2_block/tiny/fp16-d64-h4-b1-s16 rc=0 wall=1014s
+22:32:41 w1 queue empty

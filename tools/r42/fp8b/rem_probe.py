@@ -80,6 +80,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--profile', default='core-vrf-sync-v5-x8-g2c4-dp')
     ap.add_argument('--only', default='')
+    ap.add_argument('--quick', action='store_true', help='a smaller grid of N and base for the remainder probe')
     ap.add_argument('--index-opt', type=int, default=1, help='the importer option index_opt (default on: the ArchBench path)')
     ap.add_argument('--tiled-pointwise', type=int, default=0, help='0: a 64-wide block is lowered as register chunks (the extended lowering), as the Hub kernel\'s 128-wide index is')
     args = ap.parse_args()
@@ -144,8 +145,8 @@ def main():
             print('div done')
 
         if args.only in ('', 'rem'):
-            for N in (16, 48, 64, 112, 192, 272, 4096):
-                for base in (0, 16, 112, 4096, 99984):
+            for N in ((16, 48, 112, 272) if args.quick else (16, 48, 64, 112, 192, 272, 4096)):
+                for base in ((0, 16, 112, 99984) if args.quick else (0, 16, 112, 4096, 99984)):
                     for name, mod in (('divisible', mw), ('general', mc)):
                         ev, got = launch(mod, dict(base=base, N=N), grid=2)
                         want = [(base + i) % N for i in range(128)]

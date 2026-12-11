@@ -144,7 +144,7 @@ A launch names a PC, an argument block, a role mask and the program id/count. A 
 - `fence` drains the LSU. It does not wait for asynchronous transfers; those complete through mbarriers.
 - mbarrier operations: `init`, `arm`, `arrive`, `wait`, `test`, `inval`. Arrivals and outstanding operations are counted separately (draft §13 semantics).
 - Atomics are 4 or 8 bytes, naturally aligned, at device scope only. System scope raises `ILLEGAL_INSTRUCTION`. The atomic functions are shared between the FPGA memory and the NUCA slice (`rtl/common/tnca_amo.vh`).
-- Faults stop the program with a cause and a PC (`rtl/common/tnca_defs.vh`): illegal instruction (0x01), misaligned PC (0x02), access fault (0x03), descriptor fault (0x04), barrier fault (0x05), resource fault (0x06) and user trap `TRAP_USER` (0x40). The device deadline is reported as a TIMEOUT completion. The compiler uses user traps for `tl.device_assert` (0xA55E7) and for failed 64-bit→32-bit index narrowing (0xA5564). A fault leaves the session usable (conformance case CONF-FAULT).
+- Faults stop the program with a cause and a PC (`rtl/common/tnca_defs.vh`): illegal instruction (0x01), misaligned PC (0x02), access fault (0x03), descriptor fault (0x04), barrier fault (0x05), resource fault (0x06) and user trap `TRAP_USER` (0x40). The device deadline is reported as a TIMEOUT completion. The compiler uses user traps for `tl.device_assert` (0xA55E7), for failed 64-bit→32-bit index narrowing (0xA5564) and for the checked assumption of the divisible-remainder lowering (0xA5A15: `(u + arange) % N` with `tt.divisibility` and a swizzled `u`, checked as `0 <= u`, `0 < N`). A fault leaves the session usable (conformance case CONF-FAULT).
 
 ## 5. Memory and address map
 

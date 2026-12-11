@@ -1,0 +1,3 @@
+{"key": "op.attention_decode/large/fp16-b1-h32-l2048-d64", "status": "pass", "launches": 3, "device_cycles": 14797386, "max_rel_err": 5.710124969482422e-05, "process_wall_s": 45.9, "model_launch_host_s": 13.644182}
+{"key": "op.attention_prefill/large/fp16-b1-h32-s512-d64", "status": "pass", "launches": 7, "device_cycles": 271318644, "max_rel_err": 0.00026275715286939316, "process_wall_s": 321.57, "model_launch_host_s": 308.320984}
+{"key": "op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128", "status": "pass", "launches": 3, "device_cycles": 14007943, "max_rel_err": 4.018843173980713e-05, "process_wall_s": 24.64, "model_launch_host_s": 13.809057}

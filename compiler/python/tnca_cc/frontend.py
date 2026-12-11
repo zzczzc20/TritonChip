@@ -3787,23 +3787,12 @@ class TTIRImporter:
             def drain():
                 while outstanding:
                     b.barrier_wait(outstanding.pop(0))
-            # How many B transfers are in flight ahead of the command being issued (R42 fp8b): one transfer used to be
-            # started only after the previous command's wait, so a command waited for its transfer's whole latency
-            # (issue-to-issue 175 cycles against 128 busy cycles of the matrix unit); `prefetch` of them are now.
-            # The window of each stays live until its command is awaited, so every step of depth costs eight vector
-            # registers; only for chunks without a fallback arm (that arm's scratch slots are two).
-            depth = max(1, int(_os.environ.get('TNCA_X8_PREFETCH', '1'))) if static_affine else 1
-            # The transfer engine takes one command at a time and an issue waits for it. With `early` the second
-            # transfer is started while the first K step is still being staged (the engine used to idle through the
-            # staging: the first command waited for the second one's whole latency).
-            early = static_affine and depth == 1 and _os.environ.get('TNCA_X8_EARLY_ISSUE', '0') != '0'
-            for i in range(min(depth, len(items))):
-                pending[i] = issue(*items[i], i % fill_count)
+            # (A deeper prefetch -- TNCA_X8_PREFETCH=2 with a third B window -- measured 10 % slower in the single-core RTL:
+            # the transfer engine takes one command at a time and an issue stalls the core until it is free.)
+            pending[0] = issue(*items[0], 0)
             emitters, finish = stage_a(items[0][0])
-            for e_i, emit in enumerate(emitters):
+            for emit in emitters:
                 emit()
-                if early and e_i == 2 and 1 not in pending and len(items) > 1:
-                    pending[1] = issue(*items[1], 1 % fill_count)
             a_tile = finish()
             ahead = None                     # (emitters, finish) of the next K step, being staged
             for idx, (s0, j) in enumerate(items):
@@ -3819,8 +3808,8 @@ class TTIRImporter:
                 outstanding.append(self._mma_issue(accs[j], a_tile, Tile('window', b_win, step, vlen, ae)))
                 if len(outstanding) > 1:
                     b.barrier_wait(outstanding.pop(0))   # the window of command idx-1 is free
-                if idx + depth < len(items) and idx + depth not in pending:
-                    pending[idx + depth] = issue(*items[idx + depth], (idx + depth) % fill_count)
+                if idx + 1 < len(items):
+                    pending[idx + 1] = issue(*items[idx + 1], (idx + 1) % fill_count)
                 if ahead is not None:
                     take = len(todo) if j == nchunks - 1 else -(-len(ahead[0]) // nchunks)
                     for emit in todo[:take]:

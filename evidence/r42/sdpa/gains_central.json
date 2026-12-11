@@ -1,0 +1,130 @@
+{
+ "op.attention_prefill/tiny/fp16-b1-h2-s16-d16": {
+  "gain": 2.6396,
+  "basis": "sim"
+ },
+ "op.attention_decode/tiny/fp16-b1-h2-l16-d16": {
+  "gain": 1.0857,
+  "basis": "sim"
+ },
+ "op.attention_decode/small/fp16-b1-h4-l256-d32": {
+  "gain": 1.198,
+  "basis": "TLM (borderline family; the stand-in says 2.125)"
+ },
+ "model.gpt2_block/tiny/fp16-d64-h4-b1-s16": {
+  "gain": 1.2877,
+  "basis": "sim"
+ },
+ "model.llama_prefill/tiny/fp16-b1-s16": {
+  "gain": 1.4939,
+  "basis": "sim"
+ },
+ "model.llama_decode/tiny/fp16-b1-p16": {
+  "gain": 0.9854,
+  "basis": "sim"
+ },
+ "model.gpt2_block/small/fp16-d128-h4-b1-s64": {
+  "gain": 1.3221,
+  "basis": "TLM (usable family)"
+ },
+ "model.gpt2_block/medium/fp16-d160-h5-b1-s64": {
+  "gain": 1.2924,
+  "basis": "TLM (usable family)"
+ },
+ "model.llama_prefill/small/fp16-b1-s64": {
+  "gain": 1.4037,
+  "basis": "TLM (usable family)"
+ },
+ "model.llama_decode/small/fp16-b1-p128": {
+  "gain": 1.0649,
+  "basis": "TLM (usable family)"
+ },
+ "model.llama_decode/medium/fp16-b1-p256": {
+  "gain": 1.0147,
+  "basis": "TLM (usable family)"
+ },
+ "op.attention_decode/medium/fp16-b1-h8-l256-d32": {
+  "gain": 1.3066,
+  "basis": "TLM (borderline family)"
+ },
+ "op.attention_prefill/small/fp16-b1-h4-s64-d32": {
+  "gain": 2.7783,
+  "basis": "TLM (NOT a usable family: model 1.35x too slow); direction only"
+ },
+ "op.attention_prefill/medium/fp16-b1-h4-s96-d32": {
+  "gain": 3.9929,
+  "basis": "TLM (NOT a usable family)"
+ },
+ "model.llama_prefill/medium/fp16-b1-s64": {
+  "gain": 1.4037,
+  "basis": "TLM of the small tier carried to medium"
+ },
+ "op.attention_prefill/large/fp16-b1-h32-s512-d64": {
+  "gain": 4.5481,
+  "basis": "derived/model: see PROGRESS.md"
+ },
+ "op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128": {
+  "gain": 4.4652,
+  "basis": "derived/model"
+ },
+ "op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128": {
+  "gain": 4.4652,
+  "basis": "derived/model"
+ },
+ "op.attention_decode/large/fp16-b1-h32-l2048-d64": {
+  "gain": 1.95,
+  "basis": "derived/model"
+ },
+ "op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128": {
+  "gain": 3.5,
+  "basis": "derived/model"
+ },
+ "op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128": {
+  "gain": 3.5,
+  "basis": "derived/model"
+ },
+ "op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128": {
+  "gain": 3.5,
+  "basis": "derived/model"
+ },
+ "model.gpt2_block/large/fp16-d1024-h16-b1-s512": {
+  "gain": 1.3712,
+  "basis": "derived: attention share 34.7 % of the round-4 board cycles, attention gain 4.55 (prefill large)"
+ },
+ "model.llama_prefill/hbm/fp16-b1-s512": {
+  "gain": 1.3453,
+  "basis": "derived: attention share 32.9 % of the round-4 board cycles, attention gain 4.55 (prefill large)"
+ },
+ "model.llama_prefill/large/fp16-b1-s512": {
+  "gain": 1.1436,
+  "basis": "derived: attention share 16.1 % of the round-4 board cycles, attention gain 4.55 (prefill large)"
+ },
+ "model.fp8_decoder_prefill/xl/fp8-b1-s2048-layers4": {
+  "gain": 1.3892,
+  "basis": "derived: attention share 36.1 % of the round-4 board cycles, attention gain 4.47 (prefill xl)"
+ },
+ "model.fp8_decoder_prefill/xl/fp8-b1-s512-layers28": {
+  "gain": 1.1167,
+  "basis": "derived: attention share 13.4 % of the round-4 board cycles, attention gain 4.55 (prefill large (s512))"
+ },
+ "model.fp8_layer_prefill/xl/fp8-b1-s512-layers1": {
+  "gain": 1.1119,
+  "basis": "derived: attention share 12.9 % of the round-4 board cycles, attention gain 4.55 (prefill large (s512))"
+ },
+ "model.llama_decode/hbm/fp16-b1-p512": {
+  "gain": 1.0,
+  "basis": "none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers"
+ },
+ "model.llama_decode/large/fp16-b1-p512": {
+  "gain": 1.0,
+  "basis": "none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers"
+ },
+ "model.fp8_decoder_decode/xl/fp8-b1-p2048-layers28": {
+  "gain": 1.0,
+  "basis": "none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers"
+ },
+ "model.fp8_layer_decode/xl/fp8-b1-p2048-layers1": {
+  "gain": 1.0,
+  "basis": "none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers"
+ }
+}

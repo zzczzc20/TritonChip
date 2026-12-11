@@ -154,3 +154,6 @@ Not measured: cycles of the individual ablations (each is one run of the same po
 ### Decisions for the author
 - The default numerics of fp16 / bf16 attention change from "binary32 matrix products" to flash-attention's precision (fp16 operands and fp16-rounded probabilities, binary32 accumulation and softmax), inside every point's frozen tolerance (op: 2e-2 against 3.0e-4 .. 4.6e-4 measured); `TNCA_SDPA_MIXED=0` restores the head. The author may prefer to keep binary32 scores (idea 5) before a board round.
 - Whether the board round 5 should include this branch (derived estimate 2.90x .. 3.03x on the round-4 basis, alone; none of it measured on the board).
+
+### Addendum (18:40 HKT): the repeat_kv diagnosis, measured
+TLM (dse_base) with the xl module (`archbench.xl.GQA`: K / V repeated to the query heads before the attention) at reduced size: prefill h4 kv2 s512 d128 49,812,827 -> 9,311,889 = **5.35x** (the unrepeated proxy 5.48x: the prefill gain does not depend on the fold); decode h8 kv4 l2048 d128 7,052,042 -> 6,822,495 = **1.034x** (unrepeated: 4.37x). The real `op.attention_decode/xl` l2048 gives 1.028x. So the prefill estimate stands and the decode-xl / model-decode entries are about 1.0x until the `repeat_kv` pattern is recognised.

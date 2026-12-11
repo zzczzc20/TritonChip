@@ -1,0 +1,56 @@
+diff --git a/include/pto/cpu/target_config.hpp b/include/pto/cpu/target_config.hpp
+index 4c0bb1e..ca30e34 100644
+--- a/include/pto/cpu/target_config.hpp
++++ b/include/pto/cpu/target_config.hpp
+@@ -11,11 +11,11 @@
+ #ifndef PTO_CPU_TARGET_CONFIG_HPP
+ #define PTO_CPU_TARGET_CONFIG_HPP
+ 
+-#if (defined(PTO_CPU_SIM_TARGET_A2A3) + defined(PTO_CPU_SIM_TARGET_A5) + defined(PTO_CPU_SIM_TARGET_LINX)) > 1
++#if (defined(PTO_CPU_SIM_TARGET_A2A3) + defined(PTO_CPU_SIM_TARGET_A5) + defined(PTO_CPU_SIM_TARGET_LINX) + defined(PTO_CPU_SIM_TARGET_TNCA)) > 1
+ #error "Select exactly one PTO CPU simulator target family"
+ #endif
+ 
+-#if defined(PTO_CPU_SIM_TARGET_A2A3) || defined(PTO_CPU_SIM_TARGET_A5) || defined(PTO_CPU_SIM_TARGET_LINX)
++#if defined(PTO_CPU_SIM_TARGET_A2A3) || defined(PTO_CPU_SIM_TARGET_A5) || defined(PTO_CPU_SIM_TARGET_LINX) || defined(PTO_CPU_SIM_TARGET_TNCA)
+ #ifndef __CPU_SIM
+ #error "PTO CPU simulator target flags require __CPU_SIM"
+ #endif
+@@ -34,6 +34,9 @@
+ #elif defined(PTO_CPU_SIM_TARGET_A2A3)
+ #define PTO_CPU_TARGET_NAMESPACE_BEGIN inline namespace cpu_target_a2a3 {
+ #define PTO_CPU_TARGET_NAMESPACE_END }
++#elif defined(PTO_CPU_SIM_TARGET_TNCA)
++#define PTO_CPU_TARGET_NAMESPACE_BEGIN inline namespace cpu_target_tnca {
++#define PTO_CPU_TARGET_NAMESPACE_END }
+ #elif defined(PTO_CPU_SIM_TARGET_LINX)
+ #define PTO_CPU_TARGET_NAMESPACE_BEGIN inline namespace cpu_target_linx {
+ #define PTO_CPU_TARGET_NAMESPACE_END }
+@@ -44,8 +47,10 @@
+ 
+ namespace pto {
+ enum class NPUArch { A2A3, A5 };
+-enum class CpuSimTarget { Legacy, A2A3, A5, Linx };
+-#if defined(PTO_CPU_SIM_TARGET_LINX)
++enum class CpuSimTarget { Legacy, A2A3, A5, Linx, Tnca };
++#if defined(PTO_CPU_SIM_TARGET_TNCA)
++static constexpr CpuSimTarget CPU_SIM_TARGET = CpuSimTarget::Tnca;
++#elif defined(PTO_CPU_SIM_TARGET_LINX)
+ static constexpr CpuSimTarget CPU_SIM_TARGET = CpuSimTarget::Linx;
+ #elif defined(PTO_CPU_SIM_TARGET_A5)
+ static constexpr CpuSimTarget CPU_SIM_TARGET = CpuSimTarget::A5;
+diff --git a/include/pto/pto-inst.hpp b/include/pto/pto-inst.hpp
+index 10fd04e..b4aeef3 100644
+--- a/include/pto/pto-inst.hpp
++++ b/include/pto/pto-inst.hpp
+@@ -13,7 +13,9 @@ See LICENSE in the root of the software repository for the full text of the Lice
+ 
+ #include <pto/cpu/target_config.hpp>
+ 
+-#if defined(PTO_CPU_SIM_TARGET_LINX)
++#if defined(PTO_CPU_SIM_TARGET_TNCA)
++#include <pto/cpu/tnca/pto_instr.hpp>
++#elif defined(PTO_CPU_SIM_TARGET_LINX)
+ #include <pto/cpu/linx/pto_instr.hpp>
+ #else
+ #include <pto/common/type.hpp>

@@ -2,7 +2,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128 | 0.02 | pass | pass | 0.0008460236886632825 | 0.0008460236886632825 | 245423 | 137364 | 1.7867 | this gate (run) |  |
 | model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128 | 0.02 | compile-failure | pass | - | 0.0007537688442211055 | - | 264844 | - | this gate (run) | C5 compile-failure: torch._inductor.exc.InductorError: UnsupportedError: [UNSUPPORTED] tt.expand_dims of somet |
-| model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128 | 0.02 | - | pass | - | 0.0007552870090634441 | - | 298940 | - | - |  |
+| model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128 | 0.02 | pass | pass | 0.0007552870090634441 | 0.0007552870090634441 | 439688 | 298940 | 1.4708 | this gate (run) |  |
 | model.gpt2_block/tiny/fp16-d64-h4-b1-s16 | 0.05 | pass | pass | 0.00028864731984040254 | 0.00028864731984040254 | 143773 | 111662 | 1.2876 | this gate (run) |  |
 | model.llama_decode/tiny/fp16-b1-p16 | 0.05 | pass | pass | 0.0002503395080566406 | 0.00025419890880584717 | 166814 | 169413 | 0.9847 | this gate (run) | err differs |
 | model.llama_prefill/tiny/fp16-b1-s16 | 0.05 | pass (recorded) | pass | 0.0002256929874420166 | 0.0002256929874420166 | 308660 | 206757 | 1.4929 | recorded: sdpa head arm = tiny merged table |  |
@@ -19,4 +19,4 @@
 | op.rmsnorm/small/fp16-r64-d256 | 0.02 | pass (recorded) | pass | 0.00025110738356150627 | 0.00025110738356150627 | 45856 | 45856 | 1.0000 | recorded: int5 merged arm |  |
 | op.softmax/small/fp16-r64-c512 | 0.02 | pass (recorded) | pass | 0.00012123584747314453 | 0.00012123584747314453 | 170219 | 170219 | 1.0000 | recorded: int5 merged arm |  |
 
-points with both arms: 16; geometric mean C5/cand cycles = 1.3709
+points with both arms: 17; geometric mean C5/cand cycles = 1.3766

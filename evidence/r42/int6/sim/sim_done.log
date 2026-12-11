@@ -64,3 +64,5 @@
 22:15:47 w1 start base model.gpt2_block/tiny/fp16-d64-h4-b1-s16
 22:32:41 w1 done base model.gpt2_block/tiny/fp16-d64-h4-b1-s16 rc=0 wall=1014s
 22:32:41 w1 queue empty
+22:52:40 w2 done base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128 rc=0 wall=3111s
+22:52:40 w2 queue empty

@@ -236,6 +236,41 @@ def link2_wording_round5(name, kind, suite, subset=None):
             'the experiment records the observed image, clock (counter capture after the load), software tree and raw results'])
 
 
+def link2_wording_round6(name, kind, suite, subset=None):
+    """Hypothesis and expectations of a round-6 link-2 registration: the round-5 tree plus the fp8b and sdpa levers, same image."""
+    w = link2_wording_round5(name, kind, suite, subset)
+    subject = subset_subject(subset, kind) if subset else {
+        ('original', 'identity'): 'three identity points (before the 113 original ArchBench points',
+        ('original', 'suite'): '113 original ArchBench points (full suite',
+        ('xl', 'identity'): 'three identity points (before the xl suite',
+        ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
+    w['hypothesis'] = (
+        f'R42 {name}: the round-6 software tree (default knobs, profile core-vrf-sync-v5-x8-g2c4-dp: the round-5 tree, i.e. the '
+        'round-3 tree plus weight pre-copy for transposed-weight fp16 GEMMs, descriptor implicit-GEMM convolution, FP8 W8A8 kernel '
+        'pipelining and scheduling, constant lowering, constant-divisor reciprocal and persistent short-row reductions, plus the '
+        'round-6 levers: divisibility-based remainder lowering and clz division start in the FP8 kernel, and attention with fp16/bf16 '
+        'matrix-engine operands and binary32 accumulation and softmax) on the R42 link-2 image at its qualified 135 MHz, the image '
+        f'of rounds 4 and 5: the {subject}) pass their numerical and structural checks within the frozen tolerances, the serial-grid '
+        'cycles of the points whose generated code is unchanged equal their earlier cycles within the run-to-run spread, the cycles of '
+        'the changed points are lower where the levers apply (FP8 matrix multiplications, attention-bearing points), and the '
+        '145-point device-time geometric mean against the R41 run-3 image exceeds the round-4 value of 2.778x (and the round-5 value '
+        'where round 5 has been measured).')
+    w['competing_explanations'] = w['competing_explanations'] + [
+        'the fp16 attention operands change numerics beyond the frozen tolerance on a board-sized shape, or the attention levers gain '
+        'less on the large, hbm and xl shapes than the model extrapolation (only the tiny and small tiers are simulator-backed); the xl '
+        'decode points pass K/V already repeated, which the grouped-attention lowering does not cover',
+        'a new TRAP_USER guard (0xA5A15, divisible remainder) fires on a launch grid the audit did not reach']
+    w['expected_counter_changes'] = [
+        'cycles change on the FP8 matrix-multiplication points (prologue and fallback-arm removal, derived from simulator and model '
+        'figures: 1.2-1.35x on the FP8 kernels) and on the attention-bearing points (13 op.attention_* and 19 model points: derived '
+        'prefill 2.6-6x, decode 1.1-2x, gpt2_block / llama_prefill 1.3-1.5x at tiny); the GEMM and attention templates grow by about '
+        '112-120 bytes (clz setup)',
+        'points whose generated code is identical to the round-5 tree have unchanged cycles within the run-to-run spread',
+        'known simulator cases below 1.0: model.llama_decode tiny about 1.5 % slower',
+        'no host fallback and no upload/download inside resident calls']
+    return w
+
+
 def link2_wording(name, kind, suite, subset=None):
     """Hypothesis and expectations of a link-2 registration (the run-3 wording above is not true for it)."""
     subject = subset_subject(subset, kind) if subset else {
@@ -245,6 +280,8 @@ def link2_wording(name, kind, suite, subset=None):
         ('xl', 'suite'): '32 xl ArchBench points, 18 of them FP8 matrix multiplications (full suite'}[suite, kind]
     if WORDING == 'round5':
         return link2_wording_round5(name, kind, suite, subset)
+    if WORDING == 'round6':
+        return link2_wording_round6(name, kind, suite, subset)
     return dict(
         hypothesis=(f'R42 {name}: the same compiled code as the round-3 candidate (profile core-vrf-sync-v5-x8-g2c4-dp, default '
                     f'knobs) on the R42 link-2 image at its qualified 135 MHz: the {subject}) pass their numerical and '
@@ -483,8 +520,8 @@ def image_registration(repo, a, img, commit, registration):
         'image_source / sources, and the identity manifest\'s clock step (clock_qualify.py of the guard tree with --clock-hz)',
         f'software: the measured tree is {commit}, derived from {base} by {changed} only, because the operating-clock module '
         'is imported from the measured tree; compiler, archbench, spec, rtl and runtime are byte-identical',
-        ('hypothesis, competing_explanations, expected_*: round-5 link-2 wording (new software tree on the round-4 image; '
-         'device-time comparison against the run-3 image and cycle comparison against round 4)' if WORDING == 'round5' else
+        (f'hypothesis, competing_explanations, expected_*: {WORDING}-link-2 wording (new software tree on the round-4 image; '
+         'device-time comparison against the run-3 image and cycle comparison against the earlier rounds)' if WORDING in ('round5', 'round6') else
          'hypothesis, competing_explanations, expected_*: link-2 wording (device-time comparison against the same software on the run-3 image)'),
         'clock evidence: assembled by the runner right after the load from the pre-load reviews and the board counter capture '
         '(the capture cannot exist earlier); the registration preflight therefore runs after the load, before the queue']
@@ -906,9 +943,9 @@ def main():
     r.add_argument('--derived-from', default=None,
                    help='non-default image: the software commit the measured COMMIT derives from; the two may differ only in the '
                         "image's tree_delta (the operating-clock module the measured process imports)")
-    r.add_argument('--wording', choices=('round4', 'round5'), default='round4',
+    r.add_argument('--wording', choices=('round4', 'round5', 'round6'), default='round4',
                    help='non-default image: the hypothesis wording (round4 = the registered round-4 text, the default; '
-                        'round5 = new software tree on the same image)')
+                        'round5 / round6 = new software tree on the same image)')
     r.add_argument('--guard-commit', default=None,
                    help='non-default image: the commit staged as the guard tree (its tree identity is registered and checked)')
     r.add_argument('--spec-root', type=Path, default=None, help=argparse.SUPPRESS)

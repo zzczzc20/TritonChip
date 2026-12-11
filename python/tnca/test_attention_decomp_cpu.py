@@ -77,9 +77,20 @@ class AttentionDecompTests(TestCase):
     def test_knobs_do_not_change_values_beyond_rounding(self):
         q, k, v = _rn(self.g, 1, 8, 1, 32), _rn(self.g, 1, 2, 40, 32), _rn(self.g, 1, 2, 40, 32)
         base = self.rule(q, k, v, 0.0, False)[0].float()
-        with _Env(TNCA_SDPA_FOLD='0', TNCA_SDPA_PAD_ROWS='0'):
-            other = self.rule(q, k, v, 0.0, False)[0].float()
-        self.assertLess((base - other).abs().max().item(), 2e-2)
+        for env in (dict(TNCA_SDPA_FOLD='0', TNCA_SDPA_PAD_ROWS='0'), dict(TNCA_SDPA_LATE_NORM='0'),
+                    dict(TNCA_SDPA_KEY_TAIL='0')):
+            with _Env(**env):
+                other = self.rule(q, k, v, 0.0, False)[0].float()
+            self.assertLess((base - other).abs().max().item(), 2e-2, env)
+
+    def test_key_tail_lengths(self):
+        for kv in (1, 5, 15, 16, 17, 33, 129):
+            q, k, v = _rn(self.g, 1, 2, 1, 32), _rn(self.g, 1, 2, kv, 32), _rn(self.g, 1, 2, kv, 32)
+            ref = F.scaled_dot_product_attention(q.float(), k.float(), v.float())
+            self.assertLess(self._err(self.rule(q, k, v, 0.0, False)[0], ref), 2e-2, kv)
+            q = _rn(self.g, 1, 2, kv, 32)
+            ref = F.scaled_dot_product_attention(q.float(), k.float(), v.float(), is_causal=True)
+            self.assertLess(self._err(self.rule(q, k, v, 0.0, True)[0], ref), 2e-2, ('causal', kv))
 
     def test_binary32_keeps_the_upstream_rule(self):
         q, k, v = (torch.randn(1, 2, 16, 16) for _ in range(3))

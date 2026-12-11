@@ -25,8 +25,12 @@ Structure beyond the dtype (each with an ablation knob, default on):
   * TNCA_SDPA_FOLD (1; 0 = off): grouped-query attention without an explicit mask keeps K and V as they are and
     folds the G query heads that share a K/V head into the rows of the products ([b * kv_heads, G * l, e]), where
     the upstream form first copies K and V G times (`repeat_interleave`).
+  * TNCA_SDPA_LATE_NORM (1; 0 = off): the softmax divides after the second product (flash-attention's form): the
+    probabilities handed to it are exp(s - max) and the row sum divides its result; no third pass over the row.
+  * TNCA_SDPA_KEY_TAIL (1; 0 = off): the keys past the last whole 16 of the second product go through a multiply and a sum
+    (see `product`), the template keeps a K that is a multiple of its step.
   * TNCA_SDPA_PAD_ROWS (1; 0 = off): a product with fewer than 16 query rows (decode: l = 1, or the G rows of a
-    grouped head) is padded with zero rows to the 16 rows of the matrix engine's fragment and runs on the GEMM
+    grouped head) is extended with zero rows to the 16 rows of the matrix engine's fragment and runs on the GEMM
     template, where Inductor's default turns it into a multiply and a reduction with one program per score
     (QK^T) or per output element (PV, whose V column is walked with the row stride).
 
@@ -65,8 +69,16 @@ def make(upstream):
                 and dropout_p == 0.0 and query.shape[3] == key.shape[3] == value.shape[3]
                 and query.shape[1] % key.shape[1] == 0 and key.shape[1] == value.shape[1])
 
-    def zero_pad_rows(x, fill):
-        # zero rows to the fragment's 16: a concatenation with zeros (F.pad's lowering tests the row index as int64)
+    def extend_rows(x, fill):
+        """x [n, m, c] extended by `fill` rows to the matrix engine's 16: zero rows (a concatenation). The extra rows
+        are never read: row i of a product depends on row i of its left operand only, and the product's rows past m
+        are sliced off. TNCA_SDPA_PAD_VIEW=1, for a single real row, hands the template a view whose rows are all that
+        row (stride 0) instead of a zero-filled copy: on the native device Inductor passes it to the template as it
+        is (no kernel); on CPU tensors it is copied to a contiguous buffer first (the stand-in's path), so the
+        stand-in cannot show its effect and it stays off."""
+        if x.shape[1] == 1 and _flag('TNCA_SDPA_PAD_VIEW', '0'):
+            return x.as_strided((x.shape[0], x.shape[1] + fill, x.shape[2]), (x.stride(0), 0, x.stride(2)),
+                                x.storage_offset())
         return torch.cat([x, x.new_zeros(x.shape[0], fill, x.shape[2])], dim=1)
 
     def rule(query, key, value, dropout_p=0.0, is_causal=False, *, attn_mask=None, scale=None):
@@ -95,9 +107,45 @@ def make(upstream):
         # `mul_softmax_pattern`) turns softmax(x * c) into a second maximum and a finiteness test inside the softmax
         # kernel (about 2.5x its words). The scale is then applied to q, before the first product, in binary32 and
         # rounded once to the operand dtype -- the way PyTorch's fp16 math path scales q and k.
+        late = _flag('TNCA_SDPA_LATE_NORM') and not explicit
         prescale = not is_causal and not explicit
         if prescale:
             q4 = (q4.to(torch.float32) * factor).to(dtype)
+
+        def scores_of(q, k, m, fill):
+            """q [n, m, e] against k [n, c, e]: [n, m, c] in binary32. The template takes the whole 16-key tiles; the last
+            c % 16 keys are a multiply and a sum (a template whose N is not a multiple of 16 loads its B tiles element by
+            element)."""
+            c = k.shape[1]
+            main = c - c % FRAGMENT_ROWS if _flag('TNCA_SDPA_KEY_TAIL') else c
+            parts = []
+            if main:
+                qm = extend_rows(q, fill) if fill else q
+                part = torch.bmm(qm, (k[:, :main] if main != c else k).transpose(1, 2))
+                parts.append((part[:, :m] if fill else part).to(torch.float32))
+            if main != c:
+                parts.append((q.to(torch.float32).unsqueeze(2) * k[:, main:].to(torch.float32).unsqueeze(1)).sum(dim=-1))
+            return parts[0] if len(parts) == 1 else torch.cat(parts, dim=-1)
+
+        def product(p, v, m, fill):
+            """p [n, m, c] @ v [n, c, e] -> [n, m, e]: the GEMM template over the whole 16-key steps and, for the last
+            c % 16 keys, a multiply and a sum. A template whose K is not a multiple of its 16-wide step masks EVERY load of
+            its K loop (element-wise loads instead of descriptor transfers); a decode cache of p + 1 keys is never a
+            multiple. The sum over the tail keys comes after the template's rounding, in binary32."""
+            c = p.shape[2]
+            main = c - c % FRAGMENT_ROWS if _flag('TNCA_SDPA_KEY_TAIL') else c
+            out = None
+            if main:
+                pm = p[:, :, :main] if main != c else p
+                if fill:
+                    pm = extend_rows(pm, fill)
+                out = torch.bmm(pm, v[:, :main])
+                if fill:
+                    out = out[:, :m]
+            if main != c:
+                tail = (p[:, :, main:].to(torch.float32).unsqueeze(-1) * v[:, main:].to(torch.float32).unsqueeze(1)).sum(dim=2)
+                out = tail.to(p.dtype) if out is None else (out.to(torch.float32) + tail).to(p.dtype)
+            return out
 
         def attend(i0, i1):
             """Query rows [i0, i1) of every head against the keys that block can see; returns [n, group, i1 - i0, e]."""
@@ -107,13 +155,8 @@ def make(upstream):
             k, v = k3[:, :cols_n], v3[:, :cols_n]
             m = group * rows_n
             fill = FRAGMENT_ROWS - m if (pad_rows and m < FRAGMENT_ROWS) else 0
-            if fill:
-                q = zero_pad_rows(q, fill)
             # scores: operands in their own dtype, binary32 accumulation inside the template
-            scores = torch.bmm(q, k.transpose(1, 2))
-            if fill:
-                scores = scores[:, :m]
-            scores = scores.to(torch.float32).reshape(n, group, rows_n, cols_n)
+            scores = scores_of(q, k, m, fill).reshape(n, group, rows_n, cols_n)
             if not prescale:
                 scores = scores * factor
             if is_causal:
@@ -128,28 +171,44 @@ def make(upstream):
                     scores = torch.where(attn_mask, scores, float('-inf'))
                 else:
                     scores = scores + attn_mask.to(torch.float32)
-            probs = torch.softmax(scores, dim=-1)
-            if explicit:
-                # a row without an admissible key gives 0, not NaN (upstream's _safe_softmax)
-                live = (scores != float('-inf')).any(dim=-1, keepdim=True)
-                probs = torch.where(live, probs, torch.zeros((), dtype=probs.dtype, device=probs.device))
-            p = probs.reshape(n, m, cols_n).to(dtype)
-            if fill:
-                p = zero_pad_rows(p, fill)
-            out = torch.bmm(p, v)
-            if fill:
-                out = out[:, :m]
+            if late:
+                # Flash-attention's normalisation: the probabilities are exp(s - max), in (0, 1], rounded to the operand
+                # dtype for the product; the row sum divides the product's result. The softmax kernel is then two passes
+                # (max; exp, sum and the store in the operand dtype) where the divided form needs a third pass that reads
+                # a binary32 row, divides and converts; small probabilities (1 / length) stay in the dtype's normal range.
+                # No row of a causal or unmasked score block is empty (the key 0 is visible to every row).
+                top = scores.amax(dim=-1, keepdim=True)
+                unnormalised = torch.exp(scores - top)
+                total = unnormalised.sum(dim=-1, keepdim=True)
+                p = unnormalised.reshape(n, m, cols_n).to(dtype)
+            else:
+                probs = torch.softmax(scores, dim=-1)
+                if explicit:
+                    # a row without an admissible key gives 0, not NaN (upstream's _safe_softmax)
+                    live = (scores != float('-inf')).any(dim=-1, keepdim=True)
+                    probs = torch.where(live, probs, torch.zeros((), dtype=probs.dtype, device=probs.device))
+                p = probs.reshape(n, m, cols_n).to(dtype)
+            out = product(p, v, m, fill)
+            if late:
+                out = (out.to(torch.float32) / total.reshape(n, m, 1)).to(dtype)
             return out.reshape(n, group, rows_n, width)
+
+        def token_major(piece, rows_n):
+            # [n, group, rows, e] -> [rows, batch, heads, e], the layout of upstream's result (a copy)
+            return piece.reshape(batch, heads, rows_n, width).permute(2, 0, 1, 3).contiguous(
+                memory_format=torch.contiguous_format)
 
         chunk = causal_chunk(length, kv_length, is_causal and not explicit)
         if chunk:
             # Causal: query rows [i0, i1) see only the keys [0, i1): the blocks above the diagonal are not
             # computed (the same values: a masked score is exp(-inf) = 0 and adds nothing to a sum or a product).
-            out = torch.cat([attend(i0, min(i0 + chunk, length)) for i0 in range(0, length, chunk)], dim=2)
+            # Each block is copied into its slice of the result (one concatenation of realised buffers, which
+            # Inductor writes in place), not gathered by a 16-way select in a pointwise kernel.
+            out = torch.cat([token_major(attend(i0, min(i0 + chunk, length)), min(i0 + chunk, length) - i0)
+                             for i0 in range(0, length, chunk)], dim=0)
         else:
-            out = attend(0, length)
-        out = out.reshape(batch, heads, length, width)
-        out = out.permute(2, 0, 1, 3).contiguous(memory_format=torch.contiguous_format).permute(1, 2, 0, 3)
+            out = token_major(attend(0, length), length)
+        out = out.permute(1, 2, 0, 3)
         return out, torch.empty(0, dtype=dtype, device=query.device)
     setattr(rule, _MARK, True)
     return rule

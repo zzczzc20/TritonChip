@@ -2,6 +2,12 @@
 
 Branch R42-fp8b (worktree at R42 7a6b137b = merged tree of nt, conv, fp8, tiny). Hosts: thor tmp232 only (nice 19, <= 2 processes). Domains: sim = single-core RTL (issue probe, one program, zero-latency memory), static = assembly, TLM = SystemC model (l2.cfg), derived = DSE rule on board cycles (not measured). Nothing here is board data.
 
+## UPDATE 10 (2026-12-11 18:15 HKT, 4 h 10 min in): FINAL STATE. Frozen tree = commit 73b50e64 (product code; later commits add evidence and tools only).
+- Compile audit (static) of the 52 tiny + small tier points, both trees (`audit_tinysmall_table.md`): all 52 compile on both, launch sequences identical; **20 change, every one of them in `triton_tem_*` GEMM / attention templates, +112 to +120 bytes each (+15 prologue instructions, loops unchanged): the clz start of the two scalar grid-swizzle divisions (7 instructions each, after the `divisor == 1` skip).** The other 32 points (pointwise, reductions, conv, embedding, ...) are byte-identical. Nothing outside the FP8 kernel and the GEMM / attention templates changed at these tiers.
+- model.mlp/tiny (single-core RTL, both trees, `model_tiny_cmp.txt`): pass, max_rel_err identical (4.260301140295764e-04), 60,196 -> 60,219 cycles (+0.04 %). model.gpt2_block/tiny was started on the frozen tree and stopped (hours in the simulator).
+- Final-tree remainder probe on the RTL (`rem_probe_rem_quick_final.txt`: N in {16, 48, 112, 272} x base in {0, 16, 112, 99984}, divisible and general artifacts, every element equals Python's %), trap probe (`rem_probe_trap_final.txt`), `make compiler` 224 tests pass.
+Not done (reasons in the final report): row-streaming quantiser, K-tail peeling, hoisting the stripe-invariant prologue, epilogue work, loop interchange (B-tile reuse across stripes), phase-A pipelining across K blocks; the board is not reachable and round 5 is not yet measured there.
+
 ## UPDATE 9 (2026-12-11 17:50 HKT, 3 h 45 min in): per-change cycle table (sim), identity check with every knob off. Domain: sim, proxy op.fp8_linear/xl/fp8-m16-k256-n128 (one program, two K blocks); every row passes with output sha256 2911ce45... = the head's, max_rel_err 0.0.
 | tree / knobs | total | before K loop | K loop (2 trips) | epilogue |
 |---|---|---|---|---|

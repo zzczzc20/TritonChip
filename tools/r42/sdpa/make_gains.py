@@ -31,8 +31,11 @@ G = dict(
     # real op.attention_prefill/large 271,318,644 -> 43,796,142 = 6.195x, divided by the model's slowness on that family
     # (model / board of the head = 271.3 M / 196.8 M = 1.378); GQA prefill proxy h4 kv2 s512 d128 5.48x / 1.378, +10 % for the
     # larger causal saving of s1024 / s2048 (8 / 16 blocks instead of 4); real op.attention_decode/large 14,797,386 -> 7,719,417
-    # = 1.917x; GQA decode proxy h8 kv4 l2048 d128 4.37x taken at 3.5 (a fifth off for the proxy's G and size).
-    prefill_large=6.195 / 1.378, prefill_xl=5.475 / 1.378 * 1.1, decode_large=1.917, decode_xl=3.5,
+    # = 1.917x; the xl decode points hand K / V to the attention already repeated to the query heads (archbench.xl.GQA, transformers'
+    # repeat_kv): the product's operand is then a fusible producer and keeps the multiply-and-reduce form: real
+    # op.attention_decode/xl l2048 14,007,943 -> 13,626,695 = 1.028x in the TLM (the unrepeated GQA proxy, h8 kv4 l2048 d128, is 4.37x:
+    # that form needs the grouped K / V as the call argument, which the xl points do not give).
+    prefill_large=6.195 / 1.378, prefill_xl=5.475 / 1.378 * 1.1, decode_large=1.917, decode_xl=14007943 / 13626695,
 )
 for kv in a.g:
     k, v = kv.split('=')

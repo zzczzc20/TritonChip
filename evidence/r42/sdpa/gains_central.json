@@ -76,15 +76,15 @@
   "basis": "derived/model"
  },
  "op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128": {
-  "gain": 3.5,
+  "gain": 1.028,
   "basis": "derived/model"
  },
  "op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128": {
-  "gain": 3.5,
+  "gain": 1.028,
   "basis": "derived/model"
  },
  "op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128": {
-  "gain": 3.5,
+  "gain": 1.028,
   "basis": "derived/model"
  },
  "model.gpt2_block/large/fp16-d1024-h16-b1-s512": {

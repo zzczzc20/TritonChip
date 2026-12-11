@@ -75,3 +75,27 @@ for spec in ((1, 8, 2, 256, 64), (1, 4, 2, 128, 32), (1, 8, 4, 2048, 128)):     
     except Exception:
         pass
 
+
+
+# the xl attention points expand K / V to the query heads BEFORE scaled_dot_product_attention (transformers' repeat_kv: archbench.xl.GQA);
+# the proxies above hand the grouped K / V to it with enable_gqa. These use the xl module at a reduced size.
+try:
+    import archbench.xl as X
+
+    def _xl_gqa(kind, b, h, hk, s, d):
+        causal = kind == 'prefill'
+        tri = s * (s + 1) // 2 if causal else s
+        params = dict(b=b, h=h, kv=hk, s=s, d=d, repeat='kv') if causal else dict(b=b, h=h, kv=hk, l=s, d=d, repeat='kv')
+        qlen = s if causal else 1
+        O.op('attention_%s' % kind, 'small', 'fp16', params,
+             lambda seed, b=b, h=h, hk=hk, s=s, d=d, qlen=qlen, causal=causal: (X.GQA(causal), (
+                 O.randn(O.gen(seed), (b, h, qlen, d), 'fp16'), O.randn(O.gen(seed + 1), (b, hk, s, d), 'fp16'),
+                 O.randn(O.gen(seed + 2), (b, hk, s, d), 'fp16'))),
+             Demand(macs=2 * b * h * d * (tri if causal else s), fp_ops=3 * b * h * (tri if causal else s),
+                    sfu_ops=b * h * (tri if causal else s), read_bytes=(b * h * qlen + 2 * b * hk * s) * d * 2,
+                    write_bytes=b * h * qlen * d * 2),
+             note='sdpa-worker proxy: the xl module (K / V repeated before the attention)')
+    _xl_gqa('prefill', 1, 4, 2, 512, 128)
+    _xl_gqa('decode', 1, 8, 4, 2048, 128)
+except Exception:
+    pass

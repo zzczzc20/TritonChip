@@ -2,6 +2,17 @@
 
 Branch R42-fp8b (worktree at R42 7a6b137b = merged tree of nt, conv, fp8, tiny). Hosts: thor tmp232 only (nice 19, <= 2 processes). Domains: sim = single-core RTL (issue probe, one program, zero-latency memory), static = assembly, TLM = SystemC model (l2.cfg), derived = DSE rule on board cycles (not measured). Nothing here is board data.
 
+## UPDATE 9 (2026-12-11 17:50 HKT, 3 h 45 min in): per-change cycle table (sim), identity check with every knob off. Domain: sim, proxy op.fp8_linear/xl/fp8-m16-k256-n128 (one program, two K blocks); every row passes with output sha256 2911ce45... = the head's, max_rel_err 0.0.
+| tree / knobs | total | before K loop | K loop (2 trips) | epilogue |
+|---|---|---|---|---|
+| head 7a6b137b | 36,989 | 11,114 | 23,894 | 1,969 |
+| frozen tree, every knob off (TNCA_DIV_CLZ=0 TNCA_CONTIG_REM=0 TNCA_X8_STATIC_AFFINE=0 TNCA_SEP_IMM=0 TNCA_ARG_DIVISIBILITY=0): assembly byte-identical to the head's (sha256 f4ec047e...) | 36,989 | | | |
+| + clz start of the restoring division (TNCA_DIV_CLZ) only | 28,324 | 2,359 | 23,984 | 1,969 |
+| + divisible remainder and argument divisibility (fallback arms and per-call check still there) | 26,527 | 628 | 23,918 | 1,969 |
+| + static B rows: no check, no arm, no lane spill (v4) | 24,265 | 624 | 21,660 | 1,969 |
+| + immediate offsets of separable loads / stores (v5 = frozen defaults) | **23,841** | 624 | 21,236 | 1,969 |
+Per K block (sim): 11,947 -> 11,959 (clz, remainder: nothing) -> 10,830 (static B rows) -> 10,618 (immediate offsets); per 16-row stripe at K = 2048: 203.7k -> 177.1k cycles (1.150x).
+
 ## UPDATE 8 (2026-12-11 17:30 HKT, 3 h 25 min in): compile audit of the FP8 points on both trees, TLM check of 16 other small-tier points, TLM at M = 48. Domains: static / TLM.
 - **Compile audit (static, board native path, tools/r42/int5/audit145.py; `audit_fp8_table.md`, `audit_fp8_changed_kernels.json`): the 20 FP8 points of the 145 compile on both the unchanged head and the frozen tree (20 of 20 pass on both, launch counts and sequences identical).** 18 change (the 2 act-quant points are byte-identical): the Hub kernel's static size falls from 7,945 to 6,243 loop instructions (rows-loop kernels, M >= 128), 5,994 to 4,295 (M = 16), 3,062 to 1,774 (M = 1), text -10.4 KB to -13.6 KB; its prologue / epilogue stays at 16 outside-loop instructions (the rows kernels) or about 1.9k (the others). The composites also change in kernels that are not FP8 (3 to 4 kernels per composite: the SDPA and `mm` templates; +112 to +120 bytes each, +15 prologue instructions: the clz start (7 instructions) of two scalar grid-swizzle divisions; their loops are the same).
 - TLM (model) of 16 small-tier points of other families, unchanged head against the frozen tree (`tlm/cmp_val.txt`): all 16 pass on both, max_rel_err identical to the digit, **geometric mean 1.0002, worst point 0.997 (op.matmul fp16 small 17,279 -> 17,331, +0.3 %)**: nothing slower than 2 %.

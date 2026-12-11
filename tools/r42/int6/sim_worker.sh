@@ -13,13 +13,20 @@ Q=$O/queue.txt
 [ -n "$WAITPID" ] && while kill -0 $WAITPID 2>/dev/null; do sleep 20; done
 source ~/tc_env/env.sh
 PY=$HOME/tc_env/torchenv/bin/python
-RUNNER=$HOME/r42/int6/tools/r42/fp8/run_with_proxies.py
+RUNNER_FP8=$HOME/r42/int6/tools/r42/fp8/run_with_proxies.py
+RUNNER_LAYER=$HOME/r42/int6/tools/r42/int6/run_with_layer_proxies.py     # the reduced FP8 layer proxies (ids with -h128)
 while true; do
   LINE=$(flock $Q.lock bash -c 'l=$(head -n1 "$0"); [ -n "$l" ] && sed -i 1d "$0"; echo "$l"' $Q)
   [ -z "$LINE" ] && break
   ARM=${LINE%% *}; ID=${LINE#* }
+  if [ "$ARM" = job ]; then   # "job NAME": run tools/r42/int6/job_NAME.sh (static / CPU-eager jobs share the two process slots)
+    echo "$(date +%H:%M:%S) $W start job $ID" >> $O/sim_done.log; S0=$(date +%s)
+    bash $HOME/r42/int6/tools/r42/int6/job_$ID.sh; echo "$(date +%H:%M:%S) $W done job $ID rc=$? wall=$(( $(date +%s) - S0 ))s" >> $O/sim_done.log
+    continue
+  fi
   case $ARM in cand) TREE=$HOME/r42/int6;; base) TREE=$HOME/r42/int6_base;; *) echo "bad arm $LINE" >> $O/sim_done.log; continue;; esac
   TAG=$(echo "$ID" | tr '/' '_')
+  case $ID in *-h128) RUNNER=$RUNNER_LAYER;; *) RUNNER=$RUNNER_FP8;; esac
   RD=$O/simrun/${ARM}_$TAG
   rm -rf $RD; mkdir -p $RD $O/sim_$ARM
   cd $TREE || exit 2

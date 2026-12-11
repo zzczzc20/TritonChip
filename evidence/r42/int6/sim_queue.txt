@@ -1,3 +1,6 @@
+job make_rc
+job numeric_check
+job audit_compare
 cand op.attention_prefill/tiny/fp16-b1-h2-s16-d16
 base op.attention_prefill/tiny/fp16-b1-h2-s16-d16
 cand op.attention_decode/tiny/fp16-b1-h2-l16-d16
@@ -6,10 +9,15 @@ cand op.fp8_linear/xl/fp8-m16-k256-n128
 base op.fp8_linear/xl/fp8-m16-k256-n128
 cand op.fp8_linear/xl/fp8-m17-k128-n128
 base op.fp8_linear/xl/fp8-m17-k128-n128
+job attn_numerics
 cand model.gpt2_block/tiny/fp16-d64-h4-b1-s16
 base model.gpt2_block/tiny/fp16-d64-h4-b1-s16
+cand model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128
+base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128
 cand model.llama_decode/tiny/fp16-b1-p16
 base model.llama_decode/tiny/fp16-b1-p16
+cand model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128
+base model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128
 cand op.matmul/small/fp16-m64-k128-n128
 base op.matmul/small/fp16-m64-k128-n128
 cand op.rmsnorm/small/fp16-r64-d256

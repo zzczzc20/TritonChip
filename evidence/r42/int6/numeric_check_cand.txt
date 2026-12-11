@@ -1,0 +1,22 @@
+{'b': 1, 'h': 2, 'l': 16, 's': 16, 'e': 16, 'causal': True} mixed 1.396e-03 upstream 2.508e-04 
+{'b': 1, 'h': 4, 'l': 64, 's': 64, 'e': 32, 'causal': True} mixed 2.625e-03 upstream 2.981e-04 
+{'b': 1, 'h': 4, 'l': 96, 's': 96, 'e': 32, 'causal': True} mixed 3.277e-03 upstream 2.374e-04 
+{'b': 1, 'h': 4, 'l': 1, 's': 256, 'e': 32, 'causal': False} mixed 1.947e-03 upstream 1.820e-04 
+{'b': 2, 'h': 8, 'hk': 2, 'l': 40, 's': 40, 'e': 64, 'causal': True} mixed 3.190e-03 upstream 2.578e-04 
+{'b': 1, 'h': 4, 'l': 8, 's': 24, 'e': 32, 'causal': True} mixed 4.940e-04 upstream 2.725e-04 
+{'b': 1, 'h': 4, 'l': 24, 's': 8, 'e': 32, 'causal': True} mixed 4.882e-04 upstream 2.854e-04 
+{'b': 1, 'h': 2, 'l': 16, 's': 16, 'e': 16, 'causal': False, 'mask': 'bool'} mixed 2.158e-03 upstream 1.203e+00 
+{'b': 1, 'h': 2, 'l': 16, 's': 16, 'e': 16, 'causal': False, 'mask': 'float'} mixed 1.703e-03 upstream 3.683e-04 
+{'b': 1, 'h': 2, 'l': 16, 's': 16, 'e': 16, 'causal': False, 'mask': 'bool_dead'} mixed 8.186e-04 upstream 1.014e+00 
+{'b': 1, 'h': 8, 'hk': 2, 'l': 1, 's': 40, 'e': 32, 'causal': False} mixed 1.678e-03 upstream 2.627e-04 
+{'b': 2, 'h': 8, 'hk': 2, 'l': 24, 's': 24, 'e': 32, 'causal': True} mixed 2.238e-03 upstream 2.730e-04 
+{'b': 1, 'h': 4, 'l': 3, 's': 40, 'e': 32, 'causal': False} mixed 1.379e-03 upstream 2.768e-04 
+{'b': 1, 'h': 4, 'l': 40, 's': 40, 'e': 32, 'causal': False, 'mask': 'float'} mixed 2.486e-03 upstream 2.601e-04 
+{'b': 2, 'h': 8, 'hk': 2, 'l': 40, 's': 40, 'e': 32, 'causal': False, 'mask': 'float'} mixed 4.068e-03 upstream 2.811e-04 
+chunk 16 L 64 bit-identical to unchunked: True
+chunk 32 L 96 bit-identical to unchunked: True
+chunk 16 L 40 bit-identical to unchunked: True
+chunk 32 L 130 bit-identical to unchunked: True
+fp32 passes to upstream: identical True
+worst 0.0040682881395107525
+numeric_check rc=0

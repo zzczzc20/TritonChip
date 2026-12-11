@@ -1,0 +1,111 @@
+{"points": 145, "unchanged": 71, "changed": 74, "launch_count_changed": 32, "not_compared": 0, "control_failed": [], "candidate_failed": []}
+points: 145 pass ctl 145 pass cand 145
+compare summary: {"points": 145, "unchanged": 71, "changed": 74, "launch_count_changed": 32, "not_compared": 0} control_failed [] candidate_failed []
+summed text bytes ctl 3241800 cand 3040648 -6.20 %
+per family (ctl -> cand bytes, %):
+  model.fp8_decoder_decode    111680 ->     97872   -12.4 %
+  model.fp8_decoder_prefill    313416 ->    368576   +17.6 %
+  model.fp8_layer_decode     63832 ->     49912   -21.8 %
+  model.fp8_layer_prefill    124536 ->    111248   -10.7 %
+  model.gpt2_block          264200 ->    216360   -18.1 %
+  model.llama_decode        309032 ->    303336    -1.8 %
+  model.llama_prefill       517136 ->    421016   -18.6 %
+  model.mlp                  85024 ->     85984    +1.1 %
+  model.resnet_block        151472 ->    151472    +0.0 %
+  op.add                      5872 ->      5872    +0.0 %
+  op.argmax                  13536 ->     13536    +0.0 %
+  op.attention_decode        57272 ->     64888   +13.3 %
+  op.attention_prefill      191288 ->    278000   +45.3 %
+  op.bmm                     11664 ->     12144    +4.1 %
+  op.conv2d                  44584 ->     44584    +0.0 %
+  op.copy                      800 ->       800    +0.0 %
+  op.cumsum                   1776 ->      1776    +0.0 %
+  op.embedding               13384 ->     13384    +0.0 %
+  op.fp8_act_quant            3248 ->      3248    +0.0 %
+  op.fp8_linear             732728 ->    568824   -22.4 %
+  op.gelu_tanh               14688 ->     14688    +0.0 %
+  op.gemv                    22248 ->     22944    +3.1 %
+  op.layernorm               19032 ->     19032    +0.0 %
+  op.linear                  37288 ->     38008    +1.9 %
+  op.matmul                  47440 ->     48520    +2.3 %
+  op.rmsnorm                  4800 ->      4800    +0.0 %
+  op.rmsnorm_residual         2024 ->      2024    +0.0 %
+  op.rope                    24856 ->     24856    +0.0 %
+  op.silu                    11952 ->     11952    +0.0 %
+  op.softmax                 11512 ->     11512    +0.0 %
+  op.swiglu                  13672 ->     13672    +0.0 %
+  op.transpose               15808 ->     15808    +0.0 %
+launch-count changed points: 32
+  model.fp8_decoder_decode/xl/fp8-b1-p2048-layers28 618 -> 674
+  model.fp8_decoder_prefill/xl/fp8-b1-s2048-layers4 82 -> 322
+  model.fp8_decoder_prefill/xl/fp8-b1-s512-layers28 562 -> 898
+  model.fp8_layer_decode/xl/fp8-b1-p2048-layers1 22 -> 24
+  model.fp8_layer_prefill/xl/fp8-b1-s512-layers1 23 -> 35
+  model.gpt2_block/large/fp16-d1024-h16-b1-s512 17 -> 26
+  model.gpt2_block/medium/fp16-d160-h5-b1-s64 13 -> 9
+  model.gpt2_block/small/fp16-d128-h4-b1-s64 13 -> 9
+  model.gpt2_block/tiny/fp16-d64-h4-b1-s16 13 -> 9
+  model.llama_decode/hbm/fp16-b1-p512 84 -> 92
+  model.llama_decode/large/fp16-b1-p512 337 -> 369
+  model.llama_decode/medium/fp16-b1-p256 84 -> 92
+  model.llama_decode/small/fp16-b1-p128 84 -> 92
+  model.llama_decode/tiny/fp16-b1-p16 42 -> 46
+  model.llama_prefill/hbm/fp16-b1-s512 94 -> 142
+  model.llama_prefill/large/fp16-b1-s512 418 -> 610
+  model.llama_prefill/medium/fp16-b1-s64 78 -> 74
+  model.llama_prefill/small/fp16-b1-s64 78 -> 74
+  model.llama_prefill/tiny/fp16-b1-s16 40 -> 38
+  op.attention_decode/large/fp16-b1-h32-l2048-d64 3 -> 7
+  op.attention_decode/medium/fp16-b1-h8-l256-d32 3 -> 7
+  op.attention_decode/small/fp16-b1-h4-l256-d32 3 -> 7
+  op.attention_decode/tiny/fp16-b1-h2-l16-d16 3 -> 7
+  op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128 3 -> 5
+  op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128 3 -> 5
+  op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128 3 -> 5
+  op.attention_prefill/large/fp16-b1-h32-s512-d64 7 -> 16
+  op.attention_prefill/medium/fp16-b1-h4-s96-d32 7 -> 3
+  op.attention_prefill/small/fp16-b1-h4-s64-d32 7 -> 3
+  op.attention_prefill/tiny/fp16-b1-h2-s16-d16 7 -> 3
+  op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128 7 -> 34
+  op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128 7 -> 66
+kernels carrying a fallback / refused decision, summed over the points: ctl vs cand
+  gemm_pipeline_refused               560 ->  583
+  opt_loops_refused                    31 ->   27
+  rctx_spmd_fallback                   17 ->    6
+  rctx_spmd_refused                    77 ->   77
+  schedule_fallback                    35 ->   24
+  window_reuse_fallback                18 ->   18
+points whose counts differ: 32
+  model.fp8_decoder_decode/xl/fp8-b1-p2048-layers28 gemm_pipeline_refused 49->51
+  model.fp8_decoder_prefill/xl/fp8-b1-s2048-layers4 gemm_pipeline_refused 21->34; rctx_spmd_fallback 1->0; schedule_fallback 2->1
+  model.fp8_decoder_prefill/xl/fp8-b1-s512-layers28 gemm_pipeline_refused 21->22; rctx_spmd_fallback 1->0; schedule_fallback 2->1
+  model.fp8_layer_decode/xl/fp8-b1-p2048-layers1 gemm_pipeline_refused 15->17
+  model.fp8_layer_prefill/xl/fp8-b1-s512-layers1 gemm_pipeline_refused 17->18
+  model.gpt2_block/large/fp16-d1024-h16-b1-s512 gemm_pipeline_refused 13->11; opt_loops_refused 1->0; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.gpt2_block/medium/fp16-d160-h5-b1-s64 gemm_pipeline_refused 9->3; opt_loops_refused 1->0; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.gpt2_block/small/fp16-d128-h4-b1-s64 gemm_pipeline_refused 9->3; opt_loops_refused 1->0; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.gpt2_block/tiny/fp16-d64-h4-b1-s16 gemm_pipeline_refused 8->5; opt_loops_refused 1->0; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.llama_decode/hbm/fp16-b1-p512 gemm_pipeline_refused 24->26
+  model.llama_decode/large/fp16-b1-p512 gemm_pipeline_refused 36->38
+  model.llama_decode/medium/fp16-b1-p256 gemm_pipeline_refused 24->27
+  model.llama_decode/small/fp16-b1-p128 gemm_pipeline_refused 24->27
+  model.llama_decode/tiny/fp16-b1-p16 gemm_pipeline_refused 16->19
+  model.llama_prefill/hbm/fp16-b1-s512 gemm_pipeline_refused 21->22; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.llama_prefill/large/fp16-b1-s512 gemm_pipeline_refused 23->24; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.llama_prefill/medium/fp16-b1-s64 gemm_pipeline_refused 19->16; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.llama_prefill/small/fp16-b1-s64 gemm_pipeline_refused 19->16; rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  model.llama_prefill/tiny/fp16-b1-s16 rctx_spmd_fallback 1->0; schedule_fallback 1->0
+  op.attention_decode/large/fp16-b1-h32-l2048-d64 gemm_pipeline_refused 3->5
+  op.attention_decode/medium/fp16-b1-h8-l256-d32 gemm_pipeline_refused 3->5
+  op.attention_decode/small/fp16-b1-h4-l256-d32 gemm_pipeline_refused 3->5
+  op.attention_decode/tiny/fp16-b1-h2-l16-d16 gemm_pipeline_refused 3->6
+  op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128 gemm_pipeline_refused 3->5
+  op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128 gemm_pipeline_refused 3->5
+  op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128 gemm_pipeline_refused 3->5
+  op.attention_prefill/large/fp16-b1-h32-s512-d64 gemm_pipeline_refused 7->5
+  op.attention_prefill/medium/fp16-b1-h4-s96-d32 gemm_pipeline_refused 7->1
+  op.attention_prefill/small/fp16-b1-h4-s64-d32 gemm_pipeline_refused 7->1
+  op.attention_prefill/tiny/fp16-b1-h2-s16-d16 gemm_pipeline_refused 6->3
+  op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128 gemm_pipeline_refused 7->10
+  op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128 gemm_pipeline_refused 7->18
+compare rc=0

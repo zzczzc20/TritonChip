@@ -1,0 +1,4 @@
+cand make compiler rc=0
+base make compiler rc=0
+  compiler-unit          PASS   225 tests, 67 skipped
+  compiler-unit          PASS   211 tests, 67 skipped

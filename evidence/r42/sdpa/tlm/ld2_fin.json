@@ -1,0 +1,1932 @@
+{
+ "binary": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+ "points": {
+  "model.llama_decode/medium/fp16-b1-p256": {
+   "bound": 457473.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 1820040,
+    "context_park_cycles": 487905,
+    "dependency_wait_cycles": 1339038,
+    "dma_admission_wait_cycles": 5276371,
+    "dma_commands_issued": 22944,
+    "instructions": 2736546,
+    "issue_queue_cycles": 13595216,
+    "lsu_wait_cycles": 3492340,
+    "matrix_engine_busy_cycles": 2263152,
+    "matrix_engine_commands": 18288,
+    "memory_port_service_cycles": 2715756,
+    "mma_commands": 13248,
+    "pipeline_freeze_cycles": 3704529
+   },
+   "demand": {
+    "fp_ops": 0.0,
+    "macs": 2090496,
+    "read_bytes": 3657480,
+    "sfu_ops": 6168,
+    "write_bytes": 2304
+   },
+   "device_cycles": 1935179,
+   "fallbacks": [],
+   "first_call_device_cycles": 1948056,
+   "launches": 92,
+   "max_rel_err": 0.0006031990051269531,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/ld2_fin/runs/model.llama_decode__medium__fp16-b1-p256/model"
+   },
+   "model_retired": 2736546,
+   "per_launch": [
+    {
+     "cycles": 2602,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     "programs": 0
+    },
+    {
+     "cycles": 21279,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 10535,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 388,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 223,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 15514,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 263,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 148,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 603,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1040,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 134130,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 7016,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 15222,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 10481,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 273,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 60065,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 21469,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 4588,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_14",
+     "programs": 0
+    },
+    {
+     "cycles": 46325,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 59137,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 50849,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 5621,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_18",
+     "programs": 0
+    },
+    {
+     "cycles": 21420,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 314,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 240,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 18270,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 10416,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 254,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 152,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 557,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1576,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3177,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3235,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 135314,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 6451,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 10455,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 18020,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 342,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 59764,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 21309,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 4956,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_23",
+     "programs": 0
+    },
+    {
+     "cycles": 46084,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 58651,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 50671,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 2242,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_25",
+     "programs": 0
+    },
+    {
+     "cycles": 21799,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 10259,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 333,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 235,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 18291,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 273,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 155,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 561,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1012,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 134727,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 6719,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 17847,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 10277,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 271,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 60044,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 21623,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 2597,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_28",
+     "programs": 0
+    },
+    {
+     "cycles": 45470,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 58205,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 50846,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 3202,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_29",
+     "programs": 0
+    },
+    {
+     "cycles": 21124,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 317,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 244,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 18351,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 10158,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 235,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 153,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 553,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1486,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3200,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3245,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 135291,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 6464,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 9952,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 18435,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 354,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 59568,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 21680,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 3836,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_31",
+     "programs": 0
+    },
+    {
+     "cycles": 45736,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 58834,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 50021,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 2184,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_32",
+     "programs": 0
+    },
+    {
+     "cycles": 56791,
+     "grid": [
+      20,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_t_view_33",
+     "programs": 0
+    },
+    {
+     "cycles": 316,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    },
+    {
+     "cycles": 264,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 23.0,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "model.llama_decode/small/fp16-b1-p128": {
+   "bound": 217665.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 1134595,
+    "context_park_cycles": 277035,
+    "dependency_wait_cycles": 771515,
+    "dma_admission_wait_cycles": 2926944,
+    "dma_commands_issued": 12288,
+    "instructions": 1200930,
+    "issue_queue_cycles": 5033104,
+    "lsu_wait_cycles": 1240767,
+    "matrix_engine_busy_cycles": 1077024,
+    "matrix_engine_commands": 9760,
+    "memory_port_service_cycles": 1265236,
+    "mma_commands": 6272,
+    "pipeline_freeze_cycles": 1337072
+   },
+   "demand": {
+    "fp_ops": 0.0,
+    "macs": 934912,
+    "read_bytes": 1739272,
+    "sfu_ops": 2064,
+    "write_bytes": 2048
+   },
+   "device_cycles": 1009833,
+   "fallbacks": [],
+   "first_call_device_cycles": 1022148,
+   "launches": 92,
+   "max_rel_err": 0.0003879070281982422,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/ld2_fin/runs/model.llama_decode__small__fp16-b1-p128/model"
+   },
+   "model_retired": 1200930,
+   "per_launch": [
+    {
+     "cycles": 1958,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     "programs": 0
+    },
+    {
+     "cycles": 13792,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 7826,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 343,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 191,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 7836,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 229,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 158,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 497,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 983,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 41278,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 4258,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 7220,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 7988,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 202,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 24977,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 14004,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 3081,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_14",
+     "programs": 0
+    },
+    {
+     "cycles": 30848,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 39951,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 30456,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 3736,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_18",
+     "programs": 0
+    },
+    {
+     "cycles": 13657,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 382,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 250,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 9194,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 7639,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 241,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 161,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 555,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1424,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3163,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3244,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 41457,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 3915,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 7342,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 9096,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 313,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 25084,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 13998,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 3337,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_23",
+     "programs": 0
+    },
+    {
+     "cycles": 30723,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 40014,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 30279,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 1502,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_25",
+     "programs": 0
+    },
+    {
+     "cycles": 13777,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 7486,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 373,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 243,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 9273,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 241,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 161,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 547,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 964,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 41951,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 4234,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 8572,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 7475,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 270,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 24787,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 13725,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 1701,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_28",
+     "programs": 0
+    },
+    {
+     "cycles": 31646,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 40564,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 30216,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 2099,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_29",
+     "programs": 0
+    },
+    {
+     "cycles": 13720,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 350,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 204,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 9255,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 7392,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 226,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 145,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 461,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1421,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3111,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3262,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 42031,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 3906,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 6987,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 8997,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 301,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 24762,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 13755,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 2528,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_31",
+     "programs": 0
+    },
+    {
+     "cycles": 30551,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 40440,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 30962,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 1495,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_32",
+     "programs": 0
+    },
+    {
+     "cycles": 33944,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_t_view_33",
+     "programs": 0
+    },
+    {
+     "cycles": 277,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    },
+    {
+     "cycles": 263,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 53.12,
+   "status": "pass",
+   "timing": "serial-grid"
+  }
+ },
+ "source": "/home/zhongchun/r42/sdpa_out/tlm/ld2_fin"
+}

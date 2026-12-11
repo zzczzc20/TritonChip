@@ -1,0 +1,10 @@
+{"key": "model.gpt2_block/small/fp16-d128-h4-b1-s64", "status": "pass", "launches": 13, "device_cycles": 938472, "max_rel_err": 0.000271834996531019, "process_wall_s": 48.72, "model_launch_host_s": 2.107306}
+{"key": "model.gpt2_block/medium/fp16-d160-h5-b1-s64", "status": "pass", "launches": 13, "device_cycles": 1269613, "max_rel_err": 0.0002688096589436818, "process_wall_s": 43.89, "model_launch_host_s": 3.013295}
+{"key": "model.llama_prefill/small/fp16-b1-s64", "status": "pass", "launches": 78, "device_cycles": 3820242, "max_rel_err": 0.00038501620292663574, "process_wall_s": 86.26, "model_launch_host_s": 8.112982}
+{"key": "op.attention_decode/small/fp16-b1-h4-l256-d32", "status": "pass", "launches": 3, "device_cycles": 118054, "max_rel_err": 9.641051292419434e-05, "process_wall_s": 48.69, "model_launch_host_s": 0.234337}
+{"key": "op.attention_prefill/small/fp16-b1-h4-s64-d32", "status": "pass", "launches": 7, "device_cycles": 314066, "max_rel_err": 0.00030923458085006274, "process_wall_s": 60.68, "model_launch_host_s": 0.472625}
+{"key": "op.attention_decode/medium/fp16-b1-h8-l256-d32", "status": "pass", "launches": 3, "device_cycles": 237269, "max_rel_err": 9.641051292419434e-05, "process_wall_s": 64.8, "model_launch_host_s": 0.359384}
+{"key": "op.attention_prefill/medium/fp16-b1-h4-s96-d32", "status": "pass", "launches": 7, "device_cycles": 1003393, "max_rel_err": 0.00021713849933745582, "process_wall_s": 46.62, "model_launch_host_s": 0.981325}
+DONE 7 / 7
+RUN_EXIT=0
+7 points -> /home/zhongchun/r42/sdpa_out/col/gate_sdpa_base.json

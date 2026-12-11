@@ -1,0 +1,18 @@
+op.attention_prefill/medium/fp16-b1-h4-s96-d32
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2                                  grid 36x4x1               136603 cycles    8.64 MAC/cycle
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5                                  grid 12x4x1               114887 cycles   10.27 MAC/cycle
+op.attention_prefill/small/fp16-b1-h4-s64-d32
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2                                  grid 16x4x1                60800 cycles    8.62 MAC/cycle
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5                                  grid 8x4x1                 59888 cycles    8.75 MAC/cycle
+op.attention_prefill/tiny/fp16-b1-h2-s16-d16
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2                                  grid 1x2x1                  2018 cycles    4.06 MAC/cycle
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2                                  grid 1x2x1                  2001 cycles    4.09 MAC/cycle
+op.attention_prefill/large/fp16-b1-h32-s512-d64
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2                                  grid 1024x32x1          54569021 cycles    9.84 MAC/cycle
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5                                  grid 128x32x1           49174226 cycles   10.92 MAC/cycle
+op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueez grid 4096x16x1         200073189 cycles   10.73 MAC/cycle
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueez grid 512x16x1          192833132 cycles   11.14 MAC/cycle
+op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueez grid 16384x16x1        806732832 cycles   10.65 MAC/cycle
+   triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueez grid 1024x16x1         773163587 cycles   11.11 MAC/cycle

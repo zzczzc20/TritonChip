@@ -1,0 +1,3463 @@
+{
+ "binary": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+ "points": {
+  "model.gpt2_block/small/fp16-d128-h4-b1-s64": {
+   "bound": 411140.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 564287,
+    "context_park_cycles": 924720,
+    "dependency_wait_cycles": 1859449,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 10240,
+    "instructions": 695268,
+    "issue_queue_cycles": 983933,
+    "lsu_wait_cycles": 150440,
+    "matrix_engine_busy_cycles": 1164544,
+    "matrix_engine_commands": 20736,
+    "memory_port_service_cycles": 236968,
+    "mma_commands": 6656,
+    "pipeline_freeze_cycles": 235284
+   },
+   "demand": {
+    "fp_ops": 0.0,
+    "macs": 13115392,
+    "read_bytes": 412928,
+    "sfu_ops": 41088,
+    "write_bytes": 16384
+   },
+   "device_cycles": 515696,
+   "fallbacks": [],
+   "first_call_device_cycles": 528234,
+   "launches": 9,
+   "max_rel_err": 0.000271834996531019,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/model.gpt2_block__small__fp16-d128-h4-b1-s64/model"
+   },
+   "model_retired": 695268,
+   "per_launch": [
+    {
+     "cycles": 14564,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused_native_layer_norm_0",
+     "programs": 0
+    },
+    {
+     "cycles": 69333,
+     "grid": [
+      48,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_addmm_native_layer_norm_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 20800,
+     "grid": [
+      16,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 33359,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 21573,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 25339,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_addmm_t_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 29336,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused_add_native_layer_norm_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 217569,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_add_addmm_gelu_native_layer_norm_t_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 83823,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_add_addmm_gelu_t_view_8",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 50.32,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "model.llama_decode/medium/fp16-b1-p256": {
+   "bound": 457473.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 1476916,
+    "context_park_cycles": 502645,
+    "dependency_wait_cycles": 1401010,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 22944,
+    "instructions": 2736546,
+    "issue_queue_cycles": 13725243,
+    "lsu_wait_cycles": 3679835,
+    "matrix_engine_busy_cycles": 2263152,
+    "matrix_engine_commands": 18288,
+    "memory_port_service_cycles": 1432716,
+    "mma_commands": 13248,
+    "pipeline_freeze_cycles": 3899179
+   },
+   "demand": {
+    "fp_ops": 0.0,
+    "macs": 2090496,
+    "read_bytes": 3657480,
+    "sfu_ops": 6168,
+    "write_bytes": 2304
+   },
+   "device_cycles": 1556191,
+   "fallbacks": [],
+   "first_call_device_cycles": 1569438,
+   "launches": 92,
+   "max_rel_err": 0.0006031990051269531,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/model.llama_decode__medium__fp16-b1-p256/model"
+   },
+   "model_retired": 2736546,
+   "per_launch": [
+    {
+     "cycles": 2767,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     "programs": 0
+    },
+    {
+     "cycles": 10759,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 5548,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 395,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 223,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 16211,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 285,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 148,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 647,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1107,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 135307,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 7099,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 15448,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 5489,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 284,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 60365,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 10874,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 4731,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_14",
+     "programs": 0
+    },
+    {
+     "cycles": 28157,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 39403,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 25327,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 5825,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_18",
+     "programs": 0
+    },
+    {
+     "cycles": 10835,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 309,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 240,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 19461,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 5494,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 240,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 152,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 590,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1693,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3279,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3319,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 136978,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 6624,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 5490,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 19138,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 375,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 60201,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 10953,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 5153,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_23",
+     "programs": 0
+    },
+    {
+     "cycles": 27513,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 39336,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 25349,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 2385,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_25",
+     "programs": 0
+    },
+    {
+     "cycles": 10847,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 5590,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 355,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 235,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 19413,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 295,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 155,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 594,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1056,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 134729,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 7009,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 18565,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 5491,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 282,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 59951,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 10790,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 2739,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_28",
+     "programs": 0
+    },
+    {
+     "cycles": 27499,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 39532,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 25354,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 3411,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_29",
+     "programs": 0
+    },
+    {
+     "cycles": 10784,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 327,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 244,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 19554,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 5557,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 246,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 153,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 586,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1584,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3206,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3283,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 137287,
+     "grid": [
+      1536,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 6585,
+     "grid": [
+      6,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 5408,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 19294,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 387,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 59978,
+     "grid": [
+      192,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 10851,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 4045,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_31",
+     "programs": 0
+    },
+    {
+     "cycles": 27211,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 39433,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 25429,
+     "grid": [
+      12,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 2327,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_32",
+     "programs": 0
+    },
+    {
+     "cycles": 36399,
+     "grid": [
+      20,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_t_view_33",
+     "programs": 0
+    },
+    {
+     "cycles": 349,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    },
+    {
+     "cycles": 286,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 32.71,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "model.llama_decode/small/fp16-b1-p128": {
+   "bound": 217665.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 958981,
+    "context_park_cycles": 289405,
+    "dependency_wait_cycles": 804988,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 12288,
+    "instructions": 1200930,
+    "issue_queue_cycles": 5125538,
+    "lsu_wait_cycles": 1323962,
+    "matrix_engine_busy_cycles": 1077024,
+    "matrix_engine_commands": 9760,
+    "memory_port_service_cycles": 549332,
+    "mma_commands": 6272,
+    "pipeline_freeze_cycles": 1428174
+   },
+   "demand": {
+    "fp_ops": 0.0,
+    "macs": 934912,
+    "read_bytes": 1739272,
+    "sfu_ops": 2064,
+    "write_bytes": 2048
+   },
+   "device_cycles": 757891,
+   "fallbacks": [],
+   "first_call_device_cycles": 769198,
+   "launches": 92,
+   "max_rel_err": 0.0003879070281982422,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/model.llama_decode__small__fp16-b1-p128/model"
+   },
+   "model_retired": 1200930,
+   "per_launch": [
+    {
+     "cycles": 2078,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     "programs": 0
+    },
+    {
+     "cycles": 8064,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 4016,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 365,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 191,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 8346,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 240,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 158,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 541,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 981,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 42193,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 4372,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 7421,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 4207,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 202,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 25151,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 7942,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 3180,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_14",
+     "programs": 0
+    },
+    {
+     "cycles": 16092,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 25101,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 17452,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 3890,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_18",
+     "programs": 0
+    },
+    {
+     "cycles": 7780,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 404,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 250,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 9809,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 4202,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 252,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 161,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 588,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1523,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3237,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3350,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 41957,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 3948,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 3860,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 9299,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_20",
+     "programs": 0
+    },
+    {
+     "cycles": 335,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_transpose_view_12",
+     "programs": 0
+    },
+    {
+     "cycles": 24972,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 8152,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 3470,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_23",
+     "programs": 0
+    },
+    {
+     "cycles": 16010,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 25052,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 17547,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 1601,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_25",
+     "programs": 0
+    },
+    {
+     "cycles": 7995,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 3858,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 395,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 243,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 9730,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 252,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 161,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 580,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1009,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_9",
+     "programs": 0
+    },
+    {
+     "cycles": 42290,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 4377,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 8828,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_26",
+     "programs": 0
+    },
+    {
+     "cycles": 3939,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 281,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 25116,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 7945,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 1789,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_28",
+     "programs": 0
+    },
+    {
+     "cycles": 16022,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 24994,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 17531,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 2242,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_29",
+     "programs": 0
+    },
+    {
+     "cycles": 7933,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_19",
+     "programs": 0
+    },
+    {
+     "cycles": 372,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 204,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 9846,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 4126,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 237,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 145,
+     "grid": [
+      2,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 494,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_mul_stack_transpose_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 1509,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_21",
+     "programs": 0
+    },
+    {
+     "cycles": 3197,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 3338,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_22",
+     "programs": 0
+    },
+    {
+     "cycles": 42165,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 3950,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 3859,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 9475,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_cat_mul_select_transpose_view_30",
+     "programs": 0
+    },
+    {
+     "cycles": 374,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_select_stack_transpose_view_27",
+     "programs": 0
+    },
+    {
+     "cycles": 24964,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_unsqueeze_13",
+     "programs": 0
+    },
+    {
+     "cycles": 7737,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 2671,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_31",
+     "programs": 0
+    },
+    {
+     "cycles": 16236,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_mean_mm_mul_pow_rsqrt_t_view_24",
+     "programs": 0
+    },
+    {
+     "cycles": 25098,
+     "grid": [
+      22,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_16",
+     "programs": 0
+    },
+    {
+     "cycles": 17558,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_17",
+     "programs": 0
+    },
+    {
+     "cycles": 1594,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_32",
+     "programs": 0
+    },
+    {
+     "cycles": 20655,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_t_view_33",
+     "programs": 0
+    },
+    {
+     "cycles": 350,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    },
+    {
+     "cycles": 285,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_stack_transpose_view_34",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 27.9,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "model.llama_prefill/small/fp16-b1-s64": {
+   "bound": 1544208.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 2250727,
+    "context_park_cycles": 1086065,
+    "dependency_wait_cycles": 2620394,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 40448,
+    "instructions": 3134958,
+    "issue_queue_cycles": 8193843,
+    "lsu_wait_cycles": 1299724,
+    "matrix_engine_busy_cycles": 4412608,
+    "matrix_engine_commands": 44224,
+    "memory_port_service_cycles": 1029872,
+    "mma_commands": 25600,
+    "pipeline_freeze_cycles": 1725748
+   },
+   "demand": {
+    "fp_ops": 0.0,
+    "macs": 49381376,
+    "read_bytes": 1624832,
+    "sfu_ops": 33280,
+    "write_bytes": 1024
+   },
+   "device_cycles": 1955454,
+   "fallbacks": [],
+   "first_call_device_cycles": 1967639,
+   "launches": 74,
+   "max_rel_err": 0.00040528178215026855,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/model.llama_prefill__small__fp16-b1-s64/model"
+   },
+   "model_retired": 3134958,
+   "per_launch": [
+    {
+     "cycles": 26567,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy_add_embedding_mean_mul_pow_rsqrt_0",
+     "programs": 0
+    },
+    {
+     "cycles": 20781,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 11457,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 11942,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 8199,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 7759,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 4696,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 33501,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 20846,
+     "grid": [
+      16,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 33221,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 11270,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 11330,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 21348,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_11",
+     "programs": 0
+    },
+    {
+     "cycles": 20525,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 42094,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_12",
+     "programs": 0
+    },
+    {
+     "cycles": 55732,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_13",
+     "programs": 0
+    },
+    {
+     "cycles": 88366,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     "programs": 0
+    },
+    {
+     "cycles": 45451,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 56419,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_16",
+     "programs": 0
+    },
+    {
+     "cycles": 21111,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 11336,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 11516,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 8310,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 7650,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 4620,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 33728,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 20409,
+     "grid": [
+      16,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 33097,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 11329,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 11312,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 21615,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_11",
+     "programs": 0
+    },
+    {
+     "cycles": 21015,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 52051,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_embedding_mean_mul_pow_rsqrt_17",
+     "programs": 0
+    },
+    {
+     "cycles": 56012,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_13",
+     "programs": 0
+    },
+    {
+     "cycles": 87972,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     "programs": 0
+    },
+    {
+     "cycles": 45812,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 21755,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_18",
+     "programs": 0
+    },
+    {
+     "cycles": 20210,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 11294,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 11864,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 8163,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 7646,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 4583,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 33818,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 20682,
+     "grid": [
+      16,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 33699,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 11287,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 11258,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 21579,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_11",
+     "programs": 0
+    },
+    {
+     "cycles": 20346,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 28612,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_19",
+     "programs": 0
+    },
+    {
+     "cycles": 56318,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_13",
+     "programs": 0
+    },
+    {
+     "cycles": 88267,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     "programs": 0
+    },
+    {
+     "cycles": 45449,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 35989,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_20",
+     "programs": 0
+    },
+    {
+     "cycles": 21280,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 11388,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 12017,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_3",
+     "programs": 0
+    },
+    {
+     "cycles": 8176,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_4",
+     "programs": 0
+    },
+    {
+     "cycles": 7720,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_neg_split_transpose_view_5",
+     "programs": 0
+    },
+    {
+     "cycles": 4615,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_cat_neg_split_transpose_view_6",
+     "programs": 0
+    },
+    {
+     "cycles": 33315,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_7",
+     "programs": 0
+    },
+    {
+     "cycles": 21204,
+     "grid": [
+      16,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_add_clone_expand_mul_transpose_unsqueeze_view_8",
+     "programs": 0
+    },
+    {
+     "cycles": 33290,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 11364,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_2",
+     "programs": 0
+    },
+    {
+     "cycles": 11422,
+     "grid": [
+      32,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_10",
+     "programs": 0
+    },
+    {
+     "cycles": 21512,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu__unsafe_view_clone_expand_transpose_unsqueeze_view_11",
+     "programs": 0
+    },
+    {
+     "cycles": 21172,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy_add_embedding_mean_mm_mul_pow_rsqrt_t_view_1",
+     "programs": 0
+    },
+    {
+     "cycles": 41347,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_21",
+     "programs": 0
+    },
+    {
+     "cycles": 55394,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused_mm_t_view_13",
+     "programs": 0
+    },
+    {
+     "cycles": 89156,
+     "grid": [
+      44,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_14",
+     "programs": 0
+    },
+    {
+     "cycles": 45543,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__unsafe_view_mm_mul_silu_t_view_15",
+     "programs": 0
+    },
+    {
+     "cycles": 1617,
+     "grid": [
+      1,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_slice_22",
+     "programs": 0
+    },
+    {
+     "cycles": 20704,
+     "grid": [
+      16,
+      1,
+      1
+     ],
+     "kernel": "triton_tem_fused__to_copy__unsafe_view_add_mean_mm_mul_pow_rsqrt_slice_t_view_23",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 84.71,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_decode/small/fp16-b1-h4-l256-d32": {
+   "bound": 16448.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 86907,
+    "context_park_cycles": 6545,
+    "dependency_wait_cycles": 34667,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 1024,
+    "instructions": 110276,
+    "issue_queue_cycles": 339536,
+    "lsu_wait_cycles": 81437,
+    "matrix_engine_busy_cycles": 88976,
+    "matrix_engine_commands": 656,
+    "memory_port_service_cycles": 32040,
+    "mma_commands": 512,
+    "pipeline_freeze_cycles": 94470
+   },
+   "demand": {
+    "fp_ops": 3072,
+    "macs": 65536,
+    "read_bytes": 131328,
+    "sfu_ops": 1024,
+    "write_bytes": 256
+   },
+   "device_cycles": 58206,
+   "fallbacks": [],
+   "first_call_device_cycles": 71408,
+   "launches": 7,
+   "max_rel_err": 0.0002969503402709961,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/op.attention_decode__small__fp16-b1-h4-l256-d32/model"
+   },
+   "model_retired": 110276,
+   "per_launch": [
+    {
+     "cycles": 293,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 2918,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 21731,
+     "grid": [
+      16,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 2673,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 16443,
+     "grid": [
+      60,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 13649,
+     "grid": [
+      2,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 499,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 12.88,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_decode/small/fp16-b1-h8-kv4-l2048-d128": {
+   "bound": 524800.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 2272074,
+    "context_park_cycles": 35505,
+    "dependency_wait_cycles": 223625,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 32768,
+    "instructions": 1047716,
+    "issue_queue_cycles": 2799760,
+    "lsu_wait_cycles": 709711,
+    "matrix_engine_busy_cycles": 2787392,
+    "matrix_engine_commands": 17472,
+    "memory_port_service_cycles": 658512,
+    "mma_commands": 16384,
+    "pipeline_freeze_cycles": 795888
+   },
+   "demand": {
+    "fp_ops": 49152,
+    "macs": 4194304,
+    "read_bytes": 4196352,
+    "sfu_ops": 16384,
+    "write_bytes": 2048
+   },
+   "device_cycles": 800802,
+   "fallbacks": [],
+   "first_call_device_cycles": 813463,
+   "launches": 7,
+   "max_rel_err": 0.00019372999668121338,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/op.attention_decode__small__fp16-b1-h8-kv4-l2048-d128/model"
+   },
+   "model_retired": 1047716,
+   "per_launch": [
+    {
+     "cycles": 1636,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 9547,
+     "grid": [
+      28,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 354004,
+     "grid": [
+      128,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 42328,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 122209,
+     "grid": [
+      112,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 268168,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 2910,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 17.91,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_decode/small/fp16-b1-h8-l2048-d64": {
+   "bound": 524544.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 2427395,
+    "context_park_cycles": 99720,
+    "dependency_wait_cycles": 484546,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 32768,
+    "instructions": 1649840,
+    "issue_queue_cycles": 4782607,
+    "lsu_wait_cycles": 1232913,
+    "matrix_engine_busy_cycles": 2804800,
+    "matrix_engine_commands": 18496,
+    "memory_port_service_cycles": 749476,
+    "mma_commands": 16384,
+    "pipeline_freeze_cycles": 1405561
+   },
+   "demand": {
+    "fp_ops": 49152,
+    "macs": 2097152,
+    "read_bytes": 4195328,
+    "sfu_ops": 16384,
+    "write_bytes": 1024
+   },
+   "device_cycles": 1027857,
+   "fallbacks": [],
+   "first_call_device_cycles": 1041009,
+   "launches": 7,
+   "max_rel_err": 8.536875247955322e-05,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/op.attention_decode__small__fp16-b1-h8-l2048-d64/model"
+   },
+   "model_retired": 1649840,
+   "per_launch": [
+    {
+     "cycles": 957,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 9701,
+     "grid": [
+      30,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 465353,
+     "grid": [
+      128,
+      8,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 35992,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 246225,
+     "grid": [
+      240,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 268125,
+     "grid": [
+      4,
+      8,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 1504,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 17.46,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_prefill/small/fp16-b1-h2-s512-d64": {
+   "bound": 1083456.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 3056319,
+    "context_park_cycles": 1302825,
+    "dependency_wait_cycles": 2965221,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 40960,
+    "instructions": 3225284,
+    "issue_queue_cycles": 5463890,
+    "lsu_wait_cycles": 885440,
+    "matrix_engine_busy_cycles": 3513344,
+    "matrix_engine_commands": 23552,
+    "memory_port_service_cycles": 971368,
+    "mma_commands": 20480,
+    "pipeline_freeze_cycles": 1434263
+   },
+   "demand": {
+    "fp_ops": 787968,
+    "macs": 33619968,
+    "read_bytes": 393216,
+    "sfu_ops": 262656,
+    "write_bytes": 131072
+   },
+   "device_cycles": 1746298,
+   "fallbacks": [],
+   "first_call_device_cycles": 1758961,
+   "launches": 16,
+   "max_rel_err": 0.00048810206445356827,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/op.attention_prefill__small__fp16-b1-h2-s512-d64/model"
+   },
+   "model_retired": 3225284,
+   "per_launch": [
+    {
+     "cycles": 56055,
+     "grid": [
+      64,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 113318,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 176931,
+     "grid": [
+      192,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 79710,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 43132,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 43131,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 230247,
+     "grid": [
+      256,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    },
+    {
+     "cycles": 131548,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_7",
+     "programs": 0
+    },
+    {
+     "cycles": 74980,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_8",
+     "programs": 0
+    },
+    {
+     "cycles": 42541,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 187167,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 105090,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_10",
+     "programs": 0
+    },
+    {
+     "cycles": 42954,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 241432,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 134903,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_12",
+     "programs": 0
+    },
+    {
+     "cycles": 43159,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 38.21,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_prefill/small/fp16-b1-h4-s64-d32": {
+   "bound": 17680.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 85968,
+    "context_park_cycles": 33965,
+    "dependency_wait_cycles": 84249,
+    "dma_admission_wait_cycles": 0,
+    "dma_commands_issued": 1024,
+    "instructions": 177092,
+    "issue_queue_cycles": 569613,
+    "lsu_wait_cycles": 63250,
+    "matrix_engine_busy_cycles": 91840,
+    "matrix_engine_commands": 1728,
+    "memory_port_service_cycles": 31976,
+    "mma_commands": 512,
+    "pipeline_freeze_cycles": 109357
+   },
+   "demand": {
+    "fp_ops": 24960,
+    "macs": 532480,
+    "read_bytes": 49152,
+    "sfu_ops": 8320,
+    "write_bytes": 16384
+   },
+   "device_cycles": 75234,
+   "fallbacks": [],
+   "first_call_device_cycles": 88341,
+   "launches": 3,
+   "max_rel_err": 0.00043023275760664995,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/l2.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2/runs/op.attention_prefill__small__fp16-b1-h4-s64-d32/model"
+   },
+   "model_retired": 177092,
+   "per_launch": [
+    {
+     "cycles": 20716,
+     "grid": [
+      16,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 33262,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_per_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 21256,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 12.74,
+   "status": "pass",
+   "timing": "serial-grid"
+  }
+ },
+ "source": "/home/zhongchun/r42/sdpa_out/tlm/l2_sdpa_fin2"
+}

@@ -1,0 +1,5 @@
+{"key": "op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128", "status": "pass", "launches": 5, "device_cycles": 13626695, "max_rel_err": 7.729977369308472e-05, "process_wall_s": 53.34, "model_launch_host_s": 13.137114}
+{"key": "op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128", "status": "pass", "launches": 5, "device_cycles": 53946338, "max_rel_err": 3.7027522921562195e-05, "process_wall_s": 62.86, "model_launch_host_s": 52.260091}
+DONE 2 / 2
+RUN_EXIT=0
+2 points -> /home/zhongchun/r42/sdpa_out/col/real3_sdpa_fin2.json

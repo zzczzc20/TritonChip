@@ -1,0 +1,38 @@
+round-4 board geomean (device time, 145 points): 2.7785
+with the gains of 32 points: 3.0247   factor 1.0886
+  op.attention_prefill/large/fp16-b1-h32-s512-d64                gain   4.496  speed-up   4.795 ->  21.555  derived/model: see PROGRESS.md
+  op.attention_prefill/xl/fp16-b1-h16-kv8-s1024-d128             gain   4.370  speed-up   5.704 ->  24.929  derived/model
+  op.attention_prefill/xl/fp16-b1-h16-kv8-s2048-d128             gain   4.370  speed-up   5.736 ->  25.068  derived/model
+  op.attention_prefill/medium/fp16-b1-h4-s96-d32                 gain   3.993  speed-up   3.916 ->  15.636  TLM (NOT a usable family)
+  op.attention_prefill/small/fp16-b1-h4-s64-d32                  gain   2.778  speed-up   5.145 ->  14.294  TLM (NOT a usable family: model 1.35x too slow); direction only
+  op.attention_prefill/tiny/fp16-b1-h2-s16-d16                   gain   2.640  speed-up   2.579 ->   6.806  sim
+  op.attention_decode/large/fp16-b1-h32-l2048-d64                gain   1.917  speed-up   1.859 ->   3.564  derived/model
+  model.llama_prefill/tiny/fp16-b1-s16                           gain   1.494  speed-up   1.985 ->   2.965  sim
+  model.llama_prefill/small/fp16-b1-s64                          gain   1.404  speed-up   2.797 ->   3.927  TLM (usable family)
+  model.llama_prefill/medium/fp16-b1-s64                         gain   1.404  speed-up   3.477 ->   4.881  TLM of the small tier carried to medium
+  model.fp8_decoder_prefill/xl/fp8-b1-s2048-layers4              gain   1.386  speed-up   3.280 ->   4.545  derived: attention share 36.1 % of the round-4 board cycles, attention gain 4.37 (prefill xl)
+  model.gpt2_block/large/fp16-d1024-h16-b1-s512                  gain   1.369  speed-up   2.538 ->   3.475  derived: attention share 34.7 % of the round-4 board cycles, attention gain 4.50 (prefill large)
+  model.llama_prefill/hbm/fp16-b1-s512                           gain   1.344  speed-up   2.597 ->   3.490  derived: attention share 32.9 % of the round-4 board cycles, attention gain 4.50 (prefill large)
+  model.gpt2_block/small/fp16-d128-h4-b1-s64                     gain   1.322  speed-up   2.947 ->   3.896  TLM (usable family)
+  op.attention_decode/medium/fp16-b1-h8-l256-d32                 gain   1.307  speed-up   2.087 ->   2.726  TLM (borderline family)
+  model.gpt2_block/medium/fp16-d160-h5-b1-s64                    gain   1.292  speed-up   3.128 ->   4.043  TLM (usable family)
+  model.gpt2_block/tiny/fp16-d64-h4-b1-s16                       gain   1.288  speed-up   2.007 ->   2.585  sim
+  op.attention_decode/small/fp16-b1-h4-l256-d32                  gain   1.198  speed-up   2.059 ->   2.467  TLM (borderline family; the stand-in says 2.125)
+  model.llama_prefill/large/fp16-b1-s512                         gain   1.143  speed-up   2.124 ->   2.428  derived: attention share 16.1 % of the round-4 board cycles, attention gain 4.50 (prefill large)
+  model.fp8_decoder_prefill/xl/fp8-b1-s512-layers28              gain   1.116  speed-up   2.327 ->   2.597  derived: attention share 13.4 % of the round-4 board cycles, attention gain 4.50 (prefill large (s512))
+  model.fp8_layer_prefill/xl/fp8-b1-s512-layers1                 gain   1.111  speed-up   2.323 ->   2.582  derived: attention share 12.9 % of the round-4 board cycles, attention gain 4.50 (prefill large (s512))
+  op.attention_decode/tiny/fp16-b1-h2-l16-d16                    gain   1.086  speed-up   2.004 ->   2.176  sim
+  model.llama_decode/small/fp16-b1-p128                          gain   1.065  speed-up   2.984 ->   3.178  TLM (usable family)
+  op.attention_decode/xl/fp16-b1-h16-kv8-l2048-d128              gain   1.028  speed-up   1.852 ->   1.903  derived/model
+  op.attention_decode/xl/fp16-b1-h16-kv8-l4096-d128              gain   1.028  speed-up   1.891 ->   1.944  derived/model
+  op.attention_decode/xl/fp16-b1-h16-kv8-l8192-d128              gain   1.028  speed-up   1.898 ->   1.951  derived/model
+  model.llama_decode/medium/fp16-b1-p256                         gain   1.015  speed-up   7.143 ->   7.248  TLM (usable family)
+  model.llama_decode/hbm/fp16-b1-p512                            gain   1.000  speed-up   2.244 ->   2.244  none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers
+  model.llama_decode/large/fp16-b1-p512                          gain   1.000  speed-up   2.083 ->   2.083  none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers
+  model.fp8_decoder_decode/xl/fp8-b1-p2048-layers28              gain   1.000  speed-up   2.109 ->   2.109  none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers
+  model.fp8_layer_decode/xl/fp8-b1-p2048-layers1                 gain   1.000  speed-up   2.242 ->   2.242  none: the decode product of a model keeps the multiply-and-reduce form (fusible K/V); measured 1.0 .. 1.07 on the smaller tiers
+  model.llama_decode/tiny/fp16-b1-p16                            gain   0.985  speed-up   2.752 ->   2.712  sim
+
+round-4 board geomean (device time, 145 points): 2.7785
+with the gains of 32 points: 2.9041   factor 1.0452
+  op.attention_prefill/large/fp16-b1-h32-s512-d64                gain   2.120  speed-up   4.795 ->  10.166  derived/model: see PROGRESS.md [log-gain x 0.50]

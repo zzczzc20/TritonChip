@@ -1,0 +1,5 @@
+{"key": "op.attention_prefill/small/fp16-b1-h4-kv2-s512-d128-repeatkv", "status": "pass", "launches": 18, "device_cycles": 9311889, "max_rel_err": 0.0005252905532243816, "process_wall_s": 80.79, "model_launch_host_s": 23.735784}
+{"key": "op.attention_decode/small/fp16-b1-h8-kv4-l2048-d128-repeatkv", "status": "pass", "launches": 5, "device_cycles": 6822495, "max_rel_err": 0.00019372999668121338, "process_wall_s": 17.11, "model_launch_host_s": 6.672851}
+DONE 2 / 2
+RUN_EXIT=0
+2 points -> /home/zhongchun/r42/sdpa_out/col/xlgqa_sdpa_fin2.json

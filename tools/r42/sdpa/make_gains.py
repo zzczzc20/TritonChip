@@ -27,10 +27,12 @@ for l in open(a.attn_share):
         share[p] = float(l.split('%')[0].split()[-1]) / 100.0
 
 G = dict(
-    # attention-class gains of the shapes that only the TLM proxies reach (PROGRESS.md, evidence/r42/sdpa/tlm/): prefill proxies
-    # h2 s512 d64 6.14x, GQA h4 kv2 s512 d128 5.48x, h2 s256 d64 5.00x, divided by 1.35 (the model runs the attention_prefill
-    # family 1.35x too slow: DSE report); decode proxies h8 l2048 d64 1.95x, h4 l1024 d64 1.79x, GQA h8 kv4 l2048 d128 4.38x
-    prefill_large=6.14 / 1.35, prefill_xl=5.48 / 1.35 * 1.1, decode_large=1.95, decode_xl=3.5,
+    # attention-class gains of the shapes that only the TLM reaches (evidence/r42/sdpa/tlm/, dse_base configuration):
+    # real op.attention_prefill/large 271,318,644 -> 43,796,142 = 6.195x, divided by the model's slowness on that family
+    # (model / board of the head = 271.3 M / 196.8 M = 1.378); GQA prefill proxy h4 kv2 s512 d128 5.48x / 1.378, +10 % for the
+    # larger causal saving of s1024 / s2048 (8 / 16 blocks instead of 4); real op.attention_decode/large 14,797,386 -> 7,719,417
+    # = 1.917x; GQA decode proxy h8 kv4 l2048 d128 4.37x taken at 3.5 (a fifth off for the proxy's G and size).
+    prefill_large=6.195 / 1.378, prefill_xl=5.475 / 1.378 * 1.1, decode_large=1.917, decode_xl=3.5,
 )
 for kv in a.g:
     k, v = kv.split('=')

@@ -1,0 +1,9 @@
+# R42 round 6, worker sdpa: commands (S = lead scratchpad holding the credentialed helpers, not shown; thor = tmp232)
+# trees on thor: ~/r42/sdpa_base = git archive of R42 7a6b137b (no evidence); candidates ~/r42/sdpa_v3, sdpa_v5, sdpa_v6, sdpa_fin (b63e5b8c), sdpa_fin2 (afb41f7d); outputs ~/r42/sdpa_out
+# 0. board evidence (local, seconds): tar xzf evidence/r42/board/{ab-int4,xl-cand4}/records.tgz -C <dir>;
+#    python3 tools/r42/sdpa/board_split.py <formal.jsonl> ...   -> board_split_round4.txt ; tools/r42/sdpa/attn_share.py -> attention_share_round4.txt ; tools/r42/sdpa/template_rates.py -> template_rates_round4.txt
+# 1. compile-only dumps / audits (native board path): python tools/r42/int5/audit145.py run --source-root TREE --ids IDS --label L --out DIR --jobs 1 --torch-extensions-dir DIR_te [--set K=V]
+#    archbench.run --compile-only with TNCA_KERNEL_DUMP=1 TNCA_DUMP_DIR=... for the stand-in (CPU tensor) path; static kernel statistics: kstat.py (instruction lines of the .s per kernel)
+# 2. single-core RTL (profile core-vrf-sync-v5-x8-g2c4-dp, default knobs, CPU tensors): archbench.run --platform tnca --profile core-vrf-sync-v5-x8-g2c4-dp --point P --out F   (one point per process, nice 19, <= 2 processes)
+# 3. eager numerics: python tools/r42/sdpa/numeric_check.py ; python -m unittest tnca.test_attention_decomp_cpu   (PYTHONPATH=python:compiler/python:tools/asm)
+# 4. TLM: ~/r42/sdpa_out/sdpa_tlm.sh TREE CFG OUT IDS... (kfuse_speed_tlm_run.py with the nt worker's tnca-chip build, read only; cfg dse_base.cfg / l2.cfg of the nt worker); proxy points: PM=tools/r42/sdpa/proxy_points.py

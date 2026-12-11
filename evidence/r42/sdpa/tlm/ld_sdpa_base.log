@@ -1,0 +1,5 @@
+{"key": "model.llama_decode/small/fp16-b1-p128", "status": "pass", "launches": 84, "device_cycles": 1075390, "max_rel_err": 0.0004534125328063965, "process_wall_s": 71.46, "model_launch_host_s": 2.09892}
+{"key": "model.llama_decode/medium/fp16-b1-p256", "status": "pass", "launches": 84, "device_cycles": 1963602, "max_rel_err": 0.0006031990051269531, "process_wall_s": 60.06, "model_launch_host_s": 4.522825}
+DONE 2 / 2
+RUN_EXIT=0
+2 points -> /home/zhongchun/r42/sdpa_out/col/ld_sdpa_base.json

@@ -1,0 +1,12 @@
+{"key": "model.gpt2_block/small/fp16-d128-h4-b1-s64", "status": "pass", "launches": 9, "device_cycles": 515696, "max_rel_err": 0.000271834996531019, "process_wall_s": 50.32, "model_launch_host_s": 1.898699}
+{"key": "model.llama_prefill/small/fp16-b1-s64", "status": "pass", "launches": 74, "device_cycles": 1955454, "max_rel_err": 0.00040528178215026855, "process_wall_s": 84.71, "model_launch_host_s": 7.84514}
+{"key": "model.llama_decode/small/fp16-b1-p128", "status": "pass", "launches": 92, "device_cycles": 757891, "max_rel_err": 0.0003879070281982422, "process_wall_s": 27.9, "model_launch_host_s": 2.217644}
+{"key": "model.llama_decode/medium/fp16-b1-p256", "status": "pass", "launches": 92, "device_cycles": 1556191, "max_rel_err": 0.0006031990051269531, "process_wall_s": 32.71, "model_launch_host_s": 4.551867}
+{"key": "op.attention_decode/small/fp16-b1-h4-l256-d32", "status": "pass", "launches": 7, "device_cycles": 58206, "max_rel_err": 0.0002969503402709961, "process_wall_s": 12.88, "model_launch_host_s": 0.27765}
+{"key": "op.attention_prefill/small/fp16-b1-h4-s64-d32", "status": "pass", "launches": 3, "device_cycles": 75234, "max_rel_err": 0.00043023275760664995, "process_wall_s": 12.74, "model_launch_host_s": 0.319806}
+{"key": "op.attention_prefill/small/fp16-b1-h2-s512-d64", "status": "pass", "launches": 16, "device_cycles": 1746298, "max_rel_err": 0.00048810206445356827, "process_wall_s": 38.21, "model_launch_host_s": 7.143909}
+{"key": "op.attention_decode/small/fp16-b1-h8-l2048-d64", "status": "pass", "launches": 7, "device_cycles": 1027857, "max_rel_err": 8.536875247955322e-05, "process_wall_s": 17.46, "model_launch_host_s": 4.793219}
+{"key": "op.attention_decode/small/fp16-b1-h8-kv4-l2048-d128", "status": "pass", "launches": 7, "device_cycles": 800802, "max_rel_err": 0.00019372999668121338, "process_wall_s": 17.91, "model_launch_host_s": 4.63905}
+DONE 9 / 9
+RUN_EXIT=0
+9 points -> /home/zhongchun/r42/sdpa_out/col/l2_sdpa_fin2.json

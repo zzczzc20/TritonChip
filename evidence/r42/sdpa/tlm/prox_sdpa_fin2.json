@@ -1,0 +1,914 @@
+{
+ "binary": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+ "points": {
+  "op.attention_decode/small/fp16-b1-h4-l1024-d64": {
+   "bound": 131200.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 1023255,
+    "context_park_cycles": 20365,
+    "dependency_wait_cycles": 94509,
+    "dma_admission_wait_cycles": 2852439,
+    "dma_commands_issued": 8192,
+    "instructions": 424530,
+    "issue_queue_cycles": 1124130,
+    "lsu_wait_cycles": 278650,
+    "matrix_engine_busy_cycles": 701472,
+    "matrix_engine_commands": 4640,
+    "memory_port_service_cycles": 612974,
+    "mma_commands": 4096,
+    "pipeline_freeze_cycles": 309715
+   },
+   "demand": {
+    "fp_ops": 12288,
+    "macs": 524288,
+    "read_bytes": 1049088,
+    "sfu_ops": 4096,
+    "write_bytes": 512
+   },
+   "device_cycles": 529349,
+   "fallbacks": [],
+   "first_call_device_cycles": 541904,
+   "launches": 7,
+   "max_rel_err": 8.58306884765625e-05,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/prox_sdpa_fin2/runs/op.attention_decode__small__fp16-b1-h4-l1024-d64/model"
+   },
+   "model_retired": 424530,
+   "per_launch": [
+    {
+     "cycles": 378,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 5466,
+     "grid": [
+      15,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 216325,
+     "grid": [
+      64,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 8950,
+     "grid": [
+      4,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 59191,
+     "grid": [
+      120,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 238295,
+     "grid": [
+      4,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 744,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 8.68,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_decode/small/fp16-b1-h8-kv4-l2048-d128": {
+   "bound": 524800.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 3912564,
+    "context_park_cycles": 29145,
+    "dependency_wait_cycles": 196757,
+    "dma_admission_wait_cycles": 9913935,
+    "dma_commands_issued": 32768,
+    "instructions": 1047716,
+    "issue_queue_cycles": 2628295,
+    "lsu_wait_cycles": 604871,
+    "matrix_engine_busy_cycles": 2787392,
+    "matrix_engine_commands": 17472,
+    "memory_port_service_cycles": 2292304,
+    "mma_commands": 16384,
+    "pipeline_freeze_cycles": 679656
+   },
+   "demand": {
+    "fp_ops": 49152,
+    "macs": 4194304,
+    "read_bytes": 4196352,
+    "sfu_ops": 16384,
+    "write_bytes": 2048
+   },
+   "device_cycles": 1612093,
+   "fallbacks": [],
+   "first_call_device_cycles": 1625926,
+   "launches": 7,
+   "max_rel_err": 0.00019372999668121338,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/prox_sdpa_fin2/runs/op.attention_decode__small__fp16-b1-h8-kv4-l2048-d128/model"
+   },
+   "model_retired": 1047716,
+   "per_launch": [
+    {
+     "cycles": 1614,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 9393,
+     "grid": [
+      28,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 672776,
+     "grid": [
+      128,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 38240,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 116106,
+     "grid": [
+      112,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 771201,
+     "grid": [
+      8,
+      4,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 2763,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 11.65,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_decode/small/fp16-b1-h8-l2048-d64": {
+   "bound": 524544.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 4080742,
+    "context_park_cycles": 89000,
+    "dependency_wait_cycles": 427530,
+    "dma_admission_wait_cycles": 11130873,
+    "dma_commands_issued": 32768,
+    "instructions": 1649840,
+    "issue_queue_cycles": 4422749,
+    "lsu_wait_cycles": 1067571,
+    "matrix_engine_busy_cycles": 2804800,
+    "matrix_engine_commands": 18496,
+    "memory_port_service_cycles": 2440612,
+    "mma_commands": 16384,
+    "pipeline_freeze_cycles": 1219701
+   },
+   "demand": {
+    "fp_ops": 49152,
+    "macs": 2097152,
+    "read_bytes": 4195328,
+    "sfu_ops": 16384,
+    "write_bytes": 1024
+   },
+   "device_cycles": 1930124,
+   "fallbacks": [],
+   "first_call_device_cycles": 1944231,
+   "launches": 7,
+   "max_rel_err": 8.536875247955322e-05,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/prox_sdpa_fin2/runs/op.attention_decode__small__fp16-b1-h8-l2048-d64/model"
+   },
+   "model_retired": 1649840,
+   "per_launch": [
+    {
+     "cycles": 937,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 9332,
+     "grid": [
+      30,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 859179,
+     "grid": [
+      128,
+      8,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 34501,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 235861,
+     "grid": [
+      240,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 788914,
+     "grid": [
+      4,
+      8,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 1400,
+     "grid": [
+      8,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 11.47,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_prefill/small/fp16-b1-h2-s256-d64": {
+   "bound": 271392.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 1285816,
+    "context_park_cycles": 430590,
+    "dependency_wait_cycles": 892259,
+    "dma_admission_wait_cycles": 3576823,
+    "dma_commands_issued": 12288,
+    "instructions": 1117124,
+    "issue_queue_cycles": 2024538,
+    "lsu_wait_cycles": 300666,
+    "matrix_engine_busy_cycles": 1055744,
+    "matrix_engine_commands": 7168,
+    "memory_port_service_cycles": 955240,
+    "mma_commands": 6144,
+    "pipeline_freeze_cycles": 463570
+   },
+   "demand": {
+    "fp_ops": 197376,
+    "macs": 8421376,
+    "read_bytes": 196608,
+    "sfu_ops": 65792,
+    "write_bytes": 65536
+   },
+   "device_cycles": 875600,
+   "fallbacks": [],
+   "first_call_device_cycles": 887900,
+   "launches": 8,
+   "max_rel_err": 0.0003741103307234332,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/prox_sdpa_fin2/runs/op.attention_prefill__small__fp16-b1-h2-s256-d64/model"
+   },
+   "model_retired": 1117124,
+   "per_launch": [
+    {
+     "cycles": 107654,
+     "grid": [
+      64,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 214634,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 77255,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 89108,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 40689,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 127189,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 177880,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    },
+    {
+     "cycles": 41191,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 40.51,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_prefill/small/fp16-b1-h2-s512-d64": {
+   "bound": 1083456.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 4811605,
+    "context_park_cycles": 1277245,
+    "dependency_wait_cycles": 2649678,
+    "dma_admission_wait_cycles": 12474886,
+    "dma_commands_issued": 40960,
+    "instructions": 3225284,
+    "issue_queue_cycles": 5002587,
+    "lsu_wait_cycles": 791761,
+    "matrix_engine_busy_cycles": 3513344,
+    "matrix_engine_commands": 23552,
+    "memory_port_service_cycles": 3109480,
+    "mma_commands": 20480,
+    "pipeline_freeze_cycles": 1312519
+   },
+   "demand": {
+    "fp_ops": 787968,
+    "macs": 33619968,
+    "read_bytes": 393216,
+    "sfu_ops": 262656,
+    "write_bytes": 131072
+   },
+   "device_cycles": 2793062,
+   "fallbacks": [],
+   "first_call_device_cycles": 2804975,
+   "launches": 16,
+   "max_rel_err": 0.00048810206445356827,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/prox_sdpa_fin2/runs/op.attention_prefill__small__fp16-b1-h2-s512-d64/model"
+   },
+   "model_retired": 3225284,
+   "per_launch": [
+    {
+     "cycles": 108423,
+     "grid": [
+      64,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 215765,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 326110,
+     "grid": [
+      192,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 77329,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 90159,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 41136,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 433058,
+     "grid": [
+      256,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    },
+    {
+     "cycles": 127217,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_7",
+     "programs": 0
+    },
+    {
+     "cycles": 181893,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_8",
+     "programs": 0
+    },
+    {
+     "cycles": 41127,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 181091,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 284410,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_10",
+     "programs": 0
+    },
+    {
+     "cycles": 40723,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 233562,
+     "grid": [
+      256,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 369821,
+     "grid": [
+      32,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_12",
+     "programs": 0
+    },
+    {
+     "cycles": 41238,
+     "grid": [
+      64,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 28.04,
+   "status": "pass",
+   "timing": "serial-grid"
+  },
+  "op.attention_prefill/small/fp16-b1-h4-kv2-s512-d128": {
+   "bound": 4268160.0,
+   "counters_total": {
+    "barrier_sleep_cycles": 19410602,
+    "context_park_cycles": 2696435,
+    "dependency_wait_cycles": 5782509,
+    "dma_admission_wait_cycles": 47735970,
+    "dma_commands_issued": 163840,
+    "instructions": 8871108,
+    "issue_queue_cycles": 18468060,
+    "lsu_wait_cycles": 3536458,
+    "matrix_engine_busy_cycles": 13966336,
+    "matrix_engine_commands": 89088,
+    "memory_port_service_cycles": 11827304,
+    "mma_commands": 81920,
+    "pipeline_freeze_cycles": 4891248
+   },
+   "demand": {
+    "fp_ops": 1575936,
+    "macs": 134479872,
+    "read_bytes": 1048576,
+    "sfu_ops": 525312,
+    "write_bytes": 524288
+   },
+   "device_cycles": 9086215,
+   "fallbacks": [],
+   "first_call_device_cycles": 9099175,
+   "launches": 20,
+   "max_rel_err": 0.0005252905532243816,
+   "model_knobs": {
+    "TNCA_TLM_BINARY": "/home/zhongchun/r42/nt_out/tlm-build/tnca-chip",
+    "TNCA_TLM_CONFIG": "/home/zhongchun/r42/nt_out/cfg/dse_base.cfg",
+    "TNCA_TLM_MONITOR": "aggregate",
+    "TNCA_TLM_OUT": "/home/zhongchun/r42/sdpa_out/tlm/prox_sdpa_fin2/runs/op.attention_prefill__small__fp16-b1-h4-kv2-s512-d128/model"
+   },
+   "model_retired": 8871108,
+   "per_launch": [
+    {
+     "cycles": 57538,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_0",
+     "programs": 0
+    },
+    {
+     "cycles": 332321,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_1",
+     "programs": 0
+    },
+    {
+     "cycles": 60899,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_2",
+     "programs": 0
+    },
+    {
+     "cycles": 670103,
+     "grid": [
+      256,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_3",
+     "programs": 0
+    },
+    {
+     "cycles": 61326,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_4",
+     "programs": 0
+    },
+    {
+     "cycles": 60813,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_5",
+     "programs": 0
+    },
+    {
+     "cycles": 1009053,
+     "grid": [
+      384,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_6",
+     "programs": 0
+    },
+    {
+     "cycles": 153646,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_7",
+     "programs": 0
+    },
+    {
+     "cycles": 361148,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_8",
+     "programs": 0
+    },
+    {
+     "cycles": 150886,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 1355115,
+     "grid": [
+      512,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_10",
+     "programs": 0
+    },
+    {
+     "cycles": 252639,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_11",
+     "programs": 0
+    },
+    {
+     "cycles": 757189,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_12",
+     "programs": 0
+    },
+    {
+     "cycles": 151605,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 359932,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_13",
+     "programs": 0
+    },
+    {
+     "cycles": 1094949,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_14",
+     "programs": 0
+    },
+    {
+     "cycles": 150227,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    },
+    {
+     "cycles": 464046,
+     "grid": [
+      512,
+      1,
+      1
+     ],
+     "kernel": "triton_red_fused__scaled_dot_product_flash_attention_for_cpu_15",
+     "programs": 0
+    },
+    {
+     "cycles": 1432739,
+     "grid": [
+      128,
+      2,
+      1
+     ],
+     "kernel": "triton_tem_fused__scaled_dot_product_flash_attention_for_cpu_16",
+     "programs": 0
+    },
+    {
+     "cycles": 150041,
+     "grid": [
+      128,
+      1,
+      1
+     ],
+     "kernel": "triton_poi_fused__scaled_dot_product_flash_attention_for_cpu_9",
+     "programs": 0
+    }
+   ],
+   "problems": [],
+   "process_wall_s": 46.59,
+   "status": "pass",
+   "timing": "serial-grid"
+  }
+ },
+ "source": "/home/zhongchun/r42/sdpa_out/tlm/prox_sdpa_fin2"
+}

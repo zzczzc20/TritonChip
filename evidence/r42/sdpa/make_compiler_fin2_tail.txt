@@ -1,0 +1,8 @@
+PASS: all generated ISA files match the schema
+  up to date: doc/support_matrix.md
+PASS: target descriptions match the RTL parameters
+checked 220 shared constants against /home/zhongchun/r42/sdpa_fin2/rtl/common/tnca_defs.vh
+PASS: the RTL defines, the assembler tables, the DSLX and the float oracle agree
+  compiler-unit          PASS   211 tests, 67 skipped
+  compiler-ir            SKIP   tnca-opt not found at /home/zhongchun/r42/sdpa_fin2/compiler/build/tools/tnca-opt/tnca-opt
+EXIT 0

@@ -139,6 +139,54 @@ class DivisionStart(unittest.TestCase):
             del os.environ['TNCA_DIV_CLZ']
 
 
+class ImmediateOffsets(unittest.TestCase):
+    def imp(self):
+        return TTIRImporter(TargetInfo.default(), scratch_addr=0x3000, index_opt=True)
+
+    def test_constant_part_goes_into_the_immediate(self):
+        from tnca_cc.separable import Sep2D, Emitter
+        imp = self.imp()
+        em = Emitter(imp)
+        base = imp.b.special('arg_base')
+        sep = Sep2D([('one', None, 3, ()), ('row', None, 2, ()), ('col', None, 1, ())])
+        self.assertEqual(em.scalar(sep, 2, scale=2, split=True), (None, 3 * 2 + 2 * 2 * 2))
+        before = len(imp.b.region.ops)
+        at, imm = imp._sep_address_imm(em, base, sep, 2, 2)
+        self.assertIs(at, base)
+        self.assertEqual(imm, 14)
+        self.assertEqual(len(imp.b.region.ops), before)           # no add emitted
+
+    def test_runtime_part_stays_in_the_register(self):
+        from tnca_cc.separable import Sep2D, Emitter
+        imp = self.imp()
+        em = Emitter(imp)
+        base = imp.b.special('arg_base')
+        stride = imp.b.special('arg_base')
+        sep = Sep2D([('one', None, 1, (stride,)), ('col', None, 1, ())])
+        at, imm = imp._sep_address_imm(em, base, sep, 0, 2)
+        self.assertEqual(imm, 0)
+        kinds_ = [o.kind for o in imp.b.region.ops]
+        self.assertEqual((kinds_.count('sbini'), kinds_.count('sbin')), (1, 1))   # stride * 2 and base + that
+
+    def test_off_knob_and_out_of_range(self):
+        from tnca_cc.separable import Sep2D, Emitter
+        imp = self.imp()
+        em = Emitter(imp)
+        base = imp.b.special('arg_base')
+        far = Sep2D([('one', None, 40000, ()), ('col', None, 1, ())])
+        at, imm = imp._sep_address_imm(em, base, far, 0, 1)
+        self.assertEqual(imm, 0)
+        self.assertIsNot(at, base)
+        os.environ['TNCA_SEP_IMM'] = '0'
+        try:
+            near = Sep2D([('one', None, 4, ()), ('col', None, 1, ())])
+            at, imm = imp._sep_address_imm(em, base, near, 0, 1)
+            self.assertEqual(imm, 0)
+            self.assertIsNot(at, base)
+        finally:
+            del os.environ['TNCA_SEP_IMM']
+
+
 class ArgumentDivisibility(unittest.TestCase):
     TEXT = ('module {\n  tt.func public @k(%A: !tt.ptr<f16>, %C: !tt.ptr<f16> {tt.divisibility = 16 : i32}, '
             '%M: i32 {tt.divisibility = 16 : i32}, %N: i32, %K: i32 {tt.divisibility = 16 : i32}) '

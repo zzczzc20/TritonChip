@@ -3226,6 +3226,19 @@ class TTIRImporter:
             return base if off == 0 else self.b.sbini('add', base, off)
         return self.b.sbin('add', base, off)
 
+    def _sep_address_imm(self, em, base, sep, r, esize):
+        """(register, immediate byte offset) of row r: the part of the address that is a compile-time constant (the
+        column chunk's offset, the row's `r * stride` when that is a number) goes into the load / store's `[Sa, #imm]`
+        instead of an `s.addi` per vector, so the chunks of one row share the register (R42 fp8b;
+        TNCA_SEP_IMM=0 restores the separate add)."""
+        if os.environ.get('TNCA_SEP_IMM', '1') == '0':
+            return self._sep_address(em, base, sep, r, esize), 0
+        total, const = em.scalar(sep, r, scale=esize, split=True)
+        if not 0 <= const <= 32767:
+            at = base if total is None else self.b.sbin('add', base, total)
+            return (at if not const else self.b.sbini('add', at, const)), 0
+        return (base if total is None else self.b.sbin('add', base, total)), const
+
     def _sep_load(self, op, name, elem, sep, shape):
         """A 2-D load through a separable index: per row, one scalar address,
         then a predicated vector load (contiguous lanes) or a gather."""
@@ -3247,10 +3260,12 @@ class TTIRImporter:
         loads[op.get_result(0).id()] = (name, elem, sep)
 
         def row(r):
+            if lanes is None:
+                at, imm = self._sep_address_imm(em, base, sep, r, esize)
+                mask = self._shape_mask(cols, get_mask(r))
+                return self.b.load(at, mask=mask, other=other, dtype=elem, size=size, offset=imm)
             at = self._sep_address(em, base, sep, r, esize)
             mask = self._shape_mask(cols, get_mask(r))
-            if lanes is None:
-                return self.b.load(at, mask=mask, other=other, dtype=elem, size=size)
             return self.b.gather(at, lanes, mask=mask, other=other, dtype=elem, size=size)
         if (self._equal_rows_enabled()
                 and not any(t[0] in ('row', 'rowvec') for t in sep.row_terms())
@@ -3278,11 +3293,13 @@ class TTIRImporter:
             v = get(r)
             if elem != tile.store:
                 v = self.b.vcvt(tile.store, elem, v)
-            at = self._sep_address(em, base, sep, r, esize)
-            mask = self._shape_mask(cols, get_mask(r))
             if lanes is None:
-                self.b.store(at, v, mask=mask, size=_SIZE_SUFFIX[esize])
+                at, imm = self._sep_address_imm(em, base, sep, r, esize)
+                mask = self._shape_mask(cols, get_mask(r))
+                self.b.store(at, v, mask=mask, size=_SIZE_SUFFIX[esize], offset=imm)
             else:
+                at = self._sep_address(em, base, sep, r, esize)
+                mask = self._shape_mask(cols, get_mask(r))
                 self.b.scatter(at, lanes, v, mask=mask, size=_SIZE_SUFFIX[esize])
 
     # ---- the swapped FP8 dot (extended lowering) ---------------------------

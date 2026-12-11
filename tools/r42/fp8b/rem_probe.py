@@ -157,9 +157,19 @@ def main():
 
         if args.only in ('', 'trap'):
             for base, N in ((-32, 64), (0, 0), (0x7ffffff0, 64), (-16, 16)):
-                ev, got = launch(mw, dict(base=base, N=N), grid=1)
-                print(f"trap base={base} N={N}: state={ev.state} {getattr(ev, 'fault', None) or getattr(ev, 'error', None) or ''}")
-                bad += ev.state not in ('FAILED', 'FAULT', 'failed', 'fault')
+                s.upload(o, struct.pack('<256I', *([0xdeadbeef] * 256)))
+                ev = s.submit(mw, dict(O=o, base=base, N=N), grid=(1, 1, 1))
+                try:
+                    s.wait(ev)
+                except Exception as e:                      # noqa: BLE001  a fault is reported by wait() or by the state
+                    print('   wait raised', type(e).__name__, str(e)[:120])
+                print(f"trap base={base} N={N}: state={ev.state} {str(getattr(ev, 'error', None) or '')[:160]}")
+                bad += ev.state != 'FAILED'
+            # the session is still usable and a valid launch still works
+            ev, got = launch(mw, dict(base=16, N=48), grid=1)
+            ok = got[:64] == [(16 + i) % 48 for i in range(64)]
+            bad += not ok
+            print('after the faults: a valid launch', 'ok' if ok else 'FAILED')
     print('ok' if not bad else f'FAILED {bad}')
     return 1 if bad else 0
 

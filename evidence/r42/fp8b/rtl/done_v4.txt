@@ -1,0 +1,3 @@
+op.fp8_linear/xl/fp8-m16-k256-n128 rc=0
+0 (16, 128) torch.float16 2911ce454f13daf00320a9ba6706d5d73ec6bb80282160f741e6a66463087819
+op.fp8_linear/xl/fp8-m16-k256-n128 pass cycles 24265 err 0.0 

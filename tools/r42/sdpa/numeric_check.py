@@ -24,6 +24,11 @@ cases = [
     dict(b=1, h=2, l=16, s=16, e=16, causal=False, mask='bool'),
     dict(b=1, h=2, l=16, s=16, e=16, causal=False, mask='float'),
     dict(b=1, h=2, l=16, s=16, e=16, causal=False, mask='bool_dead'),
+    dict(b=1, h=8, hk=2, l=1, s=40, e=32, causal=False),
+    dict(b=2, h=8, hk=2, l=24, s=24, e=32, causal=True),
+    dict(b=1, h=4, l=3, s=40, e=32, causal=False),
+    dict(b=1, h=4, l=40, s=40, e=32, causal=False, mask='float'),
+    dict(b=2, h=8, hk=2, l=40, s=40, e=32, causal=False, mask='float'),
 ]
 for c in cases:
     b, h, l, s, e = c['b'], c['h'], c['l'], c['s'], c['e']
@@ -35,6 +40,7 @@ for c in cases:
         mask[:, 0] = True
     elif c.get('mask') == 'float':
         mask = torch.randn(l, s, generator=g)
+        if c.get('hk', h) != h: mask = mask.expand(b, h, l, s)
     elif c.get('mask') == 'bool_dead':
         mask = torch.rand(l, s, generator=g) > 0.4
         mask[3, :] = False
@@ -50,5 +56,13 @@ for c in cases:
     worst = max(worst, err)
 q, k, v = (torch.randn(1, 2, 16, 16) for _ in range(3))
 r = mixed(q, k, v, 0.0, True)[0]; u = up(q, k, v, 0.0, True)[0]
+import os
+for (l, s_, chunk) in ((64, 64, 16), (96, 96, 32), (40, 40, 16), (130, 130, 32)):
+    q, k, v = rn(1, 4, l, 32), rn(1, 4, s_, 32), rn(1, 4, s_, 32)
+    os.environ['TNCA_SDPA_CAUSAL_CHUNK'] = '0'
+    a = mixed(q, k, v, 0.0, True)[0]
+    os.environ['TNCA_SDPA_CAUSAL_CHUNK'] = str(chunk)
+    b = mixed(q, k, v, 0.0, True)[0]
+    print('chunk', chunk, 'L', l, 'bit-identical to unchunked:', torch.equal(a, b))
 print('fp32 passes to upstream: identical', torch.equal(r, u))
 print('worst', worst)

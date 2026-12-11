@@ -360,6 +360,14 @@ def _decompose_cpu_attention():
     op = torch.ops.aten._scaled_dot_product_flash_attention_for_cpu.default
     if op not in decompositions and op in decomposition_table:
         decompositions[op] = decomposition_table[op]
+    from . import attention_decomp
+    upstream = decomposition_table.get(op)
+    if upstream is not None and attention_decomp.mixed_precision_wanted():
+        current = decompositions.get(op)
+        if not getattr(current, attention_decomp._MARK, False):
+            decompositions[op] = attention_decomp.make(upstream)
+    elif upstream is not None and getattr(decompositions.get(op), attention_decomp._MARK, False):
+        decompositions[op] = upstream
 
 
 def _choices_class():

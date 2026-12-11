@@ -1,0 +1,3 @@
+| point | base status | merged status | base max_rel_err | merged max_rel_err | tol | base cycles | merged cycles | base/merged | flag |
+|---|---|---|---|---|---|---|---|---|---|
+| model.mlp/tiny/fp16-t16-d64 | pass | pass | 0.0004260301140295764 | 0.0004260301140295764 | 0.05 | 60196 | 60219 | 0.9996 |  |

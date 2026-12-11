@@ -1,0 +1,6 @@
+phase A: 1240 instructions; s.add 165, v.movi 134, v.ld.h 128, vf.cvt.f16.f32 128, vf.abs 128, s.addi 122, vf.max.ieee 113, v.extract 45, v.splat 32, v.insert 32
+phase B/M: 3664 instructions; s.add 280, s.addi 258, vf.fms 256, v.extract 253, v.movi 221, v.splat 190, v.st.b 159, s.mov 155, v.ld.h 128, vf.cvt.f16.f32 128
+phase C: 842 instructions; a.vread 256, vf.mul 256, vf.add 128, a.vwrite 128, s.movz 31, v.splat 16, v.extract 15, s.addi 6, s.mov 4, s.add 1
+loop for_26: 5746 instructions; s.add 446, s.addi 386, vf.mul 385, v.movi 355, v.extract 313, vf.fms 260, v.ld.h 256, vf.cvt.f16.f32 256, a.vread 256, v.splat 238, s.mov 164, v.st.b 160, s.movz 154, vf.neg 130, vf.cmp.o 130, v.sel 130
+trip 0: 11941 cycles; A 2940, B/M 7663, C 1338; stall cycles by mnemonic: mb.wait 1005, v.ld.h 620, vf.fms 522, vf.abs 492, vf.cvt.f16.f32 454, vf.max.ieee 381, a.vread 339, v.ori 323
+trip 1: 11941 cycles; A 2940, B/M 7663, C 1338; stall cycles by mnemonic: mb.wait 1005, v.ld.h 620, vf.fms 522, vf.abs 492, vf.cvt.f16.f32 454, vf.max.ieee 381, a.vread 339, v.ori 323

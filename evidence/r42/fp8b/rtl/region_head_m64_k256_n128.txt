@@ -1,0 +1,22 @@
+program: 148646 cycles from first to last issue, 75215 issues
+  start                             289 cycles     225 issues
+  sdiv_4                           2800 cycles    2304 issues
+  after_sdiv_done_3                 100 cycles      96 issues
+  sdiv_6                           2800 cycles    2304 issues
+  after_sdiv_done_5                  64 cycles      64 issues
+  sdiv_8                              0 cycles       0 issues
+  after_sdiv_done_7                  84 cycles      68 issues
+  sdiv_10                             0 cycles       0 issues
+  after_sdiv_done_9                 100 cycles      76 issues
+  idiv_11                          4140 cycles    2724 issues
+  idiv_12                          4140 cycles    2612 issues
+  idiv_13                          4404 cycles    2484 issues
+  idiv_14                          4264 cycles    2612 issues
+  idiv_15                          4276 cycles    2484 issues
+  idiv_16                          4268 cycles    2612 issues
+  idiv_17                          4016 cycles    2484 issues
+  idiv_18                          4260 cycles    2612 issues
+  idiv_19                          5176 cycles    2824 issues
+  KLOOP                           95576 cycles   40280 issues
+  epilogue:endfor_29               7889 cycles    6349 issues
+before K loop (incl. its division loops): 45181 cycles; K loop 95576; after: 7889

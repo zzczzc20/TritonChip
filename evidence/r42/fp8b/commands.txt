@@ -1,0 +1,16 @@
+# R42 round 6, worker fp8b: commands in the order they were run. Host: thor tmp232 only (nice -n 19, at most 2 processes of mine); local host for edits only.
+# Trees on thor: ~/r42/fp8b (mirror of branch R42-fp8b, r42_sync_thor), ~/r42/fp8b_base (R42 7a6b137b unchanged, copy of the first sync), outputs ~/r42/fp8b_out (not in the repository; numbers used are copied to evidence/r42/fp8b/).
+# 1. probed device bench:        bash tools/r42/fp8sw/mkprobe.sh ~/r42/fp8b_base ~/r42/fp8b_out/probe
+# 2. one proxy, one tree, with the per-issue probe (private compile caches, digest, kernel dump):
+#       bash tools/r42/fp8b/rtl_run.sh TREE TAG op.fp8_linear/xl/fp8-m16-k256-n128 [KEY=VAL ...]   -> ~/r42/fp8b_out/TAG/{record.jsonl,probe.iprobe,kernel.s,done.txt}
+#    head: bash tools/r42/fp8/rtl_point.sh with TNCA_DEVICE=probe (run_head.sh); experiments: TNCA_X8_STATIC_AFFINE=1 on a hacked tree (static1), final trees v4 ...
+# 3. cycles per code region:      python3 tools/r42/fp8b/region_cost.py KERNEL.s PROBE.iprobe     (census: tools/r42/fp8/census.py KERNEL.s PROBE --loop LABEL; stalls: tools/r42/fp8/stall_profile.py)
+# 4. compile-only dump:           bash tools/r42/fp8/dump_point.sh ~/r42/fp8b ~/r42/fp8b_out/TAG op.fp8_linear/xl/fp8-m16-k256-n128   (check .json "failed" and the .s: a compile that falls down the ladder takes minutes)
+# 5. division / remainder values on the RTL (AOT path, dynamic arguments): python tools/r42/fp8b/rem_probe.py [--only div|rem|trap]    (output rem_full.out)
+# 6. unit tests: make compiler PYTHON=$HOME/tc_env/torchenv/bin/python  (from ~/r42/fp8b; log make_compiler.log);  python -m unittest compiler.test.test_fp8b_round6
+# 7. gates on the frozen tree (commit 73b50e64, ~/r42/fp8b_cand2 on thor; the unchanged head is ~/r42/fp8b_base):
+#    TLM (l2.cfg copied from worker nt via ~/r42/fp8_out/cfg, binary ~/r42/fp8_out/tlm-bin/tnca-chip): JOBS=1 bash tools/r42/fp8b/tlm_run.sh fp8b_base|fp8b_cand2 ~/r42/fp8b_out/cfg/l2.cfg base_l2|new_l2 op.fp8_linear/xl/fp8-m{16,1}-k{512,1024}-n1536
+#    estimate: python3 tools/r42/fp8b/dse_estimate_fp8b.py --board <round-4 records.tgz ...> --base ~/r42/fp8b_out/col/base_l2.json --new ~/r42/fp8b_out/col/new_l2.json
+#    compile audit (static): python tools/r42/int5/audit145.py run --source-root TREE --ids IDS --label L --out DIR --jobs 1 --resume --torch-extensions-dir DIR_torch_ext   (FP8 points first, then tiny + small tier of both trees); compare: audit145.py compare
+#    tiny-tier sweep on the single-core RTL (the 22 points of the int5 list E, two small tier points and two extra FP8 proxies m16-k128-n640, m17-k128-n128):  bash tools/r42/int5/sim_points.sh TREE OUTDIR tiny_E.txt PROXYTREE ; python3 tools/r42/int5/sim_cmp.py DIR_base DIR_new
+#    exploratory TLM of the swapped FP8 dot (no transposed transfers): experimental tree = frozen tree + `and os.environ.get('TNCA_X8_DOT', '1') != '0'` on the `_x8_dot` call, TENV=TNCA_X8_DOT=0

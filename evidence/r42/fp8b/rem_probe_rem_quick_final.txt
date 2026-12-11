@@ -1,0 +1,8 @@
+-- compiling wrap(divisible)
+-- compiling wrap(general)
+udiv: artifact 7468 bytes
+sdiv: artifact 9496 bytes
+wrap(divisible): artifact 11470 bytes
+wrap(general): artifact 9336 bytes
+rem done
+ok

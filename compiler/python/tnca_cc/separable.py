@@ -114,10 +114,12 @@ class Emitter:
             self._cache[key] = v
         return v
 
-    def scalar(self, sep, r, *, scale=1):
+    def scalar(self, sep, r, *, scale=1, split=False):
         """S(r) * scale, in elements times `scale` (bytes when scale is the
         element size): an int when every term is a compile-time constant,
-        else a scalar Value."""
+        else a scalar Value. With `split`: (the runtime part as a scalar Value
+        or None, the constant part as an int), not yet added -- an access folds
+        the constant into its immediate offset."""
         b = self.b
         const = 0
         total = None
@@ -163,6 +165,8 @@ class Emitter:
                     total_ones = b.sbin('add', total_ones, f)
                 self._cache[key] = total_ones
             add(total_ones)
+        if split:
+            return total, const
         if total is None:
             return const
         return total if not const else b.sbini('add', total, const)

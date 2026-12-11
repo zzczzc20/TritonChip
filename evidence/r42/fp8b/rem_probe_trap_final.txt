@@ -1,0 +1,24 @@
+-- compiling wrap(divisible)
+-- compiling wrap(general)
+udiv: artifact 7468 bytes
+sdiv: artifact 9496 bytes
+wrap(divisible): artifact 11470 bytes
+wrap(general): artifact 9336 bytes
+trap base=-32 N=64: state=FAILED [KERNEL_FAULT] kernel trapped: code 0x40 at pc 0xf48
+  pc: 3912
+  program: 0
+  trap: 64
+trap base=0 N=0: state=FAILED [KERNEL_FAULT] kernel trapped: code 0x40 at pc 0xf48
+  pc: 3912
+  program: 0
+  trap: 64
+trap base=2147483632 N=64: state=FAILED [KERNEL_FAULT] kernel trapped: code 0x40 at pc 0x1230
+  pc: 4656
+  program: 0
+  trap: 64
+trap base=-16 N=16: state=FAILED [KERNEL_FAULT] kernel trapped: code 0x40 at pc 0xf48
+  pc: 3912
+  program: 0
+  trap: 64
+after the faults: a valid launch ok
+ok

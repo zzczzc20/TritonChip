@@ -237,6 +237,13 @@ class TTIRImporter:
         self._nonneg = set()
         self._multiple = {}
         self._ge0 = {}
+        # `(u + arange) % N` with a run-time N (tt.divisibility): the scalar remainders of the register chunks
+        # of one (u, N) -- (u id, N id) -> {chunk start: scalar} -- and what the lowering proved of the
+        # vector it made (id(vector value) -> (group, lane, scalar start row)); see _contiguous_rem_dynamic.
+        self._rem_cache = {}
+        self._contig_info = {}
+        self._contig_rows = {}
+        self._x8_possible = False
         self._offsets = {}  # TTIR value id -> our offset Value (elements)
         self._bodies = {}   # region id -> the operations inside that region
         self._args = {}         # arg index -> (name, our Value)
@@ -652,7 +659,7 @@ class TTIRImporter:
             self._v[before_block.get_argument(i).id()] = val
         start, end = self._control_label('while'), self._control_label('endwhile')
         saved = {n: dict(getattr(self, n)) for n in
-                 ('_scalar_cache', '_fconst_cache', '_byte_offsets')}
+                 ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_rem_cache', '_contig_rows')}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
         self.b.label(start)
@@ -735,7 +742,7 @@ class TTIRImporter:
                 return False
             results.append(self.b.sbini('add', self.b.const(0), 0) if shape is None
                            else self.b.vmovi(0, dtype='i32'))
-        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
         saved = {name: dict(getattr(self, name)) for name in caches}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
@@ -793,7 +800,7 @@ class TTIRImporter:
         if op.get_num_results() == 0:
             if else_ops and any(o.get_name() != 'scf.yield' for o in else_ops):
                 raise Unsupported('scf.if with an else region and no results')
-            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
             saved = {n: dict(getattr(self, n)) for n in caches if hasattr(self, n)}
             saved_single = (self._scratch, self._lane0_mask)
             pending_values = {k for k in self._pending_const if k in self._v}
@@ -1050,7 +1057,7 @@ class TTIRImporter:
         start, end = self._control_label('for'), self._control_label('endfor')
         # A loop may execute zero times. Constants cached inside its body
         # must not be reused afterwards as if they had run unconditionally.
-        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
         saved = {name: dict(getattr(self, name)) for name in caches}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
@@ -1839,6 +1846,15 @@ class TTIRImporter:
         # read it does not use would be a difference between the two modes
         # that shows up in the code rather than in what the code does.
         arg_base = self.b.special('arg_base') if self.dynamic_args else None
+        arg_div = self._argument_divisibility(fn, n)
+        if os.environ.get('TNCA_DEBUG_REM'):
+            print('argument divisibility:', arg_div, 'index_opt', self.index_opt)
+        try:
+            ftext = fn.str_nodebug()
+        except Exception:
+            ftext = ''
+        # An FP8 operand in the kernel: `_x8_dot` may want the chunk start rows of `(u + arange) % N`.
+        self._x8_possible = 'f8E4M3' in ftext or 'f8E5M2' in ftext
 
         for i in range(n):
             arg = fn.args(i)
@@ -1866,6 +1882,11 @@ class TTIRImporter:
             self._v[arg.id()] = v
             if not self.dynamic_args and ty.startswith('i'):
                 self._pending_const[arg.id()] = ('scalar', literal, ty)
+            if (self.index_opt and arg_div.get(i, 1) > 1 and ty.startswith('i')
+                    and os.environ.get('TNCA_ARG_DIVISIBILITY', '1') != '0'):
+                # The launcher only runs this binary with an argument that is a multiple of what the
+                # signature says (Triton's specialisation: `tt.divisibility`, a multiple of 16).
+                self._multiple[arg.id()] = arg_div[i]
             self._args[i] = (name, v)
             if _pointee(ty):
                 self._ptr_base[arg.id()] = (name, _pointee(ty))
@@ -1879,6 +1900,49 @@ class TTIRImporter:
                     byte_strides=[self.b.sload(v, offset=48 + 8*j, size='d')
                                   for j in range(len(block))],
                     block=block, elem=elem, address=v, host=True)
+
+    @staticmethod
+    def _argument_divisibility(fn, n):
+        """{argument index: d} for the arguments of `fn` whose signature carries `tt.divisibility = d`
+        (Triton's specialisation of an integer argument that is a multiple of 16); {} when the printed
+        signature cannot be matched to the n arguments."""
+        try:
+            text = fn.str_nodebug()
+        except Exception:
+            return {}
+        start = text.find('tt.func')
+        if start < 0:
+            return {}
+        at = text.find('(', text.find('@', start))
+        if at < 0:
+            return {}
+        depth, pieces, cur = 0, [], []
+        for ch in text[at:]:
+            if ch in '(<{[':
+                depth += 1
+                if depth == 1:
+                    continue
+            elif ch in ')>}]':
+                depth -= 1
+                if depth == 0:
+                    pieces.append(''.join(cur))
+                    break
+            elif ch == ',' and depth == 1:
+                pieces.append(''.join(cur))
+                cur = []
+                continue
+            cur.append(ch)
+        else:
+            return {}
+        pieces = [p for p in pieces if p.strip()]
+        if len(pieces) != n:
+            return {}
+        out = {}
+        for i, piece in enumerate(pieces):
+            m = re.search(r'tt\.divisibility\s*=\s*(\d+)', piece)
+            if m:
+                out[i] = int(m.group(1))
+        return out
 
     @staticmethod
     def _literal_argument(value, ty, sig, index, name):
@@ -2422,7 +2486,7 @@ class TTIRImporter:
                 return (self.b.vselect(aneg, self.b.vbin('sub', zero, result), result)
                         if signed else result)
             q, rem = self.b.vmovi(0), self.b.vmovi(0)
-            bit = self.b.const(31)
+            bit = self._restoring_start_vector(a, divisor, divisor_const, one)
             label = self._control_label('idiv')
             self.b.label(label)
             shift = self.b.splat(bit)
@@ -2453,6 +2517,42 @@ class TTIRImporter:
                 result = self.b.sbini('ashr', self.b.sbini('shl', result, 32), 32)
         self._v[op.get_result(0).id()] = result
 
+    def _restoring_start_scalar(self, ua, ub):
+        """The loop variable of a scalar restoring division, at its first bit.
+
+        The loop walks the dividend's bits from 31 down. Every bit above the
+        dividend's highest set one shifts a zero into the running remainder,
+        which stays below any nonzero divisor, so those iterations change
+        nothing: starting at `31 - clz(dividend)` gives the same quotient and
+        remainder in as many iterations as the dividend has bits (14 for an
+        index below 12416, not 32). A zero divisor keeps the full walk, so its
+        quotient (all ones, as before) is unchanged too. TNCA_DIV_CLZ=0 =
+        the old start.
+        """
+        b_ = self.b
+        if os.environ.get('TNCA_DIV_CLZ', '1') == '0':
+            return self._copy_value(b_.const(31))
+        zero = b_.scmp('eq', ub, b_.const(0))
+        top = b_.sbin('or', ua, b_.sbini('shl', zero, 31))
+        lz = b_.vextract(b_.vun('clz', b_.splat(top, dtype='i32'), dtype='i32'), 0)
+        return self._copy_value(b_.sbin('sub', b_.const(31), lz))
+
+    def _restoring_start_vector(self, a, divisor, divisor_const, one):
+        """The same start bit for the 16-lane restoring loop: the highest bit
+        set in any lane's dividend (a lane with a zero divisor counts as having
+        bit 31 set)."""
+        b_ = self.b
+        if os.environ.get('TNCA_DIV_CLZ', '1') == '0':
+            return b_.const(31)
+        if divisor_const is not None and divisor_const != 0:
+            top = a
+        else:
+            top31 = b_.vbin('shl', one, b_.vmovi(31), dtype='i32')
+            top = b_.vselect(b_.vcmp('eq', divisor, b_.vmovi(0)), top31, a)
+        union = b_.reduce('or', top, dtype='i32')
+        lz = b_.vextract(b_.vun('clz', b_.splat(union, dtype='i32'), dtype='i32'), 0)
+        return self._copy_value(b_.sbin('sub', b_.const(31), lz))
+
     def _contiguous_div(self, op, remainder, m):
         """`(u + arange(L)) % M` and `// M`, without a per-lane division.
 
@@ -2467,6 +2567,8 @@ class TTIRImporter:
         a = op.get_operand(0)
         kind, key = self._offsets.get(a.id(), (None, None))
         shape, elem = _parse_type(str(a.get_type()))
+        if kind == 'contiguous' and isinstance(shape, int) and m is None and remainder:
+            return self._contiguous_rem_dynamic(op, key, shape, elem)
         if kind != 'contiguous' or not isinstance(shape, int) or m is None or m <= 0:
             return False
         if key not in self._nonneg or self._multiple.get(key, 1) % shape or m % shape:
@@ -2487,6 +2589,95 @@ class TTIRImporter:
         else:
             self._offsets[rid] = ('uniform', rid)
             self._v[rid] = self.b.splat(sr, dtype=elem)
+        return True
+
+    # TRAP_USER code of a failed compiler-inserted assumption (doc/architecture_overview.md).
+    ASSUME_TRAP_CODE = 0xA5A15
+
+    def _contiguous_rem_dynamic(self, op, key, shape, elem):
+        """`(u + arange(L)) % N` for a run-time N that is a multiple of the lane count L.
+
+        With u a multiple of L and N a multiple of L (Triton says so for an argument: `tt.divisibility`, a
+        multiple of 16 = L), 0 <= u and 0 < N, the L lanes never cross a multiple of N: the remainder is
+        `u % N + arange`, still contiguous. The general lowering is a 32-step restoring loop of vector work
+        for every register chunk (9 loops, 11k cycles in the prologue of a Hub FP8 matmul program).
+        Here: ONE scalar remainder per (u, N) -- the chunks of one tensor are u + 16 c, so chunk c's
+        remainder is chunk c-1's plus 16, minus N when that reaches N (N >= 16 and both are multiples of 16,
+        so one subtraction is enough) -- and the vector is `splat + arange`.
+
+        What the TTIR does not say is the sign: a program id is never negative, but the swizzled indices
+        derived from it are only for a grid that matches the shape. The facts the result needs (0 <= u < 2^31
+        and 0 < N < 2^31) are checked once, in scalar registers, and a failure raises TRAP_USER
+        (ASSUME_TRAP_CODE) instead of reading with a negative index. TNCA_CONTIG_REM=0 = the lowering above.
+        """
+        b = self.b
+        vlen = self.target.vlen
+
+        def no(why):
+            if os.environ.get('TNCA_DEBUG_REM'):
+                print('divisible remainder refused:', why, 'key', key, 'uscalar', type(self._uscalar.get(key)).__name__,
+                      'multiples', {k: v for k, v in self._multiple.items()})
+            return False
+        if os.environ.get('TNCA_CONTIG_REM', '1') == '0' or elem != 'i32' or shape != vlen:
+            return no(f'type {elem} x {shape}')
+        if self._multiple.get(key, 1) % shape:
+            return no(f'dividend multiple {self._multiple.get(key, 1)}')
+        dkind, dkey = self._offsets.get(op.get_operand(1).id(), (None, None))
+        if dkind != 'uniform' or self._multiple.get(dkey, 1) % shape:
+            return no(f'divisor {dkind} multiple {self._multiple.get(dkey, 1)}')
+        s = self._uscalar.get(key)
+        if isinstance(s, tuple) and s[0] == 'plus' and isinstance(s[2], int):
+            base_key, start = s[1], s[2]
+        elif not isinstance(s, tuple):
+            base_key, start = key, 0
+        else:
+            return no('chunk start')
+        if start < 0 or start % shape or self._multiple.get(base_key, 1) % shape:
+            return no(f'start {start} or base multiple {self._multiple.get(base_key, 1)}')
+        group = (base_key, dkey)
+        # A flat dict, saved and restored by every region (a scalar made inside a loop body is not there after it).
+        cache = self._rem_cache
+        if (group, 'checked') not in cache:
+            base_u, n = self._key_scalar(base_key), self._key_scalar(dkey)
+            if base_u.kind != SCALAR or n.kind != SCALAR:
+                return False
+            bad = b.sbini('lshr', b.sbin('or', base_u, b.sbini('sub', n, 1)), 31)
+            ok = self._control_label('assume_ok')
+            b.branch_nz(b.scmp('eq', bad, b.const(0)), ok)
+            # The trap sits in a loop that is never taken twice: window reuse (window_lifetime) accepts a
+            # forward branch only around a loop, and this is the shape the fallback arm of `_x8_dot` has.
+            once = self._copy_value(b.const(0))
+            with b.loop(once, 1, self._control_label('assume_trap')):
+                b._emit('trap', [], [], code=self.ASSUME_TRAP_CODE)
+            b.label(ok)
+            cache[group, 'checked'] = (base_u, n)
+        base_u, n = cache[group, 'checked']
+
+        def remainder_at(st):
+            r = cache.get((group, st))
+            if r is None:
+                if st == 0:
+                    r = self._scalar_divide(base_u, n, False, True, None)
+                else:
+                    t = b.sbini('add', remainder_at(st - shape), shape)
+                    take = b.sbin('sub', b.const(0), b.scmp('geu', t, n))
+                    r = b.sbin('sub', t, b.sbin('and', n, take))
+                cache[group, st] = r
+            return r
+        sr = remainder_at(start)
+        rid = op.get_result(0).id()
+        vec = b.vbin('add', b.splat(sr, dtype=elem), b.arange(), dtype=elem)
+        # The result stays an opaque data vector for the consumers (no `_offsets` entry): what the general
+        # lowering made of it is what an address or a Sep2D built from it keeps being ('colvec'). `_x8_dot` is told
+        # what it is, below.
+        self._v[rid] = vec
+        lane = start // shape
+        if self._x8_possible and lane < vlen:
+            rows = self._contig_rows.get(group)
+            if rows is None:
+                rows = self._contig_rows[group] = b.vmovi(0)
+            b.vinsert(rows, lane, sr)
+            self._contig_info[id(vec)] = (group, lane, sr)
         return True
 
     def _scalar_udiv_const(self, n, d):
@@ -2535,7 +2726,7 @@ class TTIRImporter:
             b_._emit('assign', [], [uq, ua])
             b_.branch_nz(one, done)
             b_._emit('assign', [], [uq, b_.const(0)])
-            bit = self._copy_value(b_.const(31))
+            bit = self._restoring_start_scalar(ua, ub)
             loop = self._control_label('sdiv')
             b_.label(loop)
             digit = b_.sbini('and', b_.sbin('lshr', ua, bit), 1)
@@ -3035,6 +3226,19 @@ class TTIRImporter:
             return base if off == 0 else self.b.sbini('add', base, off)
         return self.b.sbin('add', base, off)
 
+    def _sep_address_imm(self, em, base, sep, r, esize):
+        """(register, immediate byte offset) of row r: the part of the address that is a compile-time constant (the
+        column chunk's offset, the row's `r * stride` when that is a number) goes into the load / store's `[Sa, #imm]`
+        instead of an `s.addi` per vector, so the chunks of one row share the register (R42 fp8b;
+        TNCA_SEP_IMM=0 restores the separate add)."""
+        if os.environ.get('TNCA_SEP_IMM', '1') == '0':
+            return self._sep_address(em, base, sep, r, esize), 0
+        total, const = em.scalar(sep, r, scale=esize, split=True)
+        if not 0 <= const <= 32767:
+            at = base if total is None else self.b.sbin('add', base, total)
+            return (at if not const else self.b.sbini('add', at, const)), 0
+        return (base if total is None else self.b.sbin('add', base, total)), const
+
     def _sep_load(self, op, name, elem, sep, shape):
         """A 2-D load through a separable index: per row, one scalar address,
         then a predicated vector load (contiguous lanes) or a gather."""
@@ -3056,10 +3260,12 @@ class TTIRImporter:
         loads[op.get_result(0).id()] = (name, elem, sep)
 
         def row(r):
+            if lanes is None:
+                at, imm = self._sep_address_imm(em, base, sep, r, esize)
+                mask = self._shape_mask(cols, get_mask(r))
+                return self.b.load(at, mask=mask, other=other, dtype=elem, size=size, offset=imm)
             at = self._sep_address(em, base, sep, r, esize)
             mask = self._shape_mask(cols, get_mask(r))
-            if lanes is None:
-                return self.b.load(at, mask=mask, other=other, dtype=elem, size=size)
             return self.b.gather(at, lanes, mask=mask, other=other, dtype=elem, size=size)
         if (self._equal_rows_enabled()
                 and not any(t[0] in ('row', 'rowvec') for t in sep.row_terms())
@@ -3087,11 +3293,13 @@ class TTIRImporter:
             v = get(r)
             if elem != tile.store:
                 v = self.b.vcvt(tile.store, elem, v)
-            at = self._sep_address(em, base, sep, r, esize)
-            mask = self._shape_mask(cols, get_mask(r))
             if lanes is None:
-                self.b.store(at, v, mask=mask, size=_SIZE_SUFFIX[esize])
+                at, imm = self._sep_address_imm(em, base, sep, r, esize)
+                mask = self._shape_mask(cols, get_mask(r))
+                self.b.store(at, v, mask=mask, size=_SIZE_SUFFIX[esize], offset=imm)
             else:
+                at = self._sep_address(em, base, sep, r, esize)
+                mask = self._shape_mask(cols, get_mask(r))
                 self.b.scatter(at, lanes, v, mask=mask, size=_SIZE_SUFFIX[esize])
 
     # ---- the swapped FP8 dot (extended lowering) ---------------------------
@@ -3390,9 +3598,20 @@ class TTIRImporter:
                 one = ('one', id(None), ())
                 if any(c for key, c in diff.items() if key != one) or diff.get(one, 0) != rc * vlen:
                     return self._swap_no(f'x8 rows {rc},{j}: {diff}')
-        lane_vecs = [em.lanes(seps[(0, j)][2]) for j in range(nchunks)]
-        if any(lv is None for lv in lane_vecs):
-            return False
+        import os as _os
+        # Chunks whose column vectors the lowering made as `splat(r) + arange` with r a scalar known here
+        # (_contiguous_rem_dynamic: u and N multiples of 16, checked once in the prologue) are contiguous by
+        # construction: the per-call check and the gather arm below are not emitted.
+        infos = [self._contig_info.get(id(v)) for v in cols]
+        static_affine = (self.index_opt and _os.environ.get('TNCA_X8_STATIC_AFFINE', '1') != '0'
+                         and all(i is not None and i[0] in self._contig_rows for i in infos)
+                         and len({i[0] for i in infos}) == 1)
+        if static_affine:
+            lane_vecs = None
+        else:
+            lane_vecs = [em.lanes(seps[(0, j)][2]) for j in range(nchunks)]
+            if any(lv is None for lv in lane_vecs):
+                return False
         self.b.comment(f"tl.dot {m}x{k} by {k}x{n} FP8, B as W's rows written transposed "
                        "by the engine (ISA sec 9E, tensor_transpose_8bit)")
         r00 = em.scalar(Sep2D(seps[(0, 0)][2].row_terms()), 0, scale=1)
@@ -3401,9 +3620,9 @@ class TTIRImporter:
             return base if off == 0 else (b.sbini('add', base, off) if isinstance(off, int)
                                           else b.sbin('add', base, off))
         scratch = self._scratch_base()
-        import os as _os
         lane_spill = None
-        if self.target.has('matrix_dp') and _os.environ.get('TNCA_X8_SPILL_LANES', '1') != '0':
+        if (not static_affine and self.target.has('matrix_dp')
+                and _os.environ.get('TNCA_X8_SPILL_LANES', '1') != '0'):
             # Fallback gather indices are only used in the slow arm. Keep
             # them in scratch while descriptor transfers and MMA overlap.
             lane_spill = []
@@ -3416,20 +3635,28 @@ class TTIRImporter:
         # c_j + lane (W rows c_j .. c_j+15, so one transfer at row c_j) --
         # false where `offs_bn % N` wraps inside the chunk. Lane j of `oks`
         # says so, lane j of `rows` is c_j.
-        oks, rows = b.vmovi(0), b.vmovi(0)
-        ramp = b.arange()
-        ok_lim = None if limit == 'all' else b.scmp('ge', limit, b.const(0))
-        for j, v in enumerate(cols):
-            c0 = b.vextract(v, 0)
-            d = b.vbin('sub', v, b.vbin('add', b.splat(c0, dtype='i32'), ramp, dtype='i32'), dtype='i32')
-            ok = b.sbin('and', b.scmp('eq', b.reduce('or', d, dtype='i32'), b.const(0)),
-                        b.scmp('ge', c0, b.const(0)))
-            if ok_lim is not None:
-                ok = b.sbin('and', ok, ok_lim)
-            b.vinsert(oks, j, ok)
-            b.vinsert(rows, j, c0)
+        if static_affine:
+            # `rows` was filled in the prologue, lane = chunk position of the tensor (never changes in the loop).
+            rows, row_lane = self._contig_rows[infos[0][0]], [i[1] for i in infos]
+            # A negative remaining K reads nothing (every row masked): an extent of 0 does the same.
+            extent = k if limit == 'all' else b.sbin('max', limit, b.const(0))
+        else:
+            oks, rows = b.vmovi(0), b.vmovi(0)
+            ramp = b.arange()
+            ok_lim = None if limit == 'all' else b.scmp('ge', limit, b.const(0))
+            for j, v in enumerate(cols):
+                c0 = b.vextract(v, 0)
+                d = b.vbin('sub', v, b.vbin('add', b.splat(c0, dtype='i32'), ramp, dtype='i32'), dtype='i32')
+                ok = b.sbin('and', b.scmp('eq', b.reduce('or', d, dtype='i32'), b.const(0)),
+                            b.scmp('ge', c0, b.const(0)))
+                if ok_lim is not None:
+                    ok = b.sbin('and', ok, ok_lim)
+                b.vinsert(oks, j, ok)
+                b.vinsert(rows, j, c0)
+            row_lane = list(range(nchunks))
+            extent = k if limit == 'all' else limit
         desc = self._build_descriptor(
-            base=at(r00), elem=ae, extents=[self._OPEN_EXTENT, k if limit == 'all' else limit],
+            base=at(r00), elem=ae, extents=[self._OPEN_EXTENT, extent],
             byte_strides=[stride, 1], block_shape=[vlen, step],
             what="W's rows for a transposed FP8 B", check=isinstance(stride, int))
         lookahead = 0 if _os.environ.get('TNCA_X8_PIPELINE', '1') == '0' else 1
@@ -3437,7 +3664,7 @@ class TTIRImporter:
         # tile while the next gather overwrites it. A slot is reused only
         # after its preceding transfer has been waited on.
         fill_count = 2 if lane_spill is not None and lookahead else 1
-        fill_offs = [self._take_scratch(step * vlen) for _ in range(fill_count)]
+        fill_offs = [self._take_scratch(step * vlen) for _ in range(fill_count)] if not static_affine else []
         fill_descs = [self._build_descriptor(
             base=b.sbini('add', scratch, off), elem=ae, extents=[step, vlen], byte_strides=[vlen, 1],
             block_shape=[step, vlen], what='the gathered fallback B tile') for off in fill_offs]
@@ -3452,6 +3679,12 @@ class TTIRImporter:
             chunk's rows are not affine, then both predicated transfers on one
             barrier. Returns the window and the token to wait on."""
             b_win = self._window_for(step, vlen, ae)
+            if static_affine:
+                bar = b.barrier(name=f"fill{len(self.kernel.barriers)}")
+                tok = b.barrier_arm(bar, arrivals=0, ops=1)
+                b.dma_load(b_win, desc.value, [b.vextract(rows, row_lane[j]), b.const(s0)], tok,
+                           dtype=ae, transpose=True)
+                return b_win, tok
             # Fallback, skipped when the rows are affine: B[kk, :] is one
             # byte gather of W's column kk into scratch, then a plain
             # tile transfer. Both transfers are issued, each predicated
@@ -3481,7 +3714,7 @@ class TTIRImporter:
             fast_p = b.vcmp('ne', b.splat(ok, dtype='i32'), b.vmovi(0))
             slow_p = b.vcmp('eq', b.splat(ok, dtype='i32'), b.vmovi(0))
             b.dma_load(b_win, fill_descs[slot].value, [b.const(0), b.const(0)], tok, dtype=ae, mask=slow_p)
-            b.dma_load(b_win, desc.value, [b.vextract(rows, j), b.const(s0)], tok,
+            b.dma_load(b_win, desc.value, [b.vextract(rows, row_lane[j]), b.const(s0)], tok,
                        dtype=ae, transpose=True, mask=fast_p)
             return b_win, tok
 
@@ -3554,6 +3787,8 @@ class TTIRImporter:
             def drain():
                 while outstanding:
                     b.barrier_wait(outstanding.pop(0))
+            # (A deeper prefetch -- TNCA_X8_PREFETCH=2 with a third B window -- measured 10 % slower in the single-core RTL:
+            # the transfer engine takes one command at a time and an issue stalls the core until it is free.)
             pending[0] = issue(*items[0], 0)
             emitters, finish = stage_a(items[0][0])
             for emit in emitters:
@@ -3975,7 +4210,7 @@ class TTIRImporter:
         caches (constants, shared index parts, a scratch pointer) is dropped
         on the way out, because code after the join cannot rely on a value
         that only one side defined."""
-        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
         saved = {name: dict(getattr(self, name)) for name in caches}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
@@ -4197,7 +4432,7 @@ class TTIRImporter:
         if desc is None:
             ops = self.b.region.ops
             mark = len(ops)
-            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
             saved = {c: getattr(self, c) for c in caches}
             saved_scratch = self._scratch
             for c in caches:

@@ -1,0 +1,6 @@
+python/tnca/inductor.py 60 NAME its decompose-K subgraph, which splits K into a batched GEMM plus a sum.
+python/tnca/inductor.py 376 NAME `tuned_mm` offers decompose-K (a K-split batched GEMM and a sum) when
+compiler/python/tnca_cc/frontend.py 354 NAME module.walk(lambda op: ops.append(op))
+compiler/python/tnca_cc/frontend.py 6199 NAME 'math.exp': 'exp', 'math.exp2': 'exp2',
+compiler/python/tnca_cc/frontend.py 6575 NAME 'math.fma', 'arith.cmpf', 'arith.maximumf', 'arith.minimumf',
+syntax/fstring problems: 0

@@ -1,0 +1,17 @@
+# R42 round 6 integration gate (worker int6). thor = tmp232, S = lead scratchpad (helpers hold the credentials, not shown).
+# Candidate = R42 a57ac541 (merge of fp8b + sdpa on the round-5 merged tree); base = C5 348da550 (the tree round 5 measures on the board).
+# `git diff 348da550 HEAD -- compiler python` = exactly the two levers; archbench/ spec/ rtl/ byte-identical to C5.
+# 0. trees: candidate = R42-int6 worktree mirrored with $S/r42_sync_thor to ~/r42/int6 (evidence/ is not synced);
+#    base = git archive 348da550 -- . ':!evidence' piped over ssh into ~/r42/int6_base (no copy on the local disk besides one 33 MB tar in the scratchpad)
+# 1. make compiler (candidate): tools/r42/int6/start_make_audit.sh -> make_compiler_cand_a57ac541.log.gz
+# 2. compile-only audit, 145 points, board native path (tools/r42/int5/audit145.py UNCHANGED; ids = evidence/r42/int6/ids145_ordered.txt = the int5 point_id + point_sha256 list ordered tiny -> xl):
+#    tools/r42/int6/start_audit.sh cand | base   (own torch extension dir and out dir per tree; one process each, nice 19)
+#    compare: python tools/r42/int5/audit145.py compare --control audit_base/report.json --candidate audit_cand/report.json --out audit_compare.json --table audit_table.md
+# 3. single-core RTL (sim), one process per point, private caches: tools/r42/int6/sim_worker.sh WORKER [WAITPID], queue ~/r42/int6_out/queue.txt (lines `ARM POINT` or `job NAME`, two workers w1 / w2 pop from it atomically with flock; the queue was re-ordered several times while the workers ran, the plan at the start is evidence/r42/int6/sim_queue_initial_plan.txt, what actually ran and when is sim/sim_done.log);
+#    the runner (tools/r42/fp8/run_with_proxies.py of the candidate: registers the FP8 proxies) is the same for both arms; device = the cached bench ~/.cache/tnca/devices/core-vrf-sync-v5-x8-g2c4-dp-582b6e8c52fe9aa3-4e581bdca2f2 (RTL byte-identical: both trees resolve to it)
+#    table: python3 tools/r42/int5/sim_cmp.py sim_base sim_cand
+# 4. jobs run through the same queue (tools/r42/int6/job_*.sh): make_rc (make compiler on COPIES of both trees, exit codes -> make_rc.txt), numeric_check (tools/r42/sdpa/numeric_check.py on the merged tree -> numeric_check_cand.txt),
+#    audit_compare (audit145.py compare + tools/r42/int6/audit_summary.py -> audit/audit_table.md, audit_points.md, audit_compare.txt), attn_numerics (tools/r42/int6/attn_numerics.py -> attn_numerics.txt / .json)
+# 5. reduced FP8 layer proxies: tools/r42/int6/fp8_layer_proxy.py (registered by tools/r42/int6/run_with_layer_proxies.py; the worker picks that runner for ids ending in -h128)
+# 6. tables: tools/r42/int6/sim_table.py sim_base sim_cand (sim/sim_table.md; the C5 arm is this gate's own run where one exists, else the recorded value of the earlier worker, labelled); sim/sim_records.tgz = the jsonl records of every run
+# 7. python 3.10 scan: python3 tools/r42/int5/py310scan.py python/tnca/attention_decomp.py python/tnca/inductor.py compiler/python/tnca_cc/frontend.py compiler/python/tnca_cc/separable.py -> py310scan.txt

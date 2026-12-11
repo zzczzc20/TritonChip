@@ -1,0 +1,68 @@
+19:26:08 w1 start job make_rc
+19:26:10 w1 done job make_rc rc=0 wall=2s
+19:26:10 w1 start job numeric_check
+19:26:14 w1 done job numeric_check rc=0 wall=4s
+19:26:14 w1 start job audit_compare
+19:30:48 w2 start cand op.attention_prefill/tiny/fp16-b1-h2-s16-d16
+19:30:55 w1 done job audit_compare rc=0 wall=281s
+19:30:55 w1 start base op.attention_prefill/tiny/fp16-b1-h2-s16-d16
+19:31:50 w2 done cand op.attention_prefill/tiny/fp16-b1-h2-s16-d16 rc=0 wall=62s
+19:31:50 w2 start cand op.attention_decode/tiny/fp16-b1-h2-l16-d16
+19:32:27 w2 done cand op.attention_decode/tiny/fp16-b1-h2-l16-d16 rc=0 wall=37s
+19:32:27 w2 start base op.attention_decode/tiny/fp16-b1-h2-l16-d16
+19:33:12 w2 done base op.attention_decode/tiny/fp16-b1-h2-l16-d16 rc=0 wall=45s
+19:33:12 w2 start cand op.fp8_linear/xl/fp8-m16-k256-n128
+19:33:34 w1 done base op.attention_prefill/tiny/fp16-b1-h2-s16-d16 rc=0 wall=159s
+19:33:34 w1 start base op.fp8_linear/xl/fp8-m16-k256-n128
+19:37:58 w2 done cand op.fp8_linear/xl/fp8-m16-k256-n128 rc=0 wall=286s
+19:37:58 w2 start cand op.fp8_linear/xl/fp8-m17-k128-n128
+19:40:06 w1 done base op.fp8_linear/xl/fp8-m16-k256-n128 rc=0 wall=392s
+19:40:06 w1 start base op.fp8_linear/xl/fp8-m17-k128-n128
+19:41:40 w2 done cand op.fp8_linear/xl/fp8-m17-k128-n128 rc=0 wall=222s
+19:41:40 w2 start cand model.gpt2_block/tiny/fp16-d64-h4-b1-s16
+19:46:30 w1 done base op.fp8_linear/xl/fp8-m17-k128-n128 rc=0 wall=384s
+19:46:30 w1 start job attn_numerics
+19:46:46 w1 done job attn_numerics rc=0 wall=16s
+19:46:46 w1 start cand model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128
+19:55:34 w2 done cand model.gpt2_block/tiny/fp16-d64-h4-b1-s16 rc=0 wall=834s
+19:55:34 w2 start base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128
+19:57:47 w2 done base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128 rc=1 wall=133s
+19:57:47 w2 start cand model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128
+20:10:07 w2 done cand model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128 rc=0 wall=740s
+20:10:07 w2 start base model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128
+20:18:28 w1 done cand model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-h128 rc=0 wall=1902s
+20:18:28 w1 start cand model.llama_decode/tiny/fp16-b1-p16
+20:30:03 w1 done cand model.llama_decode/tiny/fp16-b1-p16 rc=0 wall=695s
+20:30:03 w1 start cand model.llama_prefill/tiny/fp16-b1-s16
+20:34:22 w2 done base model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128 rc=0 wall=1455s
+20:34:22 w2 start cand op.attention_decode/small/fp16-b1-h4-l256-d32
+20:43:28 w2 done cand op.attention_decode/small/fp16-b1-h4-l256-d32 rc=0 wall=546s
+20:43:28 w2 start cand op.matmul/small/fp16-m64-k128-n128
+20:49:21 w2 done cand op.matmul/small/fp16-m64-k128-n128 rc=0 wall=353s
+20:49:21 w2 start cand op.layernorm/small/fp16-r64-d256
+20:51:03 w1 done cand model.llama_prefill/tiny/fp16-b1-s16 rc=0 wall=1260s
+20:51:03 w1 start cand op.rmsnorm/small/fp16-r64-d256
+20:56:19 w1 done cand op.rmsnorm/small/fp16-r64-d256 rc=0 wall=316s
+20:56:19 w1 start cand op.gemv/small/fp16-k256-n512
+20:58:01 w2 done cand op.layernorm/small/fp16-r64-d256 rc=0 wall=520s
+20:58:01 w2 start cand op.attention_prefill/small/fp16-b1-h4-s64-d32
+21:01:52 w1 done cand op.gemv/small/fp16-k256-n512 rc=0 wall=333s
+21:01:52 w1 start cand op.softmax/small/fp16-r64-c512
+21:16:18 w2 done cand op.attention_prefill/small/fp16-b1-h4-s64-d32 rc=0 wall=1097s
+21:16:18 w2 start cand op.linear/small/fp16-m64-k256-n256
+21:20:36 w1 done cand op.softmax/small/fp16-r64-c512 rc=0 wall=1124s
+21:20:36 w1 start cand model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128
+21:38:04 w2 done cand op.linear/small/fp16-m64-k256-n256 rc=0 wall=1306s
+21:38:04 w2 start base op.linear/small/fp16-m64-k256-n256
+21:56:03 w1 done cand model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128 rc=0 wall=2127s
+21:56:03 w1 start base op.matmul/small/fp16-m64-k128-n128
+22:00:49 w2 done base op.linear/small/fp16-m64-k256-n256 rc=0 wall=1365s
+22:00:49 w2 start base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128
+22:02:42 w1 done base op.matmul/small/fp16-m64-k128-n128 rc=0 wall=399s
+22:02:42 w1 start base model.llama_decode/tiny/fp16-b1-p16
+22:15:47 w1 done base model.llama_decode/tiny/fp16-b1-p16 rc=0 wall=785s
+22:15:47 w1 start base model.gpt2_block/tiny/fp16-d64-h4-b1-s16
+22:32:41 w1 done base model.gpt2_block/tiny/fp16-d64-h4-b1-s16 rc=0 wall=1014s
+22:32:41 w1 queue empty
+22:52:40 w2 done base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128 rc=0 wall=3111s
+22:52:40 w2 queue empty

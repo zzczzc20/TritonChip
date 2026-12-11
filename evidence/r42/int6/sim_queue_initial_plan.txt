@@ -1,0 +1,17 @@
+base model.fp8_layer_decode/xl/fp8-b1-p16-layers1-h128
+cand model.llama_decode/tiny/fp16-b1-p16
+cand model.llama_prefill/tiny/fp16-b1-s16
+cand op.attention_decode/small/fp16-b1-h4-l256-d32
+cand op.matmul/small/fp16-m64-k128-n128
+cand op.layernorm/small/fp16-r64-d256
+cand op.rmsnorm/small/fp16-r64-d256
+cand op.gemv/small/fp16-k256-n512
+cand op.attention_prefill/small/fp16-b1-h4-s64-d32
+cand op.softmax/small/fp16-r64-c512
+cand op.linear/small/fp16-m64-k256-n256
+cand model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128
+base model.fp8_layer_prefill/xl/fp8-b1-s16-layers1-nq4-kv2-h128
+base op.matmul/small/fp16-m64-k128-n128
+base model.llama_decode/tiny/fp16-b1-p16
+base model.gpt2_block/tiny/fp16-d64-h4-b1-s16
+base op.attention_decode/small/fp16-b1-h4-l256-d32

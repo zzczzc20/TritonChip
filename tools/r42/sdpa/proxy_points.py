@@ -54,22 +54,22 @@ def _decode(b, h, l, d, tier, hk=None):
          note='sdpa-worker proxy')
 
 
-for spec in ((1, 2, 256, 64), (1, 1, 512, 64), (1, 2, 384, 32)):
+for spec in ((1, 2, 256, 64), (1, 1, 512, 64), (1, 2, 384, 32), (1, 2, 512, 64)):
     try:
         _prefill(*spec, 'small')
     except Exception:
         pass
-for spec in ((1, 4, 2, 128, 32), (1, 4, 2, 256, 64)):     # b, h, kv, s, d
+for spec in ((1, 4, 2, 128, 32), (1, 4, 2, 256, 64), (1, 4, 2, 512, 128)):     # b, h, kv, s, d
     try:
         _prefill(spec[0], spec[1], spec[3], spec[4], 'small', hk=spec[2])
     except Exception:
         pass
-for spec in ((1, 4, 1024, 64), (1, 8, 512, 64), (1, 2, 256, 32)):
+for spec in ((1, 4, 1024, 64), (1, 8, 512, 64), (1, 2, 256, 32), (1, 8, 2048, 64)):
     try:
         _decode(*spec, 'small')
     except Exception:
         pass
-for spec in ((1, 8, 2, 256, 64), (1, 4, 2, 128, 32)):     # b, h, kv, l, d
+for spec in ((1, 8, 2, 256, 64), (1, 4, 2, 128, 32), (1, 8, 4, 2048, 128)):     # b, h, kv, l, d
     try:
         _decode(spec[0], spec[1], spec[3], spec[4], 'small', hk=spec[2])
     except Exception:

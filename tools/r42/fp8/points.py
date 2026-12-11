@@ -18,6 +18,16 @@ for _m, _n, _k in ((16, 128, 256), (16, 128, 512), (1, 128, 256), (1, 128, 512),
         pass
 
 
+# R42 round 6 (fp8b): shapes that exercise the grid arithmetic and the divisible remainder: several programs on both axes (swizzle,
+# `offs_am % M`, `offs_bn % N` with pid_n > 0), an M that is not a multiple of 16 (no tt.divisibility on M: the general remainder),
+# and a stripe loop (M >= 32 per program).
+for _m, _n, _k in ((40, 128, 256), (48, 384, 256), (100, 256, 128), (16, 640, 128), (17, 128, 128)):
+    try:
+        P._add(_m, _n, _k)
+    except Exception:
+        pass
+
+
 # fp8_act_quant proxies (the Hub kernel `_fp8_act_quant_kernel`, one program per 128-element block): small grids for the TLM / the simulator.
 import archbench.xl as X  # noqa: E402
 

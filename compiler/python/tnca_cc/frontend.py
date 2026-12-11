@@ -659,7 +659,7 @@ class TTIRImporter:
             self._v[before_block.get_argument(i).id()] = val
         start, end = self._control_label('while'), self._control_label('endwhile')
         saved = {n: dict(getattr(self, n)) for n in
-                 ('_scalar_cache', '_fconst_cache', '_byte_offsets')}
+                 ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_rem_cache', '_contig_rows')}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
         self.b.label(start)
@@ -742,7 +742,7 @@ class TTIRImporter:
                 return False
             results.append(self.b.sbini('add', self.b.const(0), 0) if shape is None
                            else self.b.vmovi(0, dtype='i32'))
-        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
         saved = {name: dict(getattr(self, name)) for name in caches}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
@@ -800,7 +800,7 @@ class TTIRImporter:
         if op.get_num_results() == 0:
             if else_ops and any(o.get_name() != 'scf.yield' for o in else_ops):
                 raise Unsupported('scf.if with an else region and no results')
-            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
             saved = {n: dict(getattr(self, n)) for n in caches if hasattr(self, n)}
             saved_single = (self._scratch, self._lane0_mask)
             pending_values = {k for k in self._pending_const if k in self._v}
@@ -1057,7 +1057,7 @@ class TTIRImporter:
         start, end = self._control_label('for'), self._control_label('endfor')
         # A loop may execute zero times. Constants cached inside its body
         # must not be reused afterwards as if they had run unconditionally.
-        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
         saved = {name: dict(getattr(self, name)) for name in caches}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
@@ -2635,8 +2635,9 @@ class TTIRImporter:
         if start < 0 or start % shape or self._multiple.get(base_key, 1) % shape:
             return no(f'start {start} or base multiple {self._multiple.get(base_key, 1)}')
         group = (base_key, dkey)
-        cache = self._rem_cache.setdefault(group, {})
-        if 'checked' not in cache:
+        # A flat dict, saved and restored by every region (a scalar made inside a loop body is not there after it).
+        cache = self._rem_cache
+        if (group, 'checked') not in cache:
             base_u, n = self._key_scalar(base_key), self._key_scalar(dkey)
             if base_u.kind != SCALAR or n.kind != SCALAR:
                 return False
@@ -2649,11 +2650,11 @@ class TTIRImporter:
             with b.loop(once, 1, self._control_label('assume_trap')):
                 b._emit('trap', [], [], code=self.ASSUME_TRAP_CODE)
             b.label(ok)
-            cache['checked'] = (base_u, n)
-        base_u, n = cache['checked']
+            cache[group, 'checked'] = (base_u, n)
+        base_u, n = cache[group, 'checked']
 
         def remainder_at(st):
-            r = cache.get(st)
+            r = cache.get((group, st))
             if r is None:
                 if st == 0:
                     r = self._scalar_divide(base_u, n, False, True, None)
@@ -2661,7 +2662,7 @@ class TTIRImporter:
                     t = b.sbini('add', remainder_at(st - shape), shape)
                     take = b.sbin('sub', b.const(0), b.scmp('geu', t, n))
                     r = b.sbin('sub', t, b.sbin('and', n, take))
-                cache[st] = r
+                cache[group, st] = r
             return r
         sr = remainder_at(start)
         rid = op.get_result(0).id()
@@ -3586,7 +3587,8 @@ class TTIRImporter:
         # construction: the per-call check and the gather arm below are not emitted.
         infos = [self._contig_info.get(id(v)) for v in cols]
         static_affine = (self.index_opt and _os.environ.get('TNCA_X8_STATIC_AFFINE', '1') != '0'
-                         and all(i is not None for i in infos) and len({i[0] for i in infos}) == 1)
+                         and all(i is not None and i[0] in self._contig_rows for i in infos)
+                         and len({i[0] for i in infos}) == 1)
         if static_affine:
             lane_vecs = None
         else:
@@ -3768,10 +3770,23 @@ class TTIRImporter:
             def drain():
                 while outstanding:
                     b.barrier_wait(outstanding.pop(0))
-            pending[0] = issue(*items[0], 0)
+            # How many B transfers are in flight ahead of the command being issued (R42 fp8b): one transfer used to be
+            # started only after the previous command's wait, so a command waited for its transfer's whole latency
+            # (issue-to-issue 175 cycles against 128 busy cycles of the matrix unit); `prefetch` of them are now.
+            # The window of each stays live until its command is awaited, so every step of depth costs eight vector
+            # registers; only for chunks without a fallback arm (that arm's scratch slots are two).
+            depth = max(1, int(_os.environ.get('TNCA_X8_PREFETCH', '1'))) if static_affine else 1
+            # The transfer engine takes one command at a time and an issue waits for it. With `early` the second
+            # transfer is started while the first K step is still being staged (the engine used to idle through the
+            # staging: the first command waited for the second one's whole latency).
+            early = static_affine and depth == 1 and _os.environ.get('TNCA_X8_EARLY_ISSUE', '0') != '0'
+            for i in range(min(depth, len(items))):
+                pending[i] = issue(*items[i], i % fill_count)
             emitters, finish = stage_a(items[0][0])
-            for emit in emitters:
+            for e_i, emit in enumerate(emitters):
                 emit()
+                if early and e_i == 2 and 1 not in pending and len(items) > 1:
+                    pending[1] = issue(*items[1], 1 % fill_count)
             a_tile = finish()
             ahead = None                     # (emitters, finish) of the next K step, being staged
             for idx, (s0, j) in enumerate(items):
@@ -3787,8 +3802,8 @@ class TTIRImporter:
                 outstanding.append(self._mma_issue(accs[j], a_tile, Tile('window', b_win, step, vlen, ae)))
                 if len(outstanding) > 1:
                     b.barrier_wait(outstanding.pop(0))   # the window of command idx-1 is free
-                if idx + 1 < len(items):
-                    pending[idx + 1] = issue(*items[idx + 1], (idx + 1) % fill_count)
+                if idx + depth < len(items) and idx + depth not in pending:
+                    pending[idx + depth] = issue(*items[idx + depth], (idx + depth) % fill_count)
                 if ahead is not None:
                     take = len(todo) if j == nchunks - 1 else -(-len(ahead[0]) // nchunks)
                     for emit in todo[:take]:
@@ -4189,7 +4204,7 @@ class TTIRImporter:
         caches (constants, shared index parts, a scratch pointer) is dropped
         on the way out, because code after the join cannot rely on a value
         that only one side defined."""
-        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+        caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
         saved = {name: dict(getattr(self, name)) for name in caches}
         saved_single = (self._scratch, self._lane0_mask)
         pending_values = {k for k in self._pending_const if k in self._v}
@@ -4411,7 +4426,7 @@ class TTIRImporter:
         if desc is None:
             ops = self.b.region.ops
             mark = len(ops)
-            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache')
+            caches = ('_scalar_cache', '_fconst_cache', '_byte_offsets', '_aff_cache', '_rem_cache', '_contig_rows')
             saved = {c: getattr(self, c) for c in caches}
             saved_scratch = self._scratch
             for c in caches:

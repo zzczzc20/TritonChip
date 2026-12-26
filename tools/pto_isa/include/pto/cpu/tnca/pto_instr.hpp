@@ -236,31 +236,31 @@ inline uint32_t f32_log(uint32_t x) {
     return f32_mul(tnca_sfu::log2(x), kLn2);
 }
 
-// Exact 16-lane tree reduction matching tnca_vector_ops::reduce order
+// Exact 16-lane chunk-folded tree reduction matching TNCA SIMD chunk fold + vf.reduce.add
 inline uint32_t tree_reduce_f32_add(const std::vector<uint32_t>& vals) {
     if (vals.empty()) return 0U;
-    // Match TNCA's 16-lane hardware reduction tree per chunk, then accumulate chunks
-    uint32_t total = 0U;
-    for (size_t base = 0; base < vals.size(); base += 16) {
-        std::array<uint32_t, 16> lane{};
-        unsigned mask = 0;
+    std::array<uint32_t, 16> lane{};
+    unsigned mask = 0;
+    for (size_t i = 0; i < 16 && i < vals.size(); ++i) {
+        lane[i] = vals[i];
+        mask |= (1U << i);
+    }
+    for (size_t base = 16; base < vals.size(); base += 16) {
         for (size_t i = 0; i < 16 && base + i < vals.size(); ++i) {
-            lane[i] = vals[base + i];
+            lane[i] = ((mask >> i) & 1U) ? f32_add(lane[i], vals[base + i]) : vals[base + i];
             mask |= (1U << i);
         }
-        // Binary tree matching tnca_vector_fpu.v: 8->4->2->1
-        uint32_t s8[8], s4[4], s2[2];
-        auto active = [&](unsigned bit) { return (mask >> bit) & 1U; };
-        for (int i = 0; i < 8; ++i) {
-            bool a = active(2 * i), b = active(2 * i + 1);
-            s8[i] = (a && b) ? f32_add(lane[2 * i], lane[2 * i + 1]) : (a ? lane[2 * i] : (b ? lane[2 * i + 1] : 0U));
-        }
-        for (int i = 0; i < 4; ++i) s4[i] = f32_add(s8[2 * i], s8[2 * i + 1]);
-        for (int i = 0; i < 2; ++i) s2[i] = f32_add(s4[2 * i], s4[2 * i + 1]);
-        uint32_t chunk = f32_add(s2[0], s2[1]);
-        total = (base == 0) ? chunk : f32_add(total, chunk);
     }
-    return total;
+    // Binary tree matching tnca_vector_fpu.v: 8->4->2->1
+    uint32_t s8[8], s4[4], s2[2];
+    auto active = [&](unsigned bit) { return (mask >> bit) & 1U; };
+    for (int i = 0; i < 8; ++i) {
+        bool a = active(2 * i), b = active(2 * i + 1);
+        s8[i] = (a && b) ? f32_add(lane[2 * i], lane[2 * i + 1]) : (a ? lane[2 * i] : (b ? lane[2 * i + 1] : 0U));
+    }
+    for (int i = 0; i < 4; ++i) s4[i] = f32_add(s8[2 * i], s8[2 * i + 1]);
+    for (int i = 0; i < 2; ++i) s2[i] = f32_add(s4[2 * i], s4[2 * i + 1]);
+    return f32_add(s2[0], s2[1]);
 }
 
 inline uint32_t tree_reduce_f32_minmax(const std::vector<uint32_t>& vals, bool is_max, unsigned mode = 0) {
@@ -901,6 +901,13 @@ inline void TADDPTR(PtrTile& dst, const PtrTile& ptr, const OffTile& off) {
             dst.at(r, c) = ptr.at(r, c) + static_cast<int64_t>(off.at(r, c));
 }
 
+template <typename PtrTile, typename OffTile>
+inline void TADDPTR(PtrTile& dst, typename PtrTile::DType base_ptr, const OffTile& off) {
+    for (int r = 0; r < dst.GetValidRow(); ++r)
+        for (int c = 0; c < dst.GetValidCol(); ++c)
+            dst.at(r, c) = base_ptr + static_cast<int64_t>(off.at(r, c));
+}
+
 template <typename TileT, typename PtrTile>
 inline void TGATHER_PTR(TileT& dst, const PtrTile& ptrs) {
     for (int r = 0; r < dst.GetValidRow(); ++r)
@@ -1029,9 +1036,16 @@ inline void TCOLSUM(DstTile& dst, const SrcTile& src) {
     using T = typename SrcTile::DType;
     for (int c = 0; c < src.GetValidCol(); ++c) {
         if constexpr (tnca_detail::is_tnca_float_v<T>) {
-            std::vector<uint32_t> col(src.GetValidRow());
-            for (int r = 0; r < src.GetValidRow(); ++r) col[r] = tnca_detail::to_f32_bits(src.at(r, c));
-            dst.at(0, c) = tnca_detail::from_f32_bits<typename DstTile::DType>(tnca_detail::tree_reduce_f32_add(col));
+            if (src.GetValidCol() == 1) {
+                std::vector<uint32_t> col(src.GetValidRow());
+                for (int r = 0; r < src.GetValidRow(); ++r) col[r] = tnca_detail::to_f32_bits(src.at(r, 0));
+                dst.at(0, 0) = tnca_detail::from_f32_bits<typename DstTile::DType>(tnca_detail::tree_reduce_f32_add(col));
+            } else {
+                uint32_t acc = tnca_detail::to_f32_bits(src.at(0, c));
+                for (int r = 1; r < src.GetValidRow(); ++r)
+                    acc = tnca_detail::f32_add(acc, tnca_detail::to_f32_bits(src.at(r, c)));
+                dst.at(0, c) = tnca_detail::from_f32_bits<typename DstTile::DType>(acc);
+            }
         } else {
             T acc = 0;
             for (int r = 0; r < src.GetValidRow(); ++r) acc += src.at(r, c);

@@ -3,7 +3,6 @@
 #include "tnca_barrier_model.hpp"
 #include "tnca_timeline_memory.hpp"
 #include <functional>
-#include <set>
 #include <cstdlib>
 #include <cstdio>
 
@@ -33,10 +32,11 @@ struct TensorEngine : sc_module {
     std::string key(const std::string& suffix)const{return "core_"+std::to_string(core)+"_dma_"+suffix;}
     std::string units_key=key("units"),tags_key=key("tags"),rf_key=key("rf"),read_key=key("read_words"),write_key=key("write_words"),peak_key=key("peak_tags");
     u64 *reads=nullptr,*writes=nullptr,*peak=nullptr;u64 rf_cycles=x.c.get("dma_rf_cycles");
-    std::set<u64>* xheld=nullptr;   // R42 xfer: lines held by the running transposed command (dma_xpose_line_buffer)
     // Timeline path (memory_model=1): the core's memory port and the analytic
     // memory system; the engine's RF port and tag window are timelines too.
     TimelineMemory* tm=nullptr;Timeline* port=nullptr;Timeline rf_tl;
+    // align/README.md: the core trace's Q/P records for this engine's beats (tag bit 4 set)
+    std::function<void(u64,bool,u64,unsigned,u64,u64,u64)> trace_beat;
     // core_pipeline=1 (tnca_tensor.v): setup 2+rank, a load box unit holds
     // one of NTAG/2 slots until written to the window, a store reads each
     // window register (S_SREAD) before its words, then the engine drains.
@@ -55,17 +55,12 @@ struct TensorEngine : sc_module {
         u64 done=t;
         if(x.functional)for(auto& beat:beats)beat.second.value=tm->access(beat.first,store,beat.second.value,store?beat.second.mask:255);
         else for(auto& beat:beats){
-            // R42 xfer: the transposed load's line buffer (tnca_tensor.v, TENSOR_LINE): a unit whose line this
-            // command already fetched is answered from the buffer, one a cycle, with no memory request.
-            if(xheld && !store && xheld->count(beat.first&~63ULL)){
-                beat.second.value=tm->access(beat.first,false,0,255);t=t+1;done=std::max(done,t);++x.counts[key("xpose_buffer_hits")];continue;
-            }
             u64 cap=x.c.get("dma_outstanding");
             while(window.size()>=cap){auto m=std::min_element(window.begin(),window.end());t=std::max(t,*m);window.erase(m);}
             u64 at=port->reserve(t,1,now);t=at+1;u64 value=0;
             u64 when=tm->word(core,beat.first,store,beat.second.value,store?beat.second.mask:255,at,value);
+            if(trace_beat)trace_beat(at,store,beat.first,store?beat.second.mask:0,beat.second.value,when,value);
             window.push_back(when);done=std::max(done,when);beat.second.value=value;
-            if(xheld && !store)xheld->insert(beat.first&~63ULL);
             if(store){if(!writes)writes=&x.counts[write_key];++*writes;}else{if(!reads)reads=&x.counts[read_key];++*reads;}
         }
         result=0;
@@ -127,7 +122,6 @@ struct TensorEngine : sc_module {
             // block (no overlap between blocks).
             // A 1-byte block is eight destination rows, so eight write cycles.
             unsigned rows=d.block[0],columns=d.block[1],per=8/bytes;u64 cap=x.c.get("dma_outstanding");
-            std::set<u64> held;if(x.c.get_or("dma_xpose_line_buffer",0))xheld=&held;
             for(unsigned column=0;column<columns;column+=per){
                 std::vector<u64> source(rows);u64 drained=t;window.clear();
                 for(unsigned row=0;row<rows;++row){
@@ -140,7 +134,6 @@ struct TensorEngine : sc_module {
                 t=w+per;
             }
             end=std::max(end,t)+x.c.get("dma_drain_cycles");
-            xheld=nullptr;
         }else if(transpose){
             unsigned rows=d.block[0],columns=d.block[1],per=8/bytes;
             for(unsigned column=0;column<columns;column+=per){
@@ -206,20 +199,19 @@ struct TensorEngine : sc_module {
     Timeline line_rf,line_rf_read; // the window port's write side (loads) and read side (stores)
     struct LineResult {u64 issue_end=0,rf_end=0,end=0;std::vector<std::shared_ptr<Held>> held;};
     bool line_mode()const{return tm && !x.functional && x.c.get_or("dma_line_engine",0)!=0;}
-    // R42 xfer (dma_line_elig=1): the line engine's own rule (tnca_tensor.v le_elig). Only a transfer whose rows are
-    // whole 64-byte lines, starting line-aligned with line-multiple outer strides, inside the tensor, moves as line
-    // requests; every other transfer keeps the word walk.
-    // dma_line_elig=2 is a HARDWARE WHAT-IF (not built): a row of 32 bytes (half a line) starting on a 32-byte
-    // boundary also moves as a line request, the other half of the line being left unused.
-    bool line_eligible(const TensorMapModel& d,const std::array<u64,5>& c,unsigned bytes)const{
-        u64 mode=x.c.get_or("dma_line_elig",0);if(!mode)return true;
-        u64 unit=mode==2?32:64;
-        unsigned r=d.rank;if(r<1)return false;
-        if((u64(d.block[r-1])*bytes)%unit)return false;
+    // dma_line_rtl=1: the R41 line engine as built (tnca_tensor.v). Only an
+    // eligible box takes the line path (le_elig: not transposed, the row start
+    // line-aligned, outer strides multiples of 64, rows whole lines, inside the
+    // tensor); a command's setup (rank + 3, + TENSOR_MUL_PIPE) starts after the
+    // previous command's line issue ends; a snapshot of a line-aligned map is
+    // its 4 lines + 6 fold/parse cycles, of an unaligned one 32 serial words.
+    bool line_rtl()const{return x.c.get_or("dma_line_rtl",0)!=0;}
+    static bool line_eligible(const TensorMapModel& d,const std::array<u64,5>& c,unsigned bytes){
         if(!d.inside(c))return false;
-        u64 start=d.base+c[r-1]*bytes;
-        for(unsigned i=0;i+1<r;++i){if(d.stride[i]%unit)return false;start+=c[i]*d.stride[i];}
-        return start%unit==0;
+        u64 a=d.base;for(unsigned k=0;k<d.rank;++k)a+=c[k]*d.stride[k];
+        if(a&63)return false;
+        for(unsigned k=0;k+1<d.rank;++k)if(d.stride[k]&63)return false;
+        return (u64(d.block[d.rank-1])*bytes)%64==0;
     }
     u64 take_buffer(u64 t,u64 now){
         unsigned cap=unsigned(x.c.get_or("dma_line_buffers",64));
@@ -386,12 +378,16 @@ struct TensorEngine : sc_module {
             if(function==0){
                 require(address%8==0,"unaligned TensorMap snapshot address is not implemented");
                 std::array<unsigned char,256> data{};
-                if(line_mode()){
+                if(line_mode() && line_rtl() && address%64!=0){
+                    // R41: an unaligned map is read as 32 word requests, each after the previous one
+                    for(unsigned i=0;i<32;++i){u64 value=word(address+8*i,false,0,255);for(unsigned b=0;b<8;++b)data[i*8+b]=static_cast<unsigned char>(value>>(b*8));}
+                    ++x.counts[key("word_snapshots")];
+                }else if(line_mode()){
                     // the line engine reads the 256-byte map as whole lines, all in flight at once
-                    u64 now=x.now(),t=now,done=now;std::map<u64,std::vector<TimelineMemory::WideWord>> lines;
+                    u64 now=x.now(),t=now,done=now+(line_rtl()?6:0);std::map<u64,std::vector<TimelineMemory::WideWord>> lines;
                     for(unsigned i=0;i<32;++i)lines[(address+8*i)&~63ULL].push_back({address+8*i,0,255,0});
                     std::map<u64,u64> value;
-                    for(auto& [l,words]:lines){u64 at=0;done=std::max(done,issue_line(words,false,t,now,at));t=at+1;for(auto& w:words)value[w.address]=w.result;}
+                    for(auto& [l,words]:lines){u64 at=0;done=std::max(done,issue_line(words,false,t,now,at)+(line_rtl()?6:0));t=at+1;for(auto& w:words)value[w.address]=w.result;}
                     for(unsigned i=0;i<32;++i){u64 v=value[address+8*i];for(unsigned b=0;b<8;++b)data[i*8+b]=static_cast<unsigned char>(v>>(b*8));}
                     ++x.counts[key("line_snapshots")];
                     if(done>now)wait(x.cycles(done-now));
@@ -503,14 +499,20 @@ struct TensorEngine : sc_module {
         }catch(...){admission.release();throw;}
         ++x.counts[key("commands_issued")];require(role<4,"transfer issuer context");++outstanding[role];
         // Admitted commands run in order on one persistent controller process.
-        if(active && !transpose && line_mode() && line_eligible(*descriptor,coordinates,bytes)){
+        if(active && !transpose && line_mode() && (!line_rtl() || line_eligible(*descriptor,coordinates,bytes))){
             ++queued;
             command_worker.submit([=](){
                 controller.lock();--queued;auto start=sc_time_stamp();LineResult lr;
                 try{
-                    // command decode overlaps the previous command's line issue (pipelined front end)
                     u64 setup=x.c.get("dma_setup_cycles")+(rtl?descriptor->rank:0),now0=x.now();
-                    if(now0<last_issue_end+setup){u64 ready=last_issue_end;if(ready>now0)wait(x.cycles(ready-now0));}
+                    if(line_rtl()){
+                        // R41: setup 1, check 1, multiply rank+1 (+ TENSOR_MUL_PIPE), after the
+                        // previous command's line issue has ended (the walk is free one cycle later)
+                        u64 s=(descriptor->rank>=2?3:2)+descriptor->rank+1,ready=std::max(now0,last_issue_end)+s;
+                        if(ready>now0)wait(x.cycles(ready-now0));
+                    }
+                    // command decode overlaps the previous command's line issue (pipelined front end)
+                    else if(now0<last_issue_end+setup){u64 ready=last_issue_end;if(ready>now0)wait(x.cycles(ready-now0));}
                     else wait(x.cycles(setup));
                     lr=line_transfer(*descriptor,coordinates,bytes,total,store,bank,base,owner);
                     u64 now=x.now();if(lr.issue_end>now)wait(x.cycles(lr.issue_end-now));

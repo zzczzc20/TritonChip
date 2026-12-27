@@ -61,6 +61,21 @@ inline void mma_dp(Tile& C,const std::vector<Vector>& A,const std::vector<Vector
         C[m][n]=v;
     }
 }
+// m.mmv.dp.async: x is one register, element chunk*G*S + s*G + j; W is 16*S registers, register m*S + s holding
+// group s of row m in the layout of an m.mma.dp B register (element (j, n) at j*16 + n).
+inline void mmv_dp(Tile& C,const std::vector<Vector>& A,const std::vector<Vector>& B,unsigned S,unsigned chunk,unsigned dta,unsigned dtb){
+    unsigned fa=format_of(dta),fb=format_of(dtb),ba=element_bytes(dta),bb=element_bytes(dtb);
+    unsigned g=tnca_matrix_dp::group_size(fa,fb),per_reg=64/bb;
+    for(unsigned m=0;m<16;++m)for(unsigned n=0;n<16;++n){
+        U32 v=C[m][n];
+        for(unsigned s=0;s<S;++s){
+            U32 a[4],b[4];
+            for(unsigned j=0;j<g;++j){a[j]=element(A,chunk*g*S+s*g+j,ba);b[j]=element(B,(m*S+s)*per_reg+j*16+n,bb);}
+            v=tnca_matrix_dp::group_step(fa,fb,a,b,g,v);
+        }
+        C[m][n]=v;
+    }
+}
 // a.vwrite (func 1), a.mul.row (2), a.fma.row (3) on one accumulator row.
 inline void row_op(std::array<U32,16>& row,unsigned func,U32 scale,const Vector& v,unsigned mask){
     for(unsigned lane=0;lane<16;++lane)if(mask&(1U<<lane)){

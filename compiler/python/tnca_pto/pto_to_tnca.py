@@ -558,11 +558,19 @@ class PTOToTNCALowerer:
                 if hasattr(src, "_affine_2d"):
                     vt._affine_2d = src._affine_2d
                 self.env[r.name] = vt
-            elif src.shape == (1, 1):
-                s_el = b.vextract(self._get_chunks(src)[0], 0, dtype="i32")
-                spl = b.splat(s_el, dtype=("f32" if src.dtype in _FLOAT_DTYPES else "i32"))
+            elif src.shape in ((1, 1), (1,)):
                 n_ch = _tile_n_chunks(r.ty.shape)
-                self.env[r.name] = VecTile(r.ty.shape, src.dtype, [spl for _ in range(n_ch)], const_val=src.const_val)
+                if src.is_pred:
+                    iv = self._pred_to_vec(self._get_chunks(src)[0])
+                    s_el = b.vextract(iv, 0, dtype="i32")
+                    spl = b.splat(s_el, dtype="i32")
+                    z = b.vmovi(0, dtype="i32")
+                    p = b.vcmp("ne", spl, z)
+                    self.env[r.name] = VecTile(r.ty.shape, "i1", [p for _ in range(n_ch)], is_pred=True, const_val=src.const_val)
+                else:
+                    s_el = b.vextract(self._get_chunks(src)[0], 0, dtype="i32")
+                    spl = b.splat(s_el, dtype=("f32" if src.dtype in _FLOAT_DTYPES else "i32"))
+                    self.env[r.name] = VecTile(r.ty.shape, src.dtype, [spl for _ in range(n_ch)], const_val=src.const_val)
             else:
                 raise NotImplementedError(f"Emitter B broadcast {src.shape} -> {r.ty.shape}")
             return
@@ -574,7 +582,11 @@ class PTOToTNCALowerer:
                 self.env[r.name] = raw_src
                 return
             src = self._as_vec(raw_src)
-            self.env[r.name] = VecTile(r.ty.shape, src.dtype, list(self._get_chunks(src)), is_pred=src.is_pred)
+            self.env[r.name] = VecTile(
+                r.ty.shape, src.dtype, list(self._get_chunks(src)),
+                is_pred=src.is_pred, is_iota=src.is_iota, iota_start=src.iota_start,
+                const_val=src.const_val, affine_base=src.affine_base,
+            )
             return
 
         if kind == "ttrans":
@@ -591,10 +603,10 @@ class PTOToTNCALowerer:
                 new_off = off.val if ptr.elem_off_s is None else b.sbin("add", ptr.elem_off_s, off.val)
                 self.env[r.name] = PtrVal(ptr.elem_dtype, (), ptr.base_s, elem_off_s=new_off)
                 return
-            if len(r.ty.shape) == 1:
+            if len(r.ty.shape) == 1 or (len(r.ty.shape) == 2 and r.ty.shape[0] == 1):
                 assert isinstance(off, VecTile)
                 off_ch = self._get_chunks(off)
-                if off.affine_base is not None:
+                if off.affine_base is not None and (ptr.unit_stride_1d or ptr.idx_chunks is None):
                     new_off = off.affine_base if ptr.elem_off_s is None else b.sbin("add", ptr.elem_off_s, off.affine_base)
                     self.env[r.name] = PtrVal(
                         ptr.elem_dtype, r.ty.shape, ptr.base_s,
@@ -1043,10 +1055,16 @@ class PTOToTNCALowerer:
                     fmm = "prop" if bkind.endswith("_prop") else None
                     out = b.vbin(vop, a.val, bv.val, dtype="f32", fmm=fmm)
                 self.env[r.name] = ScalarVal(out, "f32")
+            elif bkind in ("sdiv", "udiv", "srem", "urem"):
+                signed = bkind in ("sdiv", "srem")
+                rem = bkind in ("srem", "urem")
+                d_const = int(bv.const_val) if isinstance(bv.const_val, int) else None
+                out = self._scalar_int_div(a.val, bv.val, signed=signed, remainder=rem, divisor_const=d_const)
+                self.env[r.name] = ScalarVal(out, r.ty.dtype)
             else:
                 sop = {"add": "add", "sub": "sub", "mul": "mul", "and": "and", "or": "or",
                        "xor": "xor", "shl": "shl", "ashr": "ashr", "lshr": "lshr",
-                       "smax": "max", "smin": "min", "mulhiu": "mulhu"}[bkind]
+                       "smax": "max", "smin": "min", "umax": "maxu", "umin": "minu", "mulhiu": "mulhu"}[bkind]
                 out = b.sbin(sop, a.val, bv.val)
                 cv = None
                 if a.const_val is not None and bv.const_val is not None and bkind == "add":
@@ -1124,6 +1142,17 @@ class PTOToTNCALowerer:
             return
 
         # Integer tile binary op — row-stream lazy (R, 1) -> (R, C) column broadcasts + propagate 1D/2D affine provenance!
+        if bkind in ("sdiv", "udiv", "srem", "urem"):
+            signed = bkind in ("sdiv", "srem")
+            rem = bkind in ("srem", "urem")
+            d_const = int(bv.const_val) if isinstance(bv.const_val, int) else None
+            chunks = [
+                self._vec_int_div(x, y, signed=signed, remainder=rem, divisor_const=d_const)
+                for x, y in zip(self._get_chunks(a), self._get_chunks(bv))
+            ]
+            self.env[r.name] = VecTile(r.ty.shape, r.ty.dtype, chunks)
+            return
+
         vop = {"add": "add", "sub": "sub", "mul": "mul", "and": "and", "or": "or", "xor": "xor",
                "shl": "shl", "ashr": "ashr", "lshr": "lshr",
                "smax": "max", "smin": "min", "umax": "maxu", "umin": "minu", "mulhiu": "mulhu"}[bkind]
@@ -1189,6 +1218,111 @@ class PTOToTNCALowerer:
                         out_t.affine_base = b.sbin("add", bv.affine_base, a_s)
         self.env[r.name] = out_t
 
+    def _scalar_int_div(self, a, bv, *, signed: bool, remainder: bool, divisor_const: Optional[int]):
+        b = self.b
+        z = b.const(0)
+        if signed:
+            ma = b.sbin("sub", z, b.scmp("lt", a, z))
+            mb = b.sbin("sub", z, b.scmp("lt", bv, z))
+            ua = b.sbin("sub", b.sbin("xor", a, ma), ma)
+            ub = b.sbin("sub", b.sbin("xor", bv, mb), mb)
+        else:
+            ua, ub = a, bv
+        if divisor_const is not None and divisor_const > 0:
+            d = divisor_const
+            if d == 1:
+                uq, ur = ua, z
+            elif d & (d - 1) == 0:
+                uq = b.sbini("lshr", ua, d.bit_length() - 1)
+                ur = b.sbini("and", ua, d - 1)
+            else:
+                l = (d - 1).bit_length()
+                m = ((1 << 32) * ((1 << l) - d)) // d + 1
+                t1 = b.sbini("lshr", b.sbin("mul", ua, b.const(m)), 32)
+                t = b.sbin("add", t1, b.sbini("lshr", b.sbin("sub", ua, t1), 1))
+                uq = b.sbini("lshr", t, l - 1) if l > 1 else t
+                ur = b.sbin("sub", ua, b.sbini("mul", uq, d))
+        else:
+            uq = b.sbini("add", z, 0)
+            ur = b.sbini("add", z, 0)
+            done = self._fresh_lbl("sdiv_done")
+            one = b.scmp("eq", ub, b.const(1))
+            b._emit("assign", [], [uq, ua])
+            b.branch_nz(one, done)
+            b._emit("assign", [], [uq, z])
+            bit = b.sbini("add", b.const(31), 0)
+            loop = self._fresh_lbl("sdiv_loop")
+            b.label(loop)
+            digit = b.sbini("and", b.sbin("lshr", ua, bit), 1)
+            r1 = b.sbin("or", b.sbini("shl", ur, 1), digit)
+            take = b.sbin("sub", z, b.scmp("geu", r1, ub))
+            b._emit("assign", [], [ur, b.sbin("sub", r1, b.sbin("and", ub, take))])
+            b._emit("assign", [], [uq, b.sbin("or", uq, b.sbin("and", b.sbin("shl", b.const(1), bit), take))])
+            b._emit("assign", [], [bit, b.sbini("sub", bit, 1)])
+            b.branch_nz(b.scmp("ge", bit, z), loop)
+            b.label(done)
+        if not signed:
+            return ur if remainder else uq
+        if remainder:
+            return b.sbin("sub", b.sbin("xor", ur, ma), ma)
+        mq = b.sbin("xor", ma, mb)
+        return b.sbin("sub", b.sbin("xor", uq, mq), mq)
+
+    def _vec_int_div(self, a, divisor, *, signed: bool, remainder: bool, divisor_const: Optional[int]):
+        b = self.b
+        zero, one = b.vmovi(0, dtype="i32"), b.vmovi(1, dtype="i32")
+        if signed:
+            aneg = b.vcmp("lt", a, zero)
+            bneg = b.vcmp("lt", divisor, zero)
+            ua = b.vselect(aneg, b.vbin("sub", zero, a, dtype="i32"), a)
+            ub = b.vselect(bneg, b.vbin("sub", zero, divisor, dtype="i32"), divisor)
+        else:
+            ua, ub = a, divisor
+        if divisor_const is not None and divisor_const > 0:
+            d = divisor_const
+            if d == 1:
+                res = zero if remainder else ua
+            elif d & (d - 1) == 0:
+                res = (
+                    b.vbin("and", ua, b.vmovi(d - 1, dtype="i32"), dtype="i32")
+                    if remainder
+                    else b.vbin("lshr", ua, b.vmovi(d.bit_length() - 1, dtype="i32"), dtype="i32")
+                )
+            elif 2 < d < (1 << 31):
+                l = (d - 1).bit_length()
+                m = ((1 << 32) * ((1 << l) - d)) // d + 1
+                t1 = b.vbin("mulhu", ua, b.vmovi(m, dtype="i32"), dtype="i32")
+                t = b.vbin("add", t1, b.vbin("lshr", b.vbin("sub", ua, t1, dtype="i32"), one, dtype="i32"), dtype="i32")
+                uq = b.vbin("lshr", t, b.vmovi(l - 1, dtype="i32"), dtype="i32") if l > 1 else t
+                res = b.vbin("sub", ua, b.vbin("mul", uq, b.vmovi(d, dtype="i32"), dtype="i32"), dtype="i32") if remainder else uq
+            else:
+                res = None
+            if res is not None:
+                if not signed:
+                    return res
+                neg = aneg if remainder else b.pbin("xor", aneg, bneg)
+                return b.vselect(neg, b.vbin("sub", zero, res, dtype="i32"), res)
+        q, rem = b.vmovi(0, dtype="i32"), b.vmovi(0, dtype="i32")
+        bit = b.sbini("add", b.const(31), 0)
+        loop = self._fresh_lbl("vdiv_loop")
+        b.label(loop)
+        shift = b.splat(bit, dtype="i32")
+        digit = b.vbin("and", b.vbin("lshr", ua, shift, dtype="i32"), one, dtype="i32")
+        r1 = b.vbin("or", b.vbin("shl", rem, one, dtype="i32"), digit, dtype="i32")
+        overflow = b.vcmp("lt", rem, zero)
+        take = b.pbin("or", overflow, b.vcmp("geu", r1, ub))
+        rnext = b.vselect(take, b.vbin("sub", r1, ub, dtype="i32"), r1)
+        qnext = b.vbin("or", q, b.vselect(take, b.vbin("shl", one, shift, dtype="i32"), zero), dtype="i32")
+        b._emit("assign", [], [rem, rnext])
+        b._emit("assign", [], [q, qnext])
+        b._emit("assign", [], [bit, b.sbini("sub", bit, 1)])
+        b.branch_nz(b.scmp("ge", bit, b.const(0)), loop)
+        res = rem if remainder else q
+        if signed:
+            neg = aneg if remainder else b.pbin("xor", aneg, bneg)
+            res = b.vselect(neg, b.vbin("sub", zero, res, dtype="i32"), res)
+        return res
+
     def _splat_scalar_of(self, val: PTOValue):
         """Find scalar TNCA Value if `val` was produced by texpands/const (walking broadcasts)."""
         def find_op(stmts, name):
@@ -1213,9 +1347,12 @@ class PTOToTNCALowerer:
                 return sv.val if isinstance(sv, ScalarVal) else None
             if op.op == "const" and op.attrs.get("value") is not None:
                 return self.b.const(int(op.attrs["value"]), dtype="i32")
-            if op.op in ("tbroadcast", "texpand_dims"):
+            if op.op in ("tbroadcast", "texpand_dims", "treshape"):
                 cur = op.operands[0].name
                 continue
+            tv = self.env.get(cur)
+            if isinstance(tv, VecTile) and tv.shape in ((1,), (1, 1)) and not tv.is_pred:
+                return self.b.vextract(self._get_chunks(tv)[0], 0, dtype="i32")
             return None
         return None
 

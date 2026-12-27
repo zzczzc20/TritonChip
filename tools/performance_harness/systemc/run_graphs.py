@@ -295,23 +295,25 @@ def parent(a):
         run_dir = out/'runs'/key.replace('/', '__').replace('@', '__')
         for d in ('triton_cache', 'triton_home', 'inductor_cache', 'tmp', 'dump', 'model'):
             (run_dir/d).mkdir(parents=True, exist_ok=True)
-        if a.cache_seed:   # R42 dse: reuse the compile caches of an earlier run of the SAME software tree (kernels do not depend on the model configuration)
-            import shutil
-            seed = Path(a.cache_seed)/'runs'/run_dir.name
-            for d in ('triton_cache', 'triton_home', 'inductor_cache'):
-                if (seed/d).is_dir():
-                    shutil.copytree(seed/d, run_dir/d, dirs_exist_ok=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith(('TNCA_', 'TRITON_', 'TORCHINDUCTOR_'))
                or k in ('TNCA_CACHE', 'TNCA_DRAM_PATH', 'TNCA_RAMULATOR2_CONFIG')}  # RTL simulator cache; DRAM path
-        env.update(HARNESS)
-        env['TNCA_PROFILE'] = a.profile
-        if a.dataset:   # the board record's knobs and nothing else
-            env.update(TNCA_DEADLINE=RUNTIME['TNCA_DEADLINE'], TNCA_HOST_TIMEOUT=RUNTIME['TNCA_HOST_TIMEOUT'])
+        if a.evaluator_env:
+            # The agent harness evaluator's environment (align/record_rtl.py --device records the RTL so):
+            # the product's defaults for every knob, nothing of HARNESS, RUNTIME or B40N; the profile, the
+            # active cores and the host timeout are all it sets.
+            env.update(TNCA_PROFILE=a.profile, TNCA_HOST_TIMEOUT=f'{a.timeout:g}', PYTHONDONTWRITEBYTECODE='1',
+                       TNCA_COMPILE_CACHE_DIR=str(run_dir/'tnca-inductor'))
         else:
-            env.update(RUNTIME)
-        env.update(knobs)
+            env.update(HARNESS)
+            env['TNCA_PROFILE'] = a.profile
+            if a.dataset:   # the board record's knobs and nothing else
+                env.update(TNCA_DEADLINE=RUNTIME['TNCA_DEADLINE'], TNCA_HOST_TIMEOUT=RUNTIME['TNCA_HOST_TIMEOUT'])
+            else:
+                env.update(RUNTIME)
+            env.update(knobs)
+            env['TNCA_TORCH_DEVICE'] = a.torch_device
         env.update(dict(kv.split('=', 1) for kv in a.env or []))
-        env.update(TNCA_BACKEND=a.backend, TNCA_TORCH_DEVICE=a.torch_device,
+        env.update(TNCA_BACKEND=a.backend,
                    PYTHONPATH=os.pathsep.join(str(x) for x in (root, root/'python', root/'compiler/python',
                                                               root/'tools/asm', HERE)),
                    TRITON_CACHE_DIR=str(run_dir/'triton_cache'), TRITON_HOME=str(run_dir/'triton_home'),
@@ -415,12 +417,14 @@ def main():
                     help='run the cold call untimed when a steady call is measured (timeline memory only)')
     ap.add_argument('--env', action='append', help='KEY=VALUE set for every run after the knobs (e.g. TNCA_RTL_MEM_PORTS=3)')
     ap.add_argument('--dram-path', choices=('fast', 'slow'), help='TNCA_DRAM_PATH for the model (overrides dram_path)')
+    ap.add_argument('--evaluator-env', action='store_true',
+                    help='the agent harness evaluator\'s environment: product defaults for every knob, no '
+                         'HARNESS/RUNTIME/B40N, no TNCA_TORCH_DEVICE (pair with --timed 0, as the evaluator runs)')
     ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--timeout', type=float, default=7200)
     ap.add_argument('--warmup', type=int, default=0)
     ap.add_argument('--timed', type=int, default=1)
     ap.add_argument('--graph-launches', type=int, help=argparse.SUPPRESS)
-    ap.add_argument('--cache-seed', help='R42 dse: output directory of an earlier run of the same software tree whose Inductor/Triton caches are reused')
     ap.add_argument('--points-module', help='Python file registering extra ArchBench points (outside the frozen suites)')
     a = ap.parse_args()
     if a.child:

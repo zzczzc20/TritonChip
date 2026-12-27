@@ -1,0 +1,12 @@
+{
+  "schema": "tnca-pto-isa-extensions/1",
+  "description": "Registry of Tile-Level PTO-ISA primitives proposed and co-evolved with TNCA compiler/hardware.",
+  "constraints": {
+    "max_tile_dim": 64,
+    "max_operands": 8,
+    "valid_locations": ["Scalar", "Vec", "Left", "Right", "Acc", "Mat"],
+    "valid_realizations": ["microcoded", "native_hw_isa"],
+    "forbid_benchmark_shape_constants": true
+  },
+  "extensions": []
+}

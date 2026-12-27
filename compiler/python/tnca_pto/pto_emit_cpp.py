@@ -914,7 +914,13 @@ class PTOCppEmitter:
         return f"uint8_t({a} {op} {b})"
 
 
-def emit_pto_cpp(kernel: PTOKernel) -> str:
+def emit_pto_cpp(kernel: PTOKernel, *, run_passes: bool = True) -> str:
+    if run_passes and "pto_pass_report" not in kernel.meta:
+        try:
+            from .passes import run_pto_passes
+        except ImportError:
+            from passes import run_pto_passes
+        kernel, _ = run_pto_passes(kernel)
     return PTOCppEmitter(kernel).emit()
 
 
@@ -926,20 +932,54 @@ class PTOCpuSimRunner:
         cache_dir: str = "/tmp/pto_cpu_sim_cache",
         cxx: str = "g++",
     ):
+        if os.environ.get("PTO_DISABLE_CPU_SIM", "0") == "1":
+            raise RuntimeError("PTO __CPU_SIM is disabled in hardware scoring mode (PTO_DISABLE_CPU_SIM=1)")
         repo_root = Path(__file__).resolve().parents[3]
-        self.pto_isa_include = pto_isa_include or os.environ.get("PTO_ISA_INCLUDE") or "/work/pto-isa/include"
+        self.repo_root = repo_root
+        self.workspace_pto_inc = str(repo_root / "tools" / "pto_isa" / "include")
+        default_upstream = "/opt/pto-isa/include" if Path("/opt/pto-isa/include").exists() else "/work/pto-isa/include"
+        self.pto_isa_include = pto_isa_include or os.environ.get("PTO_ISA_INCLUDE") or default_upstream
         default_tnca_inc = str(repo_root / "tools" / "performance_harness" / "systemc" / "include")
         self.tnca_inc = tnca_inc or os.environ.get("TNCA_INC") or (
             default_tnca_inc if Path(default_tnca_inc).exists() else "/work/tnca-inc"
         )
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self._ensure_sfu_header()
         self.cxx = cxx
         self._libs: Dict[str, Tuple[ctypes.CDLL, Any, float]] = {}
 
-    def compile(self, kernel: PTOKernel) -> Tuple[Path, Path, float]:
-        cpp_src = emit_pto_cpp(kernel)
-        h = hashlib.sha256(cpp_src.encode("utf-8")).hexdigest()[:16]
+    def _ensure_sfu_header(self) -> None:
+        hdr_name = "tnca_sfu_tables_generated.hpp"
+        if (Path(self.tnca_inc) / hdr_name).exists() or (self.cache_dir / hdr_name).exists():
+            return
+        gen_py = self.repo_root / "tools" / "performance_harness" / "systemc" / "generate_sfu.py"
+        sfu_x = self.repo_root / "xls" / "tnca_sfu_tables.x"
+        if gen_py.exists() and sfu_x.exists():
+            import sys as _sys
+            subprocess.run(
+                [_sys.executable, str(gen_py), str(sfu_x), str(self.cache_dir / hdr_name)],
+                check=True, capture_output=True, text=True,
+            )
+
+    def _instr_header_hash(self) -> str:
+        hdr = Path(self.workspace_pto_inc) / "pto" / "cpu" / "tnca" / "pto_instr.hpp"
+        if hdr.exists():
+            return hashlib.sha256(hdr.read_bytes()).hexdigest()[:16]
+        return "no_ws_hdr"
+
+    def compile(self, kernel: PTOKernel, *, run_passes: bool = True) -> Tuple[Path, Path, float]:
+        if os.environ.get("PTO_DISABLE_CPU_SIM", "0") == "1":
+            raise RuntimeError("PTO __CPU_SIM is disabled in hardware scoring mode (PTO_DISABLE_CPU_SIM=1)")
+        if run_passes and "pto_pass_report" not in kernel.meta:
+            try:
+                from .passes import run_pto_passes
+            except ImportError:
+                from passes import run_pto_passes
+            kernel, _ = run_pto_passes(kernel)
+        cpp_src = emit_pto_cpp(kernel, run_passes=False)
+        h_in = (cpp_src + "\n//hdr:" + self._instr_header_hash()).encode("utf-8")
+        h = hashlib.sha256(h_in).hexdigest()[:16]
         cpp_path = self.cache_dir / f"{kernel.name}_{h}.cpp"
         so_path = self.cache_dir / f"{kernel.name}_{h}.so"
         t0 = time.perf_counter()
@@ -948,7 +988,10 @@ class PTOCpuSimRunner:
             cmd = [
                 self.cxx, "-std=c++23", "-O2", "-fPIC", "-shared",
                 "-D__CPU_SIM", "-DPTO_CPU_SIM_TARGET_TNCA",
-                f"-I{self.pto_isa_include}", f"-I{self.tnca_inc}",
+                f"-I{self.workspace_pto_inc}",
+                "-isystem", str(self.pto_isa_include),
+                f"-I{self.tnca_inc}",
+                f"-I{self.cache_dir}",
                 str(cpp_path), "-o", str(so_path),
             ]
             proc = subprocess.run(cmd, capture_output=True, text=True)
@@ -960,8 +1003,10 @@ class PTOCpuSimRunner:
         dt = time.perf_counter() - t0
         return cpp_path, so_path, dt
 
-    def launch(self, kernel: PTOKernel, grid: Tuple[int, ...], args: List[Any]) -> Dict[str, float]:
-        cpp_path, so_path, compile_s = self.compile(kernel)
+    def launch(self, kernel: PTOKernel, grid: Tuple[int, ...], args: List[Any], *, run_passes: bool = True) -> Dict[str, float]:
+        if os.environ.get("PTO_DISABLE_CPU_SIM", "0") == "1":
+            raise RuntimeError("PTO __CPU_SIM is disabled in hardware scoring mode (PTO_DISABLE_CPU_SIM=1)")
+        cpp_path, so_path, compile_s = self.compile(kernel, run_passes=run_passes)
         key = str(so_path)
         if key not in self._libs:
             lib = ctypes.CDLL(key)

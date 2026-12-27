@@ -177,4 +177,4 @@ def _load():
     global _loaded
     if not _loaded:
         _loaded = True
-        from . import ops, models, hbm, membound, xl    # noqa: F401  (registration side effect)
+        from . import ops, models, hbm, membound, xl, p4_deepseek    # noqa: F401  (registration side effect)

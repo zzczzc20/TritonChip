@@ -1896,6 +1896,12 @@ class PTOToTNCALowerer:
             self.env[res_v.name] = slot_obj
 
 
-def lower_pto_to_tnca(kernel: PTOKernel):
+def lower_pto_to_tnca(kernel: PTOKernel, *, run_passes: bool = True):
     """Return (build_fn, signature_dict) ready for tnca.aot.compile_aot(..., source_kind='tnca-ir')."""
+    if run_passes and "pto_pass_report" not in kernel.meta:
+        try:
+            from .passes import run_pto_passes
+        except ImportError:
+            from passes import run_pto_passes
+        kernel, _ = run_pto_passes(kernel)
     return PTOToTNCALowerer(kernel).build_fn(), pto_kernel_signature(kernel)

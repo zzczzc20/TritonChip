@@ -56,6 +56,7 @@ SUFFIX = {
     # `.ttir` is the whole of tl.exp, tl.sum and friends appearing, and
     # that is usually what a reader is looking for.
     'ttir_inlined': '.inlined.ttir',
+    'pto': '.pto',
     'tnir': '.tnir',
     # The TNCA IR after the bridge merged its duplicate pure values.
     # Written only when something merged, for the same reason as
@@ -79,13 +80,13 @@ SUFFIX = {
 }
 
 # The order they are produced in, which is the order a reader wants them.
-STAGES = ('ttir', 'ttir_inlined', 'ttir_opt', 'tnir',
+STAGES = ('ttir', 'ttir_inlined', 'ttir_opt', 'pto', 'tnir',
           'tnir_opt', 'tnir_spmd', 'tnir_roles', 'tnir_single_role_pipeline', 'tnir_gemm_pipeline', 'tnir_sched', 'asm', 'hex')
 
 # Stages that exist only for some compiles. `ttir` is absent for a TNCA IR
 # source, which never had one; `ttir_opt` is absent at O0, where no pass
 # ran. A file that is written anyway would say something happened.
-CONDITIONAL_STAGES = frozenset({'ttir', 'ttir_inlined',
+CONDITIONAL_STAGES = frozenset({'ttir', 'ttir_inlined', 'pto',
                                 'ttir_opt', 'tnir_opt', 'tnir_spmd', 'tnir_roles', 'tnir_single_role_pipeline',
                                 'tnir_gemm_pipeline', 'tnir_sched'})
 

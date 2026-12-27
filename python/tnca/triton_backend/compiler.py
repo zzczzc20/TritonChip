@@ -115,6 +115,15 @@ def _packed_window_unpack():
     return value
 
 
+def _pto_pipeline():
+    val = os.environ.get('TNCA_PTO_PIPELINE', 'auto')
+    if val in ('0', 'off', 'false'):
+        return 'off'
+    if val in ('1', 'force', 'true'):
+        return 'force'
+    return 'auto'
+
+
 def _tiled_pointwise():
     value = int(os.environ.get('TNCA_TILED_POINTWISE', '2'))
     if value not in (0, 1, 2, 3):
@@ -162,6 +171,7 @@ class TNCAOptions:
     packed_window_unpack: int = field(default_factory=_packed_window_unpack)
     tiled_pointwise: int = field(default_factory=_tiled_pointwise)
     ieee_div: int = field(default_factory=_ieee_div)
+    pto_pipeline: str = field(default_factory=_pto_pipeline)
 
     def __post_init__(self):
         if type(self.rctx_role_pairs) is not int or self.rctx_role_pairs not in (0, 1, 2):
@@ -251,6 +261,15 @@ def _compiler_fingerprint():
         from tnca import aot
         h = hashlib.sha256(aot._lock_hash().encode())
         files = sorted(Path(tnca_cc.__file__).parent.rglob('*.py'))
+        try:
+            import tnca_pto
+            pdir = Path(tnca_pto.__file__).resolve().parent
+            files += sorted(pdir.rglob('*.py'))
+            ext_json = pdir.parents[2] / 'spec' / 'pto_isa_extensions.json'
+            if ext_json.exists():
+                files.append(ext_json)
+        except Exception:
+            pass
         files += [Path(aot.__file__), Path(__file__), Path(__file__).with_name('libdevice.py')]
         from tnca_cc._datapath import find
         files.append(Path(find('spec', 'r39_sched_model.json')))

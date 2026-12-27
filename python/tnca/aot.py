@@ -87,6 +87,10 @@ KNOWN_OPTIONS = {
                   'estimate (tests of the mechanism); a refusal is recorded in the provenance',
     'rctx_stages': 'int, 1, 2 or 3. Number of buffers in the producer/consumer ring; '
                    'default 2. Resource and lifetime checks still apply (R40-07)',
+    'pto_pipeline': "str: 'off' | 'auto' | 'force' (env TNCA_PTO_PIPELINE, default 'auto'). "
+                    "'auto' routes TTIR through PTO-IR -> tnca_pto.passes -> pto_to_tnca whenever a registered "
+                    "PTO-IR Tile-ISA pass rewrites the kernel (or should_route_ttir returns True); 'force' "
+                    "always routes through PTO-IR; 'off' disables TTIR->PTO routing",
     'alias': 'list of [param, param] pairs that MAY point at the same '
              'memory. An elementwise kernel that reads and writes the same '
              'index can run in place; one that does not is a different '
@@ -95,7 +99,7 @@ KNOWN_OPTIONS = {
              '(ABI-05)',
 }
 
-SOURCE_KINDS = ('triton', 'tnca-ir')
+SOURCE_KINDS = ('triton', 'tnca-ir', 'pto-ir')
 
 # Options that change the artifact, and options that only change what is
 # written beside it. A dump directory in the cache key would mean turning
@@ -348,6 +352,18 @@ def check_options(options):
         raise ValueError('gemm_kmerge must be 0 or 1')
     if not kmerge:
         options['gemm_kmerge'] = 0
+    pto_p = options.get('pto_pipeline')
+    if pto_p is None:
+        pto_p = os.environ.get('TNCA_PTO_PIPELINE', 'auto')
+    if pto_p in (0, '0', False):
+        pto_p = 'off'
+    elif pto_p in (1, '1', True):
+        pto_p = 'force'
+    options.pop('pto_pipeline', None)
+    if pto_p not in ('off', 'auto', 'force'):
+        raise ValueError("pto_pipeline must be 'off', 'auto', or 'force'")
+    if pto_p != 'auto':
+        options['pto_pipeline'] = pto_p
     if options.get('rctx_role_pairs') and not options.get('rctx_roles'):
         raise ValueError('rctx_role_pairs requires rctx_roles')
     if options.get('single_role_pipeline') and options.get('rctx_roles'):
@@ -531,6 +547,9 @@ def compile_aot(source, *, kernel_name=None, signature=None, constexprs=None,
     if source_kind == 'triton':
         result = _compile_triton(source, kernel_name, signature, constexprs,
                                  target, prov, options, param_names)
+    elif source_kind == 'pto-ir':
+        result = _compile_pto_ir(source, kernel_name, signature, constexprs,
+                                 target, prov, options)
     else:
         result = _compile_tnca_ir(source, kernel_name, signature, constexprs,
                                   target, prov, options)
@@ -544,8 +563,9 @@ def compile_aot(source, *, kernel_name=None, signature=None, constexprs=None,
 
     if output is None:
         output = f"{kernel_name}-{key[:12]}{artifact.SUFFIX}"
+    manifest_sk = 'tnca-ir' if source_kind == 'pto-ir' else source_kind
     sealed, measured = _seal(output, kernel_name, params, asm_text, code, report,
-                             target, pinfo, constexprs, options, prov, source_kind)
+                             target, pinfo, constexprs, options, prov, manifest_sk)
     report['compile_seconds'] = round(time.time() - started, 3)
     report['cache_key'] = key
     if cache is not None:
@@ -606,8 +626,29 @@ def _seal(output, kernel_name, params, asm_text, code, report, target, pinfo,
     return artifact.write(output, man, {'text': code}), measured
 
 
+def _pto_tree_hash():
+    """Hash of `tnca_pto/*.py` + `spec/pto_isa_extensions.json` so PTO edits invalidate compile caches."""
+    try:
+        import tnca_pto
+        from pathlib import Path as _Path
+        pdir = _Path(tnca_pto.__file__).resolve().parent
+        h = hashlib.sha256()
+        for f in sorted(pdir.glob('*.py')):
+            h.update(f.name.encode())
+            h.update(f.read_bytes())
+        ext = pdir.parents[2] / 'spec' / 'pto_isa_extensions.json'
+        if ext.exists():
+            h.update(b'pto_isa_extensions.json')
+            h.update(ext.read_bytes())
+        return h.hexdigest()[:16]
+    except Exception:
+        return 'no-pto'
+
+
 def _source_text(source):
     """The text a compile is keyed on. One definition, used twice."""
+    if hasattr(source, 'dump_pto') and callable(source.dump_pto):
+        return source.dump_pto()
     try:
         return _inspect.getsource(source.fn if hasattr(source, 'fn')
                                   else source)
@@ -625,6 +666,9 @@ def _declared_params(source, source_kind, signature, param_names):
     each; the cause was one side spelling a parameter `*fp32` and the other
     `device_ptr64`.
     """
+    if source_kind == 'pto-ir' and signature is None and hasattr(source, 'params'):
+        from tnca_pto.pto_to_tnca import pto_kernel_signature
+        signature = pto_kernel_signature(source)
     if param_names is None:
         if source_kind == 'triton':
             const = set(getattr(source, 'constexprs', ()) or ())
@@ -646,9 +690,9 @@ def _key_for(source, source_kind, kernel_name, signature, constexprs,
     different statement from "it did not happen".
     """
     params = _declared_params(source, source_kind, signature, param_names)
-    name = kernel_name or getattr(source, '__name__', 'kernel')
+    name = kernel_name or getattr(source, 'name', None) or getattr(source, '__name__', 'kernel')
     return cache_key(source_kind=source_kind,
-                     source_hash=_sha(_source_text(source)),
+                     source_hash=_sha(_source_text(source) + '|pto:' + _pto_tree_hash()),
                      kernel_name=name,
                      signature=[f"{n}:{t}:{(signature or {}).get(n, t)}" for n, t in params],
                      constexprs=constexprs, profile=profile,
@@ -769,6 +813,16 @@ def _lower_ttir(module, ctx, kernel_name, params, target, prov, options, stages,
         prov.record('opt_ops_before', diff['ops_before'])
         prov.record('opt_ops_after', diff['ops_after'])
         stages.record('ttir_opt', after)
+
+    # Co-Evolving PTO-ISA Pipeline Hook (`TNCA_PTO_PIPELINE` = 'auto' | 'force' | 'off')
+    pto_mode = (options or {}).get('pto_pipeline')
+    if pto_mode is None:
+        raw_env = os.environ.get('TNCA_PTO_PIPELINE', 'auto')
+        pto_mode = 'off' if raw_env in ('0', 'off', 'false') else ('force' if raw_env in ('1', 'force', 'true') else 'auto')
+    if pto_mode != 'off':
+        pto_res = _try_pto_from_ttir(module, kernel_name, params, target, prov, options, stages, opt_level, force=(pto_mode == 'force'))
+        if pto_res is not None:
+            return pto_res
 
     index_opt = (options or {}).get('index_opt')
     if index_opt is None:
@@ -1464,6 +1518,93 @@ def _compile_tnca_ir(build, kernel_name, signature, constexprs, target, prov,
                   assembly_lines=len(asm_text.splitlines()),
                   code_bytes=len(code))
     return kernel_name, params, asm_text, code, symbols, report, stages
+
+
+def _compile_pto_ir(pto_source, kernel_name, signature, constexprs, target, prov, options):
+    """Third input: a Structured PTOKernel (or builder returning one), routed through `tnca_pto.passes`."""
+    from tnca_pto.passes import run_pto_passes
+    from tnca_pto.pto_to_tnca import lower_pto_to_tnca
+
+    pto_k = pto_source() if callable(pto_source) and not hasattr(pto_source, 'dump_pto') else pto_source
+    kernel_name = kernel_name or getattr(pto_k, 'name', 'pto_kernel')
+    pto_before = pto_k.dump_pto()
+    pto_after_k, pass_rep = run_pto_passes(pto_k)
+    build_fn, auto_sig = lower_pto_to_tnca(pto_after_k, run_passes=False)
+    sig = signature or auto_sig
+    res = _compile_tnca_ir(build_fn, kernel_name, sig, constexprs, target, prov, options)
+    kname, params, asm_text, code, symbols, report, stages = res
+    prov.record('source_sha256', _sha(pto_before))
+    prov.record('source_kind', 'tnca-ir')
+    prov.record('pto_source_kind', 'pto-ir')
+    prov.record('pto_passes', pass_rep)
+    stages.record('pto', pto_after_k.dump_pto())
+    report['stages'] = ['pto-ir', 'tnca-ir', 'assembly', 'machine']
+    return kname, params, asm_text, code, symbols, report, stages
+
+
+def _try_pto_from_ttir(module, kernel_name, params, target, prov, options, stages, opt_level, *, force=False):
+    """Attempt `TTIR -> PTO-IR -> tnca_pto.passes -> pto_to_tnca -> TNCA-IR -> .tnca`."""
+    saved_prov = dict(prov.entries)
+    saved_stages = dict(stages.stages)
+    try:
+        from tnca_pto.ttir_to_pto import lower_ttir_to_pto
+        from tnca_pto.passes import run_pto_passes, should_route_ttir
+        from tnca_pto.pto_to_tnca import lower_pto_to_tnca
+
+        pnames = [n for n, _t in params]
+        mod_text = str(module)
+        pto_raw = lower_ttir_to_pto(module, kernel_name, pnames)
+        pto_opt, pass_rep = run_pto_passes(pto_raw)
+        if not force and not should_route_ttir(mod_text, kernel_name, pto_opt, pass_rep):
+            return None
+        build_fn, _ = lower_pto_to_tnca(pto_opt, run_passes=False)
+        kernel, builder = adapter.new_kernel(kernel_name)
+        build_fn(builder, target)
+        stages.record('pto', pto_opt.dump_pto())
+        stages.record('tnir', str(kernel))
+        prov.record('pto_pipeline', 'forced' if force else 'auto-pass-matched')
+        prov.record('pto_passes', pass_rep)
+
+        from tnca_cc.layout import apply_plans
+        _use_ll = opt_level >= 2 and not (options or {}).get('no_ll')
+        apply_plans(kernel, use_upstream=_use_ll)
+        if opt_level >= 1:
+            from tnca_cc.optimization import (pure_scalar_cse, strength_reduce, drop_dead_pure,
+                                               fold_broadcast_compare, drop_dead_load_other, narrow_lane0_store)
+            fold_broadcast_compare(kernel)
+            drop_dead_load_other(kernel)
+            narrow_lane0_store(kernel)
+            strength_reduce(kernel)
+            pure_scalar_cse(kernel)
+            drop_dead_pure(kernel)
+            if dict(target.capabilities).get('matrix_dp'):
+                from tnca_cc.optimization import dominating_value_numbering
+                dominating_value_numbering(kernel)
+        programs_per_launch = _rctx_spmd(kernel, target, prov, options, stages, 0, 8 * len(params))
+        asm_text, _cg = _emit(kernel, target, prov, opt_level, options, stages)
+        stages.record('asm', asm_text)
+        code, symbols = adapter.assemble(asm_text, prov=prov)
+        stages.record('hex', _dump.hex_image(code))
+        if len(code) > _CODE_STORE_BYTES and not force:
+            raise CompileError(f'{len(code)} code bytes exceed code store')
+        report = dict(stages=['ttir', 'pto-ir', 'tnca-ir', 'assembly', 'machine'],
+                      assembly_lines=len(asm_text.splitlines()),
+                      code_bytes=len(code),
+                      scratch_bytes=0,
+                      programs_per_launch=programs_per_launch,
+                      roles_per_program=1)
+        if (options or {}).get("physical_chunks", 0):
+            report["physical_chunks"] = True
+        return kernel_name, params, asm_text, code, symbols, report, stages
+    except Exception as exc:
+        prov.entries.clear()
+        prov.entries.update(saved_prov)
+        stages.stages.clear()
+        stages.stages.update(saved_stages)
+        if force:
+            raise CompileError(f"forced PTO pipeline failed on {kernel_name}: {exc}", where=kernel_name) from exc
+        prov.record('pto_pipeline_fallback', str(exc).splitlines()[0][:200])
+        return None
 
 
 def _manifest(kernel_name, params, target, pinfo, constexprs, options, prov,
